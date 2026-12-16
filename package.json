@@ -15,7 +15,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@auth/prisma-adapter": "^2.7.2",
+    "@auth/prisma-adapter": "^2.11.3",
     "@hookform/resolvers": "^3.9.1",
     "@prisma/client": "^5.22.0",
     "@radix-ui/react-accordion": "^1.2.1",
@@ -43,8 +43,8 @@
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
     "lucide-react": "^0.462.0",
-    "next": "^15.5.20",
-    "next-auth": "^5.0.0-beta.25",
+    "next": "^15.5.31",
+    "next-auth": "^5.0.0-beta.32",
     "pdfkit": "^0.19.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -65,11 +65,20 @@
     "dotenv": "^17.4.2",
     "eslint": "^9.16.0",
     "eslint-config-next": "^15.5.20",
-    "postcss": "^8.4.49",
+    "postcss": "^8.5.35",
     "prisma": "^5.22.0",
     "tailwindcss": "^3.4.16",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vitest": "^4.1.10"
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.2",
+    "nanoid": "^3.3.20",
+    "sharp": "^0.35.6",
+    "source-map-js": "^1.2.4",
+    "postcss": "^8.5.35",
+    "postcss-selector-parser": "^7.2.1",
+    "semver": "^7.8.6"
   }
 }
