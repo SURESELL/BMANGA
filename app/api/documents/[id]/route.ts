@@ -57,6 +57,29 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const parsed = UpdateSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
 
+  // Verrouillage d'une version approuvée (PRE-F11 du cahier des charges
+  // PREUVIA 360 : "pas de verrouillage réel d'une version approuvée").
+  // Une fois APPROVED, seule une transition de statut vers ARCHIVED/OBSOLETE
+  // est acceptée ; toute évolution de contenu doit passer par
+  // POST /api/documents/[id]/revise, qui crée une nouvelle version DRAFT.
+  if (doc.status === "APPROVED") {
+    const { status, ...contentChanges } = parsed.data;
+    const triesToChangeContent = Object.keys(contentChanges).length > 0;
+    const allowedStatusTransition = status === "ARCHIVED" || status === "OBSOLETE";
+    const triesToChangeStatus = status !== undefined && !allowedStatusTransition;
+    if (triesToChangeContent || triesToChangeStatus) {
+      return NextResponse.json(
+        {
+          error:
+            "Ce document est approuvé et donc verrouillé. Créez une nouvelle version via /api/documents/" +
+            id +
+            "/revise pour le faire évoluer, ou archivez-le.",
+        },
+        { status: 409 }
+      );
+    }
+  }
+
   const shouldApprove = parsed.data.status === "APPROVED" && doc.status !== "APPROVED";
   const forbidden = requirePermission(
     (session.user as { role?: UserRole }).role,

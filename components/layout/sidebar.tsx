@@ -62,6 +62,7 @@ const NAV_GROUPS: NavGroup[] = [
     title: "Qualité & Audit",
     items: [
       { label: "Audits", href: "/audits", icon: ClipboardList },
+      { label: "Programmes d'audit", href: "/audit-programs", icon: ClipboardList },
       { label: "Non-conformités", href: "/non-conformities", icon: AlertTriangle },
       { label: "Qualiopi", href: "/qualiopi", icon: Award },
       { label: "HACCP / PMS", href: "/haccp", icon: FlaskConical },

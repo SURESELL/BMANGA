@@ -6,6 +6,7 @@ import { formatDate } from "@/lib/utils";
 import { StatusBadge, ComplianceBadge } from "@/components/ui/badge";
 import type { ActionStatus, ComplianceLevel } from "@/types";
 import Link from "next/link";
+import { AuditWorkflowPanel } from "./AuditWorkflowPanel";
 
 const AUDIT_TYPE_LABELS: Record<string, string> = {
   INTERNAL: "Audit interne", SUPPLIER: "Audit fournisseur", SAFETY: "Sécurité",
@@ -37,6 +38,7 @@ export default async function AuditDetailPage({ params }: { params: Promise<{ id
     where: { id, organizationId: orgId ?? undefined },
     include: {
       site: { select: { name: true } },
+      program: { select: { id: true, title: true, year: true } },
       checklists: { orderBy: [{ section: "asc" }, { order: "asc" }] },
       findings: { orderBy: { createdAt: "desc" } },
       nonConformities: { orderBy: { createdAt: "desc" } },
@@ -66,6 +68,11 @@ export default async function AuditDetailPage({ params }: { params: Promise<{ id
             </span>
             <span className={`text-sm font-medium ${statusCfg.color}`}>{statusCfg.label}</span>
             {audit.site && <span className="text-sm text-gray-500">{audit.site.name}</span>}
+            {audit.program && (
+              <Link href={`/audit-programs/${audit.program.id}`} className="text-sm text-[#145B8C] hover:underline">
+                Programme {audit.program.year} — {audit.program.title}
+              </Link>
+            )}
             {audit.score !== null && (
               <span className={`text-sm font-bold ${audit.score >= 70 ? "text-green-600" : audit.score >= 50 ? "text-orange-600" : "text-red-600"}`}>
                 Score : {audit.score}%
@@ -95,6 +102,12 @@ export default async function AuditDetailPage({ params }: { params: Promise<{ id
           <p className="text-xs text-gray-500 mt-0.5">Non-conformités</p>
         </div>
       </div>
+
+      <AuditWorkflowPanel
+        auditId={audit.id}
+        status={audit.status}
+        conflictOfInterestDeclared={audit.conflictOfInterestDeclared}
+      />
 
       {/* Notes */}
       {audit.notes && (

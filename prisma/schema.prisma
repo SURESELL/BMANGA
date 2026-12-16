@@ -146,6 +146,13 @@ enum AuditStatus {
   CANCELED
 }
 
+enum AuditProgramStatus {
+  DRAFT
+  APPROVED
+  ACTIVE
+  CLOSED
+}
+
 enum DocumentStatus {
   DRAFT
   PENDING_REVIEW
@@ -234,6 +241,7 @@ model Organization {
   trainings        TrainingCourse[]
   sessions         TrainingSession[]
   audits           Audit[]
+  auditPrograms    AuditProgram[]
   regulations      Regulation[]
   haccp            HACCPPlan[]
   envAspects       EnvironmentalAspect[]
@@ -1091,6 +1099,18 @@ model Audit {
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
 
+  // Rattachement optionnel à un programme d'audit pluriannuel basé sur le risque.
+  programId String?
+  program   AuditProgram? @relation(fields: [programId], references: [id])
+
+  // Déclaration d'absence de conflit d'intérêt de l'auditeur — obligatoire
+  // avant de démarrer l'audit (PATCH vers IN_PROGRESS la refuse sinon, voir
+  // app/api/audits/[id]/route.ts). Renseignée par
+  // app/api/audits/[id]/declare-no-conflict/route.ts.
+  conflictOfInterestDeclared   Boolean   @default(false)
+  conflictOfInterestDeclaredAt DateTime?
+  conflictOfInterestDeclaredBy String?
+
   organization    Organization     @relation(fields: [organizationId], references: [id])
   site            Site?            @relation(fields: [siteId], references: [id])
   checklists      AuditChecklist[]
@@ -1100,6 +1120,29 @@ model Audit {
   evidences       Evidence[]
 
   @@map("audits")
+}
+
+// Planification d'audits pluriannuelle fondée sur le risque (PRE-F07 du
+// cahier des charges PREUVIA 360 : "audit_program", critère de risque,
+// portée). Un programme n'autorise rien par lui-même : chaque Audit garde
+// son propre cycle de vie et sa propre déclaration de conflit d'intérêt.
+model AuditProgram {
+  id             String             @id @default(cuid())
+  organizationId String
+  title          String
+  year           Int
+  scope          String?
+  riskCriteria   String?
+  status         AuditProgramStatus @default(DRAFT)
+  approvedBy     String?
+  approvedAt     DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  audits       Audit[]
+
+  @@map("audit_programs")
 }
 
 model AuditChecklist {
@@ -1362,6 +1405,14 @@ model Document {
   approvedAt     DateTime?
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
+
+  // Un document APPROUVÉ est verrouillé (PATCH refuse toute modification de
+  // contenu, voir app/api/documents/[id]/route.ts) ; toute évolution crée une
+  // nouvelle version pointant vers celle-ci via previousVersionId — même
+  // schéma que DUERP.previousVersionId / DUERP.revisions ci-dessus.
+  previousVersionId String?
+  previousVersion   Document?    @relation("DocumentRevisions", fields: [previousVersionId], references: [id])
+  revisions         Document[]   @relation("DocumentRevisions")
 
   organization Organization @relation(fields: [organizationId], references: [id])
 

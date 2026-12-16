@@ -52,6 +52,22 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const parsed = UpdateAuditSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
 
+  // PRE-F07 du cahier des charges PREUVIA 360 : "séparation garantie
+  // auditeur/audité" — à défaut d'un modèle qui distingue formellement les
+  // deux parties, on impose au minimum une déclaration explicite et tracée
+  // d'absence de conflit d'intérêt avant que l'audit puisse démarrer.
+  if (parsed.data.status === "IN_PROGRESS" && audit.status !== "IN_PROGRESS" && !audit.conflictOfInterestDeclared) {
+    return NextResponse.json(
+      {
+        error:
+          "L'audit ne peut démarrer qu'après déclaration d'absence de conflit d'intérêt de l'auditeur (POST /api/audits/" +
+          id +
+          "/declare-no-conflict).",
+      },
+      { status: 409 }
+    );
+  }
+
   const { closedAt, startedAt, ...rest } = parsed.data;
 
   const updated = await db.audit.update({

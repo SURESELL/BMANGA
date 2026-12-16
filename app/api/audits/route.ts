@@ -13,6 +13,7 @@ const CreateAuditSchema = z.object({
   title: z.string().min(2).max(200),
   siteId: z.string().optional(),
   auditorId: z.string().optional(),
+  programId: z.string().optional(),
   scheduledAt: z.string().datetime().optional(),
   notes: z.string().optional(),
 });

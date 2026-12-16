@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ChevronRight, Download, FileText, CheckCircle, Clock, Archive, X } from "lucide-react";
+import { ChevronRight, Download, FileText, CheckCircle, Clock, Archive, X, Lock, GitBranch } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 
 const STATUS_CONFIG = {
@@ -20,13 +20,17 @@ interface Document {
   fileUrl?: string; fileSize?: number; mimeType?: string;
   expiresAt?: string; createdAt: string; updatedAt: string;
   creator?: { name: string | null; email: string } | null;
+  previousVersionId?: string | null;
 }
 
 export default function DocumentDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const [doc, setDoc] = useState<Document | null>(null);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
+  const [revising, setRevising] = useState(false);
+  const [reviseError, setReviseError] = useState<string | null>(null);
 
   useEffect(() => {
     fetch(`/api/documents/${id}`)
@@ -47,6 +51,19 @@ export default function DocumentDetailPage() {
       setDoc((prev) => prev ? { ...prev, ...updated } : updated);
     }
     setUpdating(false);
+  }
+
+  async function createNewVersion() {
+    setRevising(true);
+    setReviseError(null);
+    const res = await fetch(`/api/documents/${id}/revise`, { method: "POST" });
+    const data = await res.json();
+    if (res.ok) {
+      router.push(`/documents/${data.id}`);
+    } else {
+      setReviseError(data.error ?? "Impossible de créer une nouvelle version.");
+      setRevising(false);
+    }
   }
 
   if (loading) return <div className="text-center py-12 text-sm text-gray-400">Chargement...</div>;
@@ -164,6 +181,35 @@ export default function DocumentDetailPage() {
               </button>
             </>
           )}
+        </div>
+      )}
+
+      {doc.status === "APPROVED" && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-5 space-y-3">
+          <div className="flex items-start gap-2">
+            <Lock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <p className="text-sm text-amber-800">
+              Ce document est approuvé : il est verrouillé et ne peut plus être modifié en place.
+              Pour le faire évoluer, créez une nouvelle version (brouillon) qui reprendra son contenu.
+            </p>
+          </div>
+          <button
+            onClick={createNewVersion}
+            disabled={revising}
+            className="flex items-center gap-2 bg-[#145B8C] text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-[#16304f] transition-colors disabled:opacity-60"
+          >
+            <GitBranch className="w-4 h-4" /> {revising ? "Création..." : "Créer une nouvelle version"}
+          </button>
+          {reviseError && <p className="text-sm text-red-600">{reviseError}</p>}
+        </div>
+      )}
+
+      {doc.previousVersionId && (
+        <div className="flex items-center gap-2 text-sm text-gray-500">
+          <GitBranch className="w-3.5 h-3.5" />
+          <Link href={`/documents/${doc.previousVersionId}`} className="hover:underline">
+            Voir la version précédente (v{doc.version - 1})
+          </Link>
         </div>
       )}
     </div>

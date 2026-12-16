@@ -1,6 +1,49 @@
 # STATUS.md — PREUVIA DUERP
 
-Dernière mise à jour : 2026-07-16 (Phase 0 + passe sur les Phases 1 à 8, voir résumé ci-dessous).
+Dernière mise à jour : 2026-12-16 (consolidation P1 vs cahier des charges
+PREUVIA 360, voir résumé ci-dessous ; la section du 2026-07-16 reste en
+dessous pour l'historique des Phases 0 à 8).
+
+## Résumé exécutif (2026-12-16) — Consolidation P1 vs PREUVIA 360
+
+Suite à l'audit en lecture seule `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md`
+(comparant ce dépôt au nouveau cahier des charges PREUVIA 360), deux écarts
+identifiés comme prioritaires dans sa section 6 ont été comblés :
+
+- **PRE-F11 Evidence — verrouillage réel d'un document approuvé** : `PATCH
+  /api/documents/[id]` refuse désormais (409) toute modification de contenu
+  ou transition de statut autre que ARCHIVED/OBSOLETE dès que `status ===
+  "APPROVED"`. Seule évolution possible : `POST /api/documents/[id]/revise`,
+  qui crée une nouvelle version DRAFT liée via `previousVersionId` (même
+  schéma que `DUERP.previousVersionId`). UI : bandeau de verrouillage + bouton
+  « Créer une nouvelle version » sur `/documents/[id]`, lien vers la version
+  précédente. Vérifié de bout en bout avec un vrai navigateur (Playwright,
+  compte réel, base Postgres réelle) : création → approbation → blocage 409
+  d'une modification directe → nouvelle version v2 créée et liée.
+- **PRE-F07 Audit — conflit d'intérêt + programme d'audit** : `PATCH
+  /api/audits/[id]` refuse (409) la transition PLANNED → IN_PROGRESS tant que
+  l'auditeur n'a pas déclaré l'absence de conflit d'intérêt (`POST
+  /api/audits/[id]/declare-no-conflict`, tracé avec auteur et horodatage).
+  Nouveau modèle `AuditProgram` (planification pluriannuelle par critère de
+  risque), UI `/audit-programs` (liste, création, détail avec audits
+  rattachés), audits optionnellement liés via `programId`. Vérifié de bout en
+  bout avec un vrai navigateur : bouton « Démarrer l'audit » désactivé tant
+  que la déclaration n'existe pas, activé après déclaration, blocage API
+  confirmé (409) sur un second audit sans déclaration.
+- 13 nouveaux tests d'intégration (`document-immutability.test.ts`,
+  `audit-conflict-of-interest.test.ts`), tous passants. Suite complète :
+  116/116 tests, `tsc --noEmit` 0 erreur, `eslint` 0 erreur, `npm run build`
+  vert.
+
+**Non fait dans cette passe, délibérément** : empreinte SHA-256 des fichiers
+(pas de stockage objet réel aujourd'hui — `fileUrl` est une simple URL
+externe non hébergée par ce dépôt ; calculer un hash obligerait le serveur à
+télécharger une URL fournie par le client, un risque SSRF non souhaité sans
+architecture de stockage dédiée) ; `metric_definition`/`metric_snapshot`
+versionnés pour Analytics (PRE-F17, reporté) ; sélection d'un programme
+depuis le formulaire de création d'un audit (le rattachement n'est possible
+que via l'API pour l'instant). Voir `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md`
+pour le reste des écarts et la priorisation proposée.
 
 ## Résumé exécutif (2026-07-16)
 
