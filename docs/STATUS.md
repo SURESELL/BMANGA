@@ -1,10 +1,57 @@
 # STATUS.md — PREUVIA DUERP
 
-Dernière mise à jour : 2026-12-16 (consolidation P1 vs cahier des charges
-PREUVIA 360, voir résumé ci-dessous ; la section du 2026-07-16 reste en
-dessous pour l'historique des Phases 0 à 8).
+Dernière mise à jour : 2026-12-16 (diagnostic et correction du pipeline
+GitHub/Vercel + vulnérabilités de dépendances, voir résumé ci-dessous ;
+les sections antérieures restent en dessous pour l'historique).
 
-## Résumé exécutif (2026-12-16) — Consolidation P1 vs PREUVIA 360
+## Résumé exécutif (2026-12-16, 2e passe) — Pipeline GitHub/Vercel + sécurité dépendances
+
+**Cause racine du problème de déploiement identifiée** : la branche par
+défaut du dépôt GitHub (`SURESELL/BMANGA`) était encore
+`claude/brave-hamilton-yss4pm` (l'ancienne app NORMIA), alors que
+`main` contient PREUVIA DUERP depuis juillet (commit `1168dec`). C'est
+très probablement pourquoi Vercel servait l'ancienne app. Correctif
+tenté côté dépôt (`gh api -X PATCH .../default_branch`) **refusé par le
+proxy** (« Repository settings writes are not permitted through this
+proxy ») — **action manuelle requise par Bertrand** : GitHub → Settings
+→ branch par défaut → `main`. Vercel : vérifier/forcer Settings → Git →
+Production Branch = `main`, puis redéployer sans cache.
+
+Pendant la vérification, deux autres faits ont été constatés et traités :
+
+- **2 commits non fusionnés** (audit + consolidation P1 du 2026-12-16)
+  rebasés proprement sur `main` à jour et poussés ; PR #11 (brouillon,
+  `claude/preuvia-duerp-saas-build-3h6emb` → `main`) ouverte.
+- **Vulnérabilités de dépendances réelles** détectées par `npm audit`
+  côté production (11 : 1 critique, 5 hautes, 3 modérées) : `next`
+  15.5.20 (< 15.5.21, plusieurs CVE DoS/SSRF/cache-confusion),
+  `@auth/core` 0.41.2 (< 0.41.3, contournement critique de la
+  normalisation d'email par homoglyphes), plus `cross-spawn`, `nanoid`,
+  `sharp`, `source-map-js`, `postcss`, `postcss-selector-parser`,
+  `semver` en versions vulnérables transitives. Corrigées (commit
+  `674c9cb`) : `next` → 15.5.31, `next-auth` beta.25 → beta.32,
+  `@auth/prisma-adapter` 2.7.2 → 2.11.3 (entraîne `@auth/core` 0.41.3),
+  overrides npm pour les 7 paquets transitifs. Vérifié : `tsc` 0 erreur,
+  `eslint` 0 erreur, 116/116 tests, build production vert. **Reste 1
+  vulnérabilité haute non corrigée, délibérément** : `zod` 3.25.76 (<
+  4.6.6, déni de service mémoire sur collections contraintes
+  surdimensionnées) — correctif = migration majeure v3→v4 touchant tous
+  les schémas de validation API ; nécessite une passe de non-régression
+  dédiée, pas un correctif de dépendance ponctuel.
+- Deux PR GitHub automatiques obsolètes fermées avec explication :
+  PR #7 (patch de sécurité Vercel visant encore l'ancienne branche et
+  `next@15.0.x`, dépassé par le correctif ci-dessus) et PR #1
+  (`framer-motion`, visant l'ancienne branche, dépendance non utilisée
+  dans le code actuel).
+
+**Non fait dans cette passe** : changement du `default_branch` GitHub
+(bloqué par le proxy, nécessite une action manuelle de Bertrand) ;
+réglage Vercel lui-même (aucun accès API/dashboard Vercel depuis cet
+environnement) ; migration zod v3→v4 (voir tableau de décisions) ;
+l'audit de l'écart V2.2 du cahier des charges PREUVIA 360 (en cours,
+voir `docs/AUDIT_PREUVIA_360_V2_2_DELTA.md` une fois disponible).
+
+## Résumé exécutif (2026-12-16, 1re passe) — Consolidation P1 vs PREUVIA 360
 
 Suite à l'audit en lecture seule `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md`
 (comparant ce dépôt au nouveau cahier des charges PREUVIA 360), deux écarts
