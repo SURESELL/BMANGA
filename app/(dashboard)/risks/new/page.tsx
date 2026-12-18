@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
+import Link from "next/link"
 import { RISK_FAMILIES } from "@/types"
 
 function getRiskLevelFromScore(score: number): { label: string; color: string } {
@@ -83,7 +84,12 @@ export default function NewRiskPage() {
         )}
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Unité de travail</label>
+          <div className="flex items-center justify-between mb-1">
+            <label className="block text-sm font-medium text-gray-700">Unité de travail</label>
+            <Link href="/work-units/new" className="text-xs text-[#145B8C] font-semibold hover:underline">
+              + Créer une unité de travail
+            </Link>
+          </div>
           <select
             name="workUnitId"
             value={form.workUnitId}

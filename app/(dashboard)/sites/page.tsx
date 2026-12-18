@@ -29,12 +29,20 @@ export default async function SitesPage() {
             {sites.length} site{sites.length !== 1 ? "s" : ""} enregistré{sites.length !== 1 ? "s" : ""}
           </p>
         </div>
-        <Link
-          href="/sites/new"
-          className="inline-flex items-center gap-1 rounded-lg bg-[#145B8C] text-white px-5 py-2.5 text-sm font-semibold hover:bg-[#162d4a] transition"
-        >
-          + Ajouter un site
-        </Link>
+        <div className="flex gap-2">
+          <Link
+            href="/work-units"
+            className="inline-flex items-center gap-1 rounded-lg border border-[#145B8C] text-[#145B8C] px-5 py-2.5 text-sm font-semibold hover:bg-[#145B8C]/5 transition"
+          >
+            Unités de travail
+          </Link>
+          <Link
+            href="/sites/new"
+            className="inline-flex items-center gap-1 rounded-lg bg-[#145B8C] text-white px-5 py-2.5 text-sm font-semibold hover:bg-[#162d4a] transition"
+          >
+            + Ajouter un site
+          </Link>
+        </div>
       </div>
 
       {sites.length === 0 ? (

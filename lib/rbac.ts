@@ -23,7 +23,7 @@ export type Module =
   | "documents" | "training" | "quiz" | "certificates"
   | "audits" | "audit_programs" | "qualiopi" | "regulation" | "haccp"
   | "environment" | "tmd" | "esg" | "settings"
-  | "billing" | "users" | "organizations" | "sites"
+  | "billing" | "users" | "organizations" | "sites" | "work_units"
   | "epi" | "non_conformities"
   | "external_companies" | "work_permits"
   | "job_risk_sheets" | "safety_communications"
@@ -55,6 +55,9 @@ const PERMISSIONS: Record<Module, Record<Action, UserRole[]>> = {
   users:         { view: ["SITE_MANAGER"], create: ["ORG_ADMIN"], update: ["ORG_ADMIN"], delete: ["ORG_ADMIN"], export: ["ORG_ADMIN"], validate: ["ORG_ADMIN"] },
   organizations: { view: ["ORG_ADMIN"], create: ["SUPER_ADMIN"], update: ["ORG_ADMIN"], delete: ["SUPER_ADMIN"], export: ["ORG_ADMIN"], validate: ["SUPER_ADMIN"] },
   sites:         { view: ["VIEWER"], create: ["ORG_ADMIN"], update: ["ORG_ADMIN"], delete: ["ORG_ADMIN"], export: ["ORG_ADMIN"], validate: ["ORG_ADMIN"] },
+  // Mêmes seuils que "sites" : une unité de travail est une subdivision
+  // organisationnelle au même titre, utilisée pour rattacher les risques.
+  work_units:    { view: ["VIEWER"], create: ["ORG_ADMIN"], update: ["ORG_ADMIN"], delete: ["ORG_ADMIN"], export: ["ORG_ADMIN"], validate: ["ORG_ADMIN"] },
   epi:               { view: ["VIEWER"], create: ["SITE_MANAGER"], update: ["SITE_MANAGER"], delete: ["ORG_ADMIN"], export: ["SITE_MANAGER"], validate: ["ORG_ADMIN"] },
   non_conformities:  { view: ["VIEWER"], create: ["AUDITOR"], update: ["AUDITOR"], delete: ["ORG_ADMIN"], export: ["AUDITOR"], validate: ["ORG_ADMIN"] },
   external_companies: { view: ["VIEWER"], create: ["SITE_MANAGER"], update: ["SITE_MANAGER"], delete: ["ORG_ADMIN"], export: ["SITE_MANAGER"], validate: ["ORG_ADMIN"] },
