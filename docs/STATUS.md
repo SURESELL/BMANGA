@@ -1,8 +1,42 @@
 # STATUS.md — PREUVIA DUERP
 
-Dernière mise à jour : 2026-12-18 (socle sécurité transversal + double
-authentification obligatoire, voir résumé ci-dessous ; les sections
-antérieures restent en dessous pour l'historique).
+Dernière mise à jour : 2026-12-18 (CAPA formel + revue d'efficacité, voir
+résumé ci-dessous ; les sections antérieures restent en dessous pour
+l'historique).
+
+## Résumé exécutif (2026-12-18, 2e passe) — CAPA formel + revue d'efficacité obligatoire (PRE-F02)
+
+Périmètre volontairement restreint à ce que la matrice d'écarts
+recommandait pour PRE-F02 : CAPA formel + revue d'efficacité. La
+cartographie de processus et les objectifs qualité (autre volet de
+PRE-F02 dans le cahier des charges) restent hors périmètre, décision
+assumée, pas de réduction silencieuse.
+
+- **Actions correctives/préventives (`CapaAction`)** liées à chaque
+  non-conformité, avec type, description, échéance, propriétaire,
+  statut.
+- **Revue d'efficacité obligatoire et favorable avant clôture** : la
+  non-conformité ne peut passer à "Terminée" que si un ORG_ADMIN a
+  soumis un verdict "Efficace" après que toutes les actions CAPA sont
+  terminées/annulées. Un nouveau verdict défavorable, ou l'ajout d'une
+  nouvelle action CAPA, invalide automatiquement une revue antérieure.
+- Deux bugs pré-existants trouvés et corrigés au passage (pas de la
+  scope creep — trouvés en touchant ce code) : la route PATCH acceptait
+  des champs `notes`/`ownerId` qui n'existent pas en base (aurait
+  provoqué une erreur 500 au premier usage réel) ; la liste des
+  non-conformités n'avait aucun lien vers la page de détail.
+- Un bug réel trouvé par le test E2E (pas une fausse alerte applicative) :
+  l'assertion de test elle-même était ambiguë ("Efficace" matchait aussi
+  "Non efficace" en recherche texte insensible à la casse) — corrigé
+  dans le test, l'application fonctionnait déjà correctement.
+- Vérifié : `tsc` propre, `eslint --max-warnings=0` propre, `audit-ci`
+  passé, **147/147 tests unitaires** (6 nouveaux), build production
+  vert, **6/6 E2E** (nouveau scénario CAPA inclus). Poussé sur `main`
+  (Preuvia-360 et BMANGA).
+- **Action restante côté Bertrand (bloquante pour que le CAPA marche en
+  prod)** : exécuter `neon_migration_capa.sql` (envoyé, testé au
+  préalable sur une base jetable reproduisant l'état actuel de Neon)
+  dans l'éditeur SQL de Neon. Détail complet dans `docs/HANDOFF.md`.
 
 ## Résumé exécutif (2026-12-18) — Socle sécurité (SCA/SAST/E2E) + MFA obligatoire (CORE-13)
 

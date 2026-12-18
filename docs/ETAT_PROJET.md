@@ -27,16 +27,17 @@ vs cahier des charges PREUVIA 360).
   - **Double authentification (MFA/TOTP) obligatoire pour les comptes
     ORG_ADMIN et SUPER_ADMIN**, avec codes de secours à usage unique,
     appliquée par le middleware exactement comme le changement de mot de
-    passe obligatoire. Code poussé sur `main` (BMANGA et Preuvia-360).
-    **Action restante avant que ça fonctionne en production : exécuter
-    le script `neon_migration_mfa.sql` (envoyé à Bertrand) dans l'éditeur
-    SQL de Neon** — sans cette étape, les 3 nouvelles colonnes
-    (`mfaEnabled`, `mfaSecret`, `mfaBackupCodes`) n'existent pas encore
-    sur la base de production et les connexions échoueront.
-    **Conséquence à anticiper : dès que ce script sera exécuté, la
-    prochaine connexion de Bertrand (compte ORG_ADMIN) sera bloquée tant
-    qu'il n'aura pas scanné un QR code et sauvegardé ses codes de
-    secours.**
+    passe obligatoire. **Confirmée fonctionnelle en production avec le
+    compte réel de Bertrand** (script Neon exécuté, QR code scanné,
+    codes de secours sauvegardés, reconnexion réussie).
+- **PRE-F02 Qualité/CAPA — CAPA formel avec revue d'efficacité obligatoire
+  terminé et vérifié** (actions correctives/préventives liées aux
+  non-conformités, clôture bloquée sans revue d'efficacité favorable).
+  Code poussé sur `main` (BMANGA et Preuvia-360). **Action restante avant
+  que ça fonctionne en production : exécuter le script
+  `neon_migration_capa.sql` (envoyé à Bertrand) dans l'éditeur SQL de
+  Neon** — sans cette étape, les nouvelles colonnes/table n'existent pas
+  encore sur la base de production.
 - Aucune des briques transverses internationales (INT-xx, AGT-xx, AUD-xx),
   aucun agent IA (PRE-F16 — volontairement désactivé, règle non
   négociable du projet), aucun des référentiels CHBIE/SEFGIE/USREF.
@@ -51,9 +52,10 @@ vs cahier des charges PREUVIA 360).
   isolés ont été fournis au fil des sessions, jamais le répertoire complet.
 - Les 3 autres SaaS du programme PREUVIA 360 (seul PREUVIA DUERP a du
   code).
-- Le module PRE-F02 Qualité/CAPA formel (action corrective/préventive
-  avec revue d'efficacité) — non choisi quand le socle sécurité a été
-  priorisé à la place.
+- Dans PRE-F02 : la cartographie de processus et les objectifs qualité
+  (autre volet du module dans le cahier des charges) — périmètre
+  volontairement restreint au CAPA formel + revue d'efficacité, décision
+  assumée et documentée dans `docs/STATUS.md`.
 
 ## Statut du déploiement
 
@@ -63,8 +65,8 @@ plusieurs itérations successives (Skills, Analytics, socle sécurité).
 
 ## Décisions en attente de Bertrand
 
-- Exécuter `neon_migration_mfa.sql` dans Neon (bloquant pour que la MFA
-  fonctionne réellement en production).
+- Exécuter `neon_migration_capa.sql` dans Neon (bloquant pour que le
+  CAPA fonctionne réellement en production).
 - DEC-03 (migration zod v3→v4) — différée, documentée et allowlistée
   dans `audit-ci.jsonc`, sans urgence.
 - DEC-05 (produit généré par l'IA IONOS, preuvia-qhse.com) — abandonné
@@ -76,7 +78,7 @@ plusieurs itérations successives (Skills, Analytics, socle sécurité).
 
 ## Prochain jalon
 
-Après confirmation que la MFA fonctionne réellement en production
+Après confirmation que le CAPA fonctionne réellement en production
 (script Neon exécuté + vérification) : reprendre l'audit du delta V2.2
 du cahier des charges (`docs/AUDIT_PREUVIA_360_V2_2_DELTA.md`) pour
-décider du prochain module ou chantier (ex. PRE-F02 Qualité/CAPA).
+décider du prochain module ou chantier.
