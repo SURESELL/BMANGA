@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { z } from "zod";
 import type { AuditStatus } from "@prisma/client";
-import { requirePermission } from "@/lib/rbac";
+import { requirePermission, hasRole } from "@/lib/rbac";
 import type { UserRole } from "@/types";
 
 const VALID_AUDIT_STATUSES: AuditStatus[] = ["PLANNED", "IN_PROGRESS", "COMPLETED", "CLOSED", "CANCELED"];
@@ -61,6 +61,26 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
 
   const { scheduledAt, ...rest } = parsed.data;
+
+  // PRE-F07 du cahier des charges PREUVIA 360 : "séparation structurelle
+  // auditeur/audité" — au minimum, s'assurer qu'un auditeur assigné a bien
+  // le rôle requis pour auditer (sans ça, n'importe quel employé du
+  // périmètre audité pourrait être désigné "auditeur" de son propre site).
+  if (rest.auditorId) {
+    const auditor = await db.user.findFirst({
+      where: { id: rest.auditorId, organizationId: orgId },
+      select: { role: true },
+    });
+    if (!auditor) {
+      return NextResponse.json({ error: "Auditeur introuvable dans votre organisation." }, { status: 400 });
+    }
+    if (!hasRole(auditor.role as UserRole, "AUDITOR")) {
+      return NextResponse.json(
+        { error: "L'auditeur assigné doit avoir au moins le rôle Auditeur." },
+        { status: 400 }
+      );
+    }
+  }
 
   const audit = await db.audit.create({
     data: {

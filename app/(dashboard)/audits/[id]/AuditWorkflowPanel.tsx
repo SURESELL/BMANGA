@@ -8,16 +8,23 @@ import { ShieldCheck, Play } from "lucide-react";
  * Démarrage d'un audit : impose la déclaration d'absence de conflit
  * d'intérêt de l'auditeur avant d'autoriser la transition PLANNED →
  * IN_PROGRESS (voir app/api/audits/[id]/route.ts, PATCH, qui refuse sinon
- * avec 409) — PRE-F07 du cahier des charges PREUVIA 360.
+ * avec 409) — PRE-F07 du cahier des charges PREUVIA 360. La déclaration est
+ * une attestation personnelle : seul l'auditeur désigné peut la faire (voir
+ * app/api/audits/[id]/declare-no-conflict/route.ts, qui le vérifie aussi
+ * côté serveur).
  */
 export function AuditWorkflowPanel({
   auditId,
   status,
   conflictOfInterestDeclared,
+  hasAssignedAuditor,
+  isAssignedAuditor,
 }: {
   auditId: string;
   status: string;
   conflictOfInterestDeclared: boolean;
+  hasAssignedAuditor: boolean;
+  isAssignedAuditor: boolean;
 }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -66,11 +73,15 @@ export function AuditWorkflowPanel({
         <p className="text-sm text-gray-700">
           {conflictOfInterestDeclared
             ? "L'auditeur a déclaré n'avoir aucun conflit d'intérêt sur cet audit."
-            : "Avant de démarrer, l'auditeur doit déclarer l'absence de conflit d'intérêt (ex : ne pas auditer son propre périmètre de responsabilité)."}
+            : !hasAssignedAuditor
+            ? "Aucun auditeur n'est assigné à cet audit — assignez-en un avant de pouvoir démarrer."
+            : isAssignedAuditor
+            ? "Avant de démarrer, déclarez l'absence de conflit d'intérêt (ex : ne pas auditer votre propre périmètre de responsabilité)."
+            : "Seul l'auditeur désigné pour cet audit peut déclarer l'absence de conflit d'intérêt."}
         </p>
       </div>
       <div className="flex gap-3 flex-wrap">
-        {!conflictOfInterestDeclared && (
+        {!conflictOfInterestDeclared && hasAssignedAuditor && isAssignedAuditor && (
           <button
             onClick={declareNoConflict}
             disabled={loading}

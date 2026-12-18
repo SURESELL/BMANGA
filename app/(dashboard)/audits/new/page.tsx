@@ -4,6 +4,8 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ClipboardList } from "lucide-react";
 import Link from "next/link";
+import { hasRole } from "@/lib/rbac";
+import type { UserRole } from "@/types";
 
 const AUDIT_TYPES = [
   { value: "INTERNAL",    label: "Audit interne" },
@@ -15,8 +17,9 @@ const AUDIT_TYPES = [
   { value: "ISO",         label: "ISO 9001 / 14001 / 45001" },
 ];
 
-interface User { id: string; name: string | null; email: string; }
+interface User { id: string; name: string | null; email: string; role: UserRole; }
 interface Site { id: string; name: string; }
+interface AuditProgramOption { id: string; title: string; year: number; }
 
 export default function AuditNewPage() {
   const router = useRouter();
@@ -24,11 +27,19 @@ export default function AuditNewPage() {
   const [error, setError] = useState("");
   const [users, setUsers] = useState<User[]>([]);
   const [sites, setSites] = useState<Site[]>([]);
+  const [programs, setPrograms] = useState<AuditProgramOption[]>([]);
 
   useEffect(() => {
     fetch("/api/users/org").then((r) => r.json()).then(setUsers).catch(() => {});
     fetch("/api/sites").then((r) => r.json()).then(setSites).catch(() => {});
+    fetch("/api/audit-programs").then((r) => r.json()).then((data) => setPrograms(Array.isArray(data) ? data : [])).catch(() => {});
   }, []);
+
+  // PRE-F07 : seuls les comptes ayant au moins le rôle Auditeur peuvent être
+  // désignés auditeur (séparation technique auditeur/audité, imposée côté
+  // serveur dans POST /api/audits — ce filtre évite surtout de proposer une
+  // option que l'API refuserait).
+  const eligibleAuditors = users.filter((u) => hasRole(u.role, "AUDITOR"));
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -47,6 +58,9 @@ export default function AuditNewPage() {
 
     const auditorId = fd.get("auditorId") as string;
     if (auditorId) body.auditorId = auditorId;
+
+    const programId = fd.get("programId") as string;
+    if (programId) body.programId = programId;
 
     const scheduledAt = fd.get("scheduledAt") as string;
     if (scheduledAt) body.scheduledAt = new Date(scheduledAt).toISOString();
@@ -149,8 +163,24 @@ export default function AuditNewPage() {
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#145B8C] bg-white"
             >
               <option value="">Non assigné</option>
-              {users.map((u) => (
+              {eligibleAuditors.map((u) => (
                 <option key={u.id} value={u.id}>{u.name ?? u.email}</option>
+              ))}
+            </select>
+            <p className="text-xs text-gray-400 mt-1">
+              Seuls les comptes ayant au moins le rôle Auditeur sont proposés (séparation auditeur/audité).
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Programme d&apos;audit</label>
+            <select
+              name="programId"
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#145B8C] bg-white"
+            >
+              <option value="">Aucun programme</option>
+              {programs.map((p) => (
+                <option key={p.id} value={p.id}>{p.title} ({p.year})</option>
               ))}
             </select>
           </div>

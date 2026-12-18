@@ -107,6 +107,8 @@ export default async function AuditDetailPage({ params }: { params: Promise<{ id
         auditId={audit.id}
         status={audit.status}
         conflictOfInterestDeclared={audit.conflictOfInterestDeclared}
+        hasAssignedAuditor={!!audit.auditorId}
+        isAssignedAuditor={audit.auditorId === session.user.id}
       />
 
       {/* Notes */}
