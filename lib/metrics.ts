@@ -128,3 +128,111 @@ export function getCurrentMonthPeriod(now: Date = new Date()): { periodStart: Da
   const periodEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
   return { periodStart, periodEnd };
 }
+
+export interface SnapshotComputationResult {
+  key: string;
+  name: string;
+  unit: string | null;
+  status: "locked" | "refreshed" | "created";
+  value: number | null;
+  masked: boolean;
+  sampleSize: number;
+  minSampleSize: number;
+}
+
+/**
+ * Calcule (ou réutilise, si la période est close) l'instantané du mois en
+ * cours pour chaque métrique standard d'une organisation, et le fige en
+ * base. Factorisé ici pour être appelé aussi bien par
+ * `POST /api/analytics/snapshot` (déclenché par un administrateur) que par
+ * la tâche planifiée d'envoi de rapport (`/api/cron/analytics-reports`,
+ * sans session utilisateur — d'où `computedBy: string | null`).
+ */
+export async function computeAndPersistSnapshots(
+  orgId: string,
+  computedBy: string | null
+): Promise<{ periodStart: Date; periodEnd: Date; results: SnapshotComputationResult[] }> {
+  const { periodStart, periodEnd } = getCurrentMonthPeriod();
+  const now = new Date();
+
+  const results = await Promise.all(
+    STANDARD_METRICS.map(async (metric): Promise<SnapshotComputationResult> => {
+      const definition = await db.metricDefinition.upsert({
+        where: { organizationId_key_version: { organizationId: orgId, key: metric.key, version: 1 } },
+        update: { name: metric.name, description: metric.description, unit: metric.unit, minSampleSize: metric.minSampleSize },
+        create: {
+          organizationId: orgId,
+          key: metric.key,
+          name: metric.name,
+          description: metric.description,
+          unit: metric.unit,
+          minSampleSize: metric.minSampleSize,
+          version: 1,
+        },
+      });
+
+      const existing = await db.metricSnapshot.findUnique({
+        where: {
+          organizationId_metricDefinitionId_periodStart_periodEnd: {
+            organizationId: orgId,
+            metricDefinitionId: definition.id,
+            periodStart,
+            periodEnd,
+          },
+        },
+      });
+
+      if (existing && periodEnd < now) {
+        // Période déjà close : l'instantané existant est définitif.
+        return {
+          key: metric.key,
+          name: metric.name,
+          unit: metric.unit,
+          status: "locked",
+          value: existing.value,
+          masked: existing.masked,
+          sampleSize: existing.sampleSize,
+          minSampleSize: metric.minSampleSize,
+        };
+      }
+
+      const { value, sampleSize } = await metric.compute(orgId, periodStart, periodEnd);
+      const masked = sampleSize < metric.minSampleSize;
+
+      const snapshot = await db.metricSnapshot.upsert({
+        where: {
+          organizationId_metricDefinitionId_periodStart_periodEnd: {
+            organizationId: orgId,
+            metricDefinitionId: definition.id,
+            periodStart,
+            periodEnd,
+          },
+        },
+        update: { value: masked ? null : value, sampleSize, masked, computedAt: now, computedBy },
+        create: {
+          organizationId: orgId,
+          metricDefinitionId: definition.id,
+          periodStart,
+          periodEnd,
+          value: masked ? null : value,
+          sampleSize,
+          masked,
+          computedBy,
+        },
+      });
+
+      return {
+        key: metric.key,
+        name: metric.name,
+        unit: metric.unit,
+        status: existing ? "refreshed" : "created",
+        value: snapshot.value,
+        masked: snapshot.masked,
+        sampleSize: snapshot.sampleSize,
+        minSampleSize: metric.minSampleSize,
+      };
+    })
+  );
+
+  return { periodStart, periodEnd, results };
+}

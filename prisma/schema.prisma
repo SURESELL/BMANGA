@@ -288,6 +288,7 @@ model Organization {
   workerSkills        WorkerSkill[]
   metricDefinitions   MetricDefinition[]
   metricSnapshots     MetricSnapshot[]
+  reportSchedule      ReportSchedule?
 
   @@map("organizations")
 }
@@ -969,6 +970,30 @@ model MetricSnapshot {
 
   @@unique([organizationId, metricDefinitionId, periodStart, periodEnd])
   @@map("metric_snapshots")
+}
+
+// Envoi périodique automatisé des tableaux de bord (PRE-F17 du CDC PREUVIA
+// 360, dernier manque identifié sur ce module). Un seul calendrier par
+// organisation (MVP) : liste de destinataires + actif/inactif. Le calcul
+// réel (figer l'instantané du mois en cours puis composer/envoyer l'email)
+// est déclenché par /api/cron/analytics-reports (tâche planifiée Vercel
+// Cron), jamais improvisé à la lecture : `lastSentPeriodStart` empêche un
+// second envoi pour la même période si la tâche est relancée deux fois.
+model ReportSchedule {
+  id                  String    @id @default(cuid())
+  organizationId      String    @unique
+  recipientEmails     String[]  @default([])
+  isActive            Boolean   @default(false)
+  lastSentAt          DateTime?
+  lastSentPeriodStart DateTime?
+  createdBy           String?
+  updatedBy           String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+
+  @@map("report_schedules")
 }
 
 enum SafetyCommunicationType {

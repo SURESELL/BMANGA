@@ -5,6 +5,7 @@ import { formatDateTime, formatDate } from "@/lib/utils";
 import { canAccess } from "@/lib/rbac";
 import type { UserRole } from "@/types";
 import { ComputeSnapshotButton } from "./ComputeSnapshotButton";
+import { ReportScheduleForm } from "./ReportScheduleForm";
 import { EyeOff, Camera } from "lucide-react";
 
 export const metadata = { title: "Tableaux de bord analytiques — PREUVIA DUERP" };
@@ -22,6 +23,11 @@ export default async function AnalyticsPage() {
 
   const role = (session.user as { role?: UserRole }).role;
   const canComputeSnapshot = role ? canAccess(role, "analytics", "create") : false;
+  const canManageReportSchedule = role ? canAccess(role, "analytics", "update") : false;
+
+  const reportSchedule = canManageReportSchedule
+    ? await db.reportSchedule.findUnique({ where: { organizationId: orgId } })
+    : null;
 
   const metricDefinitions = await db.metricDefinition.findMany({
     where: { organizationId: orgId, isActive: true },
@@ -353,6 +359,14 @@ export default async function AnalyticsPage() {
           </table>
         )}
       </div>
+
+      {canManageReportSchedule && (
+        <ReportScheduleForm
+          initialRecipients={reportSchedule?.recipientEmails ?? []}
+          initialIsActive={reportSchedule?.isActive ?? false}
+          lastSentAtLabel={reportSchedule?.lastSentAt ? formatDateTime(reportSchedule.lastSentAt) : null}
+        />
+      )}
     </div>
   );
 }

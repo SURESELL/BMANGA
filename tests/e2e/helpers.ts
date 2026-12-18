@@ -193,6 +193,11 @@ export async function cleanupOrgByName(orgNamePrefix: string): Promise<void> {
     // directement, donc après Audit mais toujours avant Organization.
     await e2eDb.audit.deleteMany({ where: { organizationId: org.id } });
     await e2eDb.auditProgram.deleteMany({ where: { organizationId: org.id } });
+    // MetricSnapshot référence MetricDefinition : à supprimer avant elle.
+    // ReportSchedule référence Organization directement (relation @unique).
+    await e2eDb.metricSnapshot.deleteMany({ where: { organizationId: org.id } });
+    await e2eDb.metricDefinition.deleteMany({ where: { organizationId: org.id } });
+    await e2eDb.reportSchedule.deleteMany({ where: { organizationId: org.id } });
     // WorkUnit référencé par Risk (déjà supprimé ci-dessus) et par Site :
     // à supprimer avant Site/Organization.
     await e2eDb.workUnit.deleteMany({ where: { organizationId: org.id } });
