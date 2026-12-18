@@ -71,6 +71,17 @@ enum ActionStatus {
   CANCELED
 }
 
+// CAPA formel (PRE-F02 du CDC PREUVIA 360) — voir lib/capa.ts.
+enum CapaActionType {
+  CORRECTIVE
+  PREVENTIVE
+}
+
+enum EffectivenessVerdict {
+  EFFECTIVE
+  NOT_EFFECTIVE
+}
+
 enum IncidentSeverity {
   NEAR_MISS
   MINOR
@@ -426,6 +437,8 @@ model User {
   workerSkills         WorkerSkill[] @relation("WorkerSkillUser")
   workerSkillsCreated  WorkerSkill[] @relation("WorkerSkillCreator")
   workerSkillsValidated WorkerSkill[] @relation("WorkerSkillValidator")
+  capaActionsOwned      CapaAction[]  @relation("CapaActionOwner")
+  ncEffectivenessReviews NonConformity[] @relation("NCEffectivenessReviewer")
   metricSnapshotsComputed MetricSnapshot[] @relation("MetricSnapshotComputedBy")
 
   @@map("users")
@@ -1351,10 +1364,37 @@ model NonConformity {
   createdAt        DateTime     @default(now())
   updatedAt        DateTime     @updatedAt
 
-  audit     Audit?     @relation(fields: [auditId], references: [id])
-  evidences Evidence[]
+  // Revue d'efficacité CAPA (PRE-F02) : obligatoire et favorable avant que
+  // `status` puisse passer à DONE — voir lib/capa.ts et la route PATCH.
+  effectivenessVerdict    EffectivenessVerdict?
+  effectivenessNotes      String?
+  effectivenessReviewedAt DateTime?
+  effectivenessReviewedBy String?
+
+  audit              Audit?     @relation(fields: [auditId], references: [id])
+  evidences          Evidence[]
+  capaActions        CapaAction[]
+  effectivenessReviewer User?   @relation("NCEffectivenessReviewer", fields: [effectivenessReviewedBy], references: [id])
 
   @@map("non_conformities")
+}
+
+model CapaAction {
+  id              String         @id @default(cuid())
+  nonConformityId String
+  type            CapaActionType @default(CORRECTIVE)
+  description     String
+  ownerId         String?
+  dueDate         DateTime?
+  status          ActionStatus   @default(TODO)
+  completedAt     DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  nonConformity NonConformity @relation(fields: [nonConformityId], references: [id], onDelete: Cascade)
+  owner         User?         @relation("CapaActionOwner", fields: [ownerId], references: [id])
+
+  @@map("capa_actions")
 }
 
 // ─────────────────────────────────────────────

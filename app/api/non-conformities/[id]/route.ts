@@ -3,17 +3,16 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { z } from "zod";
 import { requirePermission } from "@/lib/rbac";
+import { canCloseNonConformity, NC_DETAIL_INCLUDE } from "@/lib/capa";
 import type { UserRole } from "@/types";
 
 const UpdateSchema = z.object({
   title: z.string().min(2).max(200).optional(),
   description: z.string().optional(),
   status: z.enum(["TODO", "IN_PROGRESS", "DONE", "CANCELED"]).optional(),
-  notes: z.string().optional(),
   rootCause: z.string().optional(),
   correctiveAction: z.string().optional(),
   dueDate: z.string().datetime().optional(),
-  ownerId: z.string().optional(),
 });
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -25,9 +24,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
   const nc = await db.nonConformity.findFirst({
     where: { id, organizationId: orgId ?? undefined },
-    include: {
-      audit: { select: { title: true, type: true } },
-    },
+    include: NC_DETAIL_INCLUDE,
   });
 
   if (!nc) return NextResponse.json({ error: "Introuvable" }, { status: 404 });
@@ -54,6 +51,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const { dueDate, ...rest } = parsed.data;
   const shouldComplete = rest.status === "DONE" && nc.status !== "DONE";
 
+  if (shouldComplete) {
+    const guard = canCloseNonConformity(nc);
+    if (!guard.allowed) return NextResponse.json({ error: guard.reason }, { status: 409 });
+  }
+
   const updated = await db.nonConformity.update({
     where: { id },
     data: {
@@ -61,9 +63,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       ...(dueDate ? { dueDate: new Date(dueDate) } : {}),
       ...(shouldComplete ? { closedAt: new Date() } : {}),
     },
-    include: {
-      audit: { select: { title: true, type: true } },
-    },
+    include: NC_DETAIL_INCLUDE,
   });
 
   return NextResponse.json(updated);

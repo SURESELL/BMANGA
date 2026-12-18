@@ -83,6 +83,7 @@ export default async function NonConformitiesPage() {
                 <th className="text-left px-4 py-3 font-medium text-gray-600">Statut</th>
                 <th className="text-left px-4 py-3 font-medium text-gray-600 hidden lg:table-cell">Source</th>
                 <th className="text-left px-4 py-3 font-medium text-gray-600">Échéance</th>
+                <th className="px-4 py-3" />
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -110,6 +111,11 @@ export default async function NonConformitiesPage() {
                           {overdue ? "⚠ " : ""}{formatDate(nc.dueDate)}
                         </span>
                       ) : <span className="text-gray-400 text-xs">—</span>}
+                    </td>
+                    <td className="px-4 py-3">
+                      <Link href={`/non-conformities/${nc.id}`} className="text-[#145B8C] hover:text-[#0B1F33] text-sm font-medium">
+                        Voir
+                      </Link>
                     </td>
                   </tr>
                 );
