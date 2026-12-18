@@ -11,40 +11,32 @@ Dépôt de référence : `SURESELL/Preuvia-360`, branche `main`, Vercel
 reste synchronisé en miroir sur `claude/preuvia-duerp-saas-build-3h6emb`.
 
 MFA (CORE-13), CAPA (PRE-F02), contrat de l'export (CDC V2.2), unités de
-travail (DEC-09) et PRE-F07 Audit sont confirmées fonctionnelles en
-production — plus aucune action en attente à ces sujets.
+travail (DEC-09), PRE-F07 Audit et PRE-F17 `report_schedule` sont
+confirmées fonctionnelles en production — plus aucune action en attente à
+ces sujets.
 
-## ACTION REQUISE AVANT TOUT : deux étapes pour activer `report_schedule`
+## PRE-F17 `report_schedule` : clos, y compris côté exploitation (2026-12-18)
 
-Le code est poussé et testé, mais **l'envoi mensuel ne fonctionnera pas
-réellement en production tant que ces deux étapes n'ont pas été faites** :
+Les deux actions qui restaient (script SQL Neon, variables Vercel) ont
+été faites par Bertrand et vérifiées en conditions réelles :
 
-### 1. Exécuter le script SQL dans Neon (ajoute une seule table, sans risque)
+- Script `neon_migration_report_schedule.sql` exécuté dans Neon (table
+  `report_schedules` créée, aucune autre table touchée).
+- `CRON_SECRET`, `RESEND_API_KEY` et `EMAIL_FROM` configurées sur Vercel
+  (projet `preuvia-360` → Settings → Environment Variables), puis
+  redéployé.
+- Bertrand avait déjà acheté le domaine `preuvia360.com` directement via
+  Vercel (DNS géré dans l'éditeur de domaine Vercel, pas dans les
+  variables d'environnement du projet). Il l'a vérifié dans Resend
+  (DKIM/SPF/DMARC) pour envoyer depuis `@preuvia360.com` plutôt que depuis
+  le domaine de test `onboarding@resend.dev`.
+- Destinataire configuré et envoi activé depuis `/analytics`.
+- Tâche planifiée déclenchée manuellement en production pour valider
+  l'envoi réel (pas un test local, pas une simulation) :
+  `{"results":[{"organizationId":"cmxst0saa0001yxqshw0y6ih5","recipients":1,"sent":1,"simulated":0,"failed":0}]}`.
+  Bertrand a confirmé avoir reçu l'e-mail "Rapport mensuel PREUVIA DUERP".
 
-Même procédure que les fois précédentes (Neon → ton projet → onglet SQL
-Editor) : coller et exécuter le script `neon_migration_report_schedule.sql`
-envoyé séparément par Claude dans le chat (fichier joint à ce message de
-session). Il crée uniquement la table `report_schedules` — aucune table
-existante n'est touchée. Testé au préalable par rejeu complet des 18
-migrations sur une base Postgres jetable avant d'être envoyé.
-
-### 2. Ajouter deux variables sur Vercel (projet `preuvia-360` → Settings → Environment Variables)
-
-- **`CRON_SECRET`** — sans elle, la tâche planifiée refuse de s'exécuter
-  (503), par sécurité plutôt que de tourner sans protection. Valeur
-  générée pour la production (à coller telle quelle, Environment:
-  Production) :
-  ```
-  cVsZbm9rGxy7wgg0PBggm2hVHoyOh1c8cnVPQtrAhw4=
-  ```
-- **`RESEND_API_KEY`** (+ `EMAIL_FROM`, ex: `noreply@preuvia.fr`) — sans
-  elle, chaque envoi est journalisé comme "simulé" (jamais perdu
-  silencieusement, mais jamais réellement délivré). Nécessite un compte
-  Resend (resend.com) — à créer et configurer si ce n'est pas déjà fait ;
-  ce n'était pas encore le cas à la fin de la session précédente.
-
-Une fois les deux variables ajoutées, redéployer (ou attendre le prochain
-push) pour qu'elles soient prises en compte.
+Aucune action en attente sur ce chantier.
 
 ## Ce chantier : PRE-F17 Analytics — envoi mensuel automatisé (`report_schedule`)
 
@@ -146,17 +138,14 @@ d'activer largement cette fonctionnalité pour plusieurs clients.
 
 | ID | Problème | Options | Recommandation | Coût | Risques | Retour arrière |
 |---|---|---|---|---|---|---|
-| DEC-11 | `CRON_SECRET`/`RESEND_API_KEY` pas encore configurées sur Vercel (pas une décision, une action) | Voir section "ACTION REQUISE" ci-dessus | Faire les deux dès que possible | Resend : à vérifier selon offre | Aucun envoi réel tant que non fait | Oui (retirer les variables) |
+| ~~DEC-11~~ | ~~`CRON_SECRET`/`RESEND_API_KEY` pas encore configurées sur Vercel~~ | **Clos** : configuré, domaine `preuvia360.com` vérifié dans Resend, envoi réel confirmé par Bertrand (e-mail reçu) | — | — | — | — |
 | DEC-03 | `zod` v3→v4 (vulnérabilité haute, migration cassante) | Différé, voir `audit-ci.jsonc` | Toujours différé | 0 € direct, plusieurs heures si migré | Dette de sécurité mineure | Oui |
 | DEC-05 | Produit IONOS (preuvia-qhse.com, React/Vite) vs version Next.js | Abandon implicite de l'IONOS déjà acté en pratique | Confirmer explicitement | Coût hébergement IONOS à vérifier | Confusion commerciale si coexistence publique | Oui |
 | DEC-06 | Décisions business du gap-matrix §5 (entité juridique, hébergement données, budget, SLA, archivage, support) | Voir `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` §5 | — | Variable | Bloque le travail international (INT-xx) | Variable |
 
 ## Prochain jalon
 
-Une fois le script Neon exécuté et les deux variables Vercel ajoutées :
-vérifier en production (ajouter un destinataire réel dans `/analytics`,
-activer, attendre le passage quotidien de la tâche planifiée ou la
-déclencher manuellement si Bertrand a un moyen de le faire). Puis
-reprendre le gap-matrix pour choisir le prochain chantier. Candidats
-déjà identifiés : PRE-F03 Safety (entité d'enquête dédiée au lieu d'un
-simple champ texte), ou le registre RGPD formel (CORE-16..21).
+PRE-F17 clos de bout en bout. Reprendre le gap-matrix pour choisir le
+prochain chantier. Candidats déjà identifiés : PRE-F03 Safety (entité
+d'enquête dédiée au lieu d'un simple champ texte), ou le registre RGPD
+formel (CORE-16..21).

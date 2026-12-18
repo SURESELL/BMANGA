@@ -82,7 +82,7 @@ servir de fondation aux modules P1 qui manquent, sans tout reconstruire.
 | PRE-F14 | Contractors — Sous-traitants et permis de travail | P2 | ✅ | `ExternalCompany`, `PreventionPlan`, `WorkPermit` avec cycle de vie complet (DRAFT→ISSUED→SUSPENDED→ISSUED→CLOSED), testé, vérifié en navigateur réel (Phase 5). UI `/external-companies`. | Protocoles de chargement/déchargement (aucun modèle), signature électronique réelle (attestation déclarative uniquement). |
 | PRE-F15 | Crisis — Urgences et continuité | P3 | ⛔ | Rien. | Tout : plans d'urgence, annuaire de crise, exercices, journal d'activation, alertes redondantes. |
 | PRE-F16 | AI — Assistant QHSE sourcé | P2 | ⛔ | Rien, **intentionnellement** : correspond au périmètre de la Phase 7 (PREUVIA COPILOT) de ce dépôt, qui doit rester désactivée tant qu'un humain n'a pas validé les sources — règle absolue déjà en vigueur avant ce cahier des charges, à respecter telle quelle. | Tout, mais seulement après validation explicite du propriétaire — ne pas activer sur la seule base de ce document. |
-| PRE-F17 | Analytics — Pilotage et consolidation | P1 | ✅ | `MetricDefinition`/`MetricSnapshot` versionnés (`version`, `@@unique([organizationId, key, version])`), **masquage réel des petits effectifs** (`minSampleSize`, appliqué côté API et affiché côté UI `/analytics`). **2026-12-18** : `ReportSchedule` — envoi mensuel automatisé par e-mail (destinataires configurables depuis `/analytics`), tâche planifiée `app/api/cron/analytics-reports` protégée par `CRON_SECRET`, idempotente par période. | Rien d'identifié à ce stade pour le périmètre P1 (l'envoi réel reste "simulé"/journalisé tant que `RESEND_API_KEY` n'est pas configurée sur Vercel — voir décisions en attente). |
+| PRE-F17 | Analytics — Pilotage et consolidation | P1 | ✅ | `MetricDefinition`/`MetricSnapshot` versionnés (`version`, `@@unique([organizationId, key, version])`), **masquage réel des petits effectifs** (`minSampleSize`, appliqué côté API et affiché côté UI `/analytics`). **2026-12-18** : `ReportSchedule` — envoi mensuel automatisé par e-mail (destinataires configurables depuis `/analytics`), tâche planifiée `app/api/cron/analytics-reports` protégée par `CRON_SECRET`, idempotente par période. **Envoi réel confirmé en production** (domaine `preuvia360.com` vérifié dans Resend, e-mail reçu par Bertrand). | Rien d'identifié à ce stade pour le périmètre P1. |
 | PRE-F18 | Partner — Portail consultants et IPRP | P2 | 🟡 | `ConsultancyWorkspace`, `ConsultantClientAccess` — bon recouvrement conceptuel (mandat, révocation, isolation testée IDOR). UI `/consultant`, `/admin/consultancy-workspaces` (Phase 2). | Missions détaillées, rapports, équipe, marque blanche — non commencés (`docs/STATUS.md` Phase 2). |
 | PRE-F19 | Marketplace — Ressources, formations et prestations | P3 | ⛔ | Rien. | Tout : catalogue, vendeur, commande, licence, litiges. |
 
@@ -178,17 +178,12 @@ avancée de ce dépôt), candidats réalistes par ordre d'effort croissant :
    fournisseurs) — construire avant cette clarification reviendrait à
    deviner une stratégie commerciale.
 
-### 5bis. Action non-technique requise pour PRE-F17 (pas une décision — une exécution en attente)
+### 5bis. PRE-F17 report_schedule — clos y compris côté exploitation (2026-12-18)
 
-Le code de `report_schedule` est complet, testé et poussé, mais **les
-e-mails ne partiront pas réellement tant que deux éléments ne sont pas
-configurés sur Vercel** (projet `preuvia-360`, Settings → Environment
-Variables) :
-
-- `CRON_SECRET` — sans elle, la tâche planifiée refuse de s'exécuter (503),
-  par sécurité, plutôt que de tourner sans protection.
-- `RESEND_API_KEY` (+ `EMAIL_FROM`) — sans elle, chaque envoi est
-  journalisé comme "simulé" (jamais perdu silencieusement, mais jamais
-  réellement délivré non plus).
-
-Voir `docs/HANDOFF.md` pour les valeurs à coller.
+`CRON_SECRET` et `RESEND_API_KEY`/`EMAIL_FROM` ont été configurées sur
+Vercel ; Bertrand a acheté et vérifié le domaine `preuvia360.com` (DNS
+géré directement par Vercel) pour pouvoir envoyer depuis une adresse
+`@preuvia360.com` plutôt que le domaine de test Resend. La tâche
+planifiée a été déclenchée manuellement une première fois et a réellement
+délivré un e-mail (`"sent":1,"simulated":0,"failed":0`), reçu et
+confirmé par Bertrand. Plus aucune action en attente sur ce chantier.

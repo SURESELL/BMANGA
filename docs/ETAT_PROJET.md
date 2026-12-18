@@ -12,6 +12,12 @@ vs cahier des charges PREUVIA 360).
   publique : https://preuvia-360.vercel.app. L'ancien dépôt/projet
   (`SURESELL/BMANGA`) reste synchronisé en parallèle (miroir), mais
   `Preuvia-360` est le dépôt et le déploiement de référence.
+- **Nom de domaine acheté** : `preuvia360.com` (directement via Vercel,
+  DNS géré par Vercel), rattaché au projet `preuvia-360` en production.
+  Utilisé pour l'instant pour vérifier le domaine d'envoi Resend
+  (`noreply@preuvia360.com`) — redirection `preuvia360.com` →
+  `www.preuvia360.com` vue côté Vercel, pas encore explicitement
+  re-vérifiée par Claude depuis cette session.
 - Couvre une partie du périmètre PRE-F01 (DUERP/Risques), PRE-F02
   (Qualité, partiel), PRE-F03/F04/F06/F10/F11/F13/F18 (partiel),
   PRE-F08 et PRE-F14 (fait). PRE-F09 (Compétences & habilitations),
@@ -58,19 +64,18 @@ vs cahier des charges PREUVIA 360).
   propre, peut déclarer l'absence de conflit d'intérêt — plus un tiers
   habilité par ailleurs à modifier l'audit). Testé en navigateur réel
   (`tests/e2e/audit-separation.spec.ts`).
-- **PRE-F17 Analytics — `report_schedule` (dernier manque du module),
-  construit et testé, MAIS pas encore réellement actif en production** :
-  un administrateur configure depuis `/analytics` une liste de
-  destinataires et active l'envoi mensuel ; une tâche planifiée Vercel
-  Cron (`vercel.json`, quotidienne par sécurité, protégée par
-  `CRON_SECRET`) fige l'instantané du mois puis envoie un e-mail —
-  idempotent par période, jamais marqué envoyé si un destinataire échoue.
-  **Deux variables Vercel restent à configurer avant que ça fonctionne
-  réellement en production** : `CRON_SECRET` (sinon la tâche refuse de
-  s'exécuter, 503 — par sécurité) et `RESEND_API_KEY`/`EMAIL_FROM` (sinon
-  chaque envoi est journalisé "simulé", jamais perdu silencieusement,
-  mais jamais réellement délivré). Voir `docs/HANDOFF.md` pour les
-  valeurs à coller.
+- **PRE-F17 Analytics — `report_schedule` terminé et vérifié en
+  production, envoi réel confirmé** : un administrateur configure depuis
+  `/analytics` une liste de destinataires et active l'envoi mensuel ;
+  une tâche planifiée Vercel Cron (`vercel.json`, quotidienne par
+  sécurité, protégée par `CRON_SECRET`) fige l'instantané du mois puis
+  envoie un e-mail — idempotent par période, jamais marqué envoyé si un
+  destinataire échoue. Bertrand a configuré `CRON_SECRET` et
+  `RESEND_API_KEY`/`EMAIL_FROM` sur Vercel, **acheté et vérifié le nom de
+  domaine `preuvia360.com`** (DNS géré par Vercel) pour envoyer depuis une
+  adresse `@preuvia360.com` plutôt que le domaine de test Resend ; la
+  tâche déclenchée manuellement a réellement délivré un e-mail, reçu et
+  confirmé.
 - Aucune des briques transverses internationales (INT-xx, AGT-xx, AUD-xx),
   aucun agent IA (PRE-F16 — volontairement désactivé, règle non
   négociable du projet), aucun des référentiels CHBIE/SEFGIE/USREF.
@@ -98,11 +103,9 @@ plusieurs itérations successives (Skills, Analytics, socle sécurité).
 
 ## Décisions en attente de Bertrand
 
-- **DEC-11 (action, pas une décision)** : coller `CRON_SECRET` et,
-  séparément, `RESEND_API_KEY`/`EMAIL_FROM` dans Vercel (projet
-  `preuvia-360` → Settings → Environment Variables) pour que l'envoi
-  mensuel `report_schedule` (PRE-F17) fonctionne réellement en
-  production. Valeurs dans `docs/HANDOFF.md`.
+- ~~DEC-11 (`CRON_SECRET`/`RESEND_API_KEY` à configurer sur Vercel)~~ —
+  **clos** : configuré, domaine `preuvia360.com` vérifié dans Resend, envoi
+  réel confirmé par Bertrand (e-mail reçu).
 - DEC-03 (migration zod v3→v4) — différée, documentée et allowlistée
   dans `audit-ci.jsonc`, sans urgence.
 - DEC-05 (produit généré par l'IA IONOS, preuvia-qhse.com) — abandonné

@@ -26,14 +26,19 @@ dans `POST /api/analytics/snapshot`, est désormais factorisée dans
 par les deux appelants — comportement de la route existante inchangé,
 re-vérifié par les tests déjà en place.
 
-**Honnêteté sur l'état réel de la fonctionnalité** : le code est complet
-et testé, mais tant que `CRON_SECRET` et `RESEND_API_KEY`/`EMAIL_FROM` ne
-sont pas configurées sur Vercel, (1) la tâche planifiée refuse de
-s'exécuter (503, par sécurité) et (2) même une fois `CRON_SECRET`
-configuré, chaque e-mail est journalisé comme "simulé" plutôt que
-réellement envoyé. Ce n'est pas un bug caché — c'est signalé explicitement
-à Bertrand (voir `docs/HANDOFF.md`) comme deux actions distinctes de la
-migration de données.
+**Mise à jour (même jour, après vérification réelle en production)** :
+Bertrand a exécuté le script de migration Neon, puis configuré
+`CRON_SECRET`, `RESEND_API_KEY` et `EMAIL_FROM` sur Vercel. Il a acheté
+(avant cette passe, via Vercel) le domaine `preuvia360.com`, l'a vérifié
+dans Resend (enregistrements DKIM/SPF/DMARC ajoutés dans l'éditeur DNS de
+Vercel) pour pouvoir envoyer depuis `@preuvia360.com` plutôt que depuis le
+domaine de test Resend. Configuration du destinataire et activation
+faites depuis `/analytics`. La tâche planifiée a ensuite été déclenchée
+manuellement en production pour valider l'envoi réel :
+`{"results":[{"organizationId":"cmxst0saa0001yxqshw0y6ih5","recipients":1,"sent":1,"simulated":0,"failed":0}]}`
+— **"simulated":0** confirme qu'il ne s'agit pas d'une simulation.
+Bertrand a confirmé avoir reçu l'e-mail "Rapport mensuel PREUVIA DUERP".
+Chantier clos de bout en bout, y compris côté exploitation.
 
 Bug de test trouvé et corrigé au passage : `cleanupOrgByName` ne
 supprimait ni `MetricSnapshot`/`MetricDefinition` ni `ReportSchedule`
