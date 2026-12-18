@@ -1,9 +1,15 @@
 # Audit PREUVIA 360 — matrice d'écarts (lecture seule)
 
-Date : 2026-12-16. Méthode : audit en lecture seule demandé par
-`CLAUDE_INTEGRATION.md` et la section CORE-43 de `SHARED_DIGITAL_CORE.md`
-(étapes 1 à 3 : audit, matrice ID → composant → fichier, liste des écarts).
-**Aucun code n'a été modifié pour produire ce document.**
+Date : 2026-12-16, mise à jour de forme le 2026-12-18 (les lignes
+PRE-F09/F17/F02 et les lignes socle CORE-13/15/40 ont été corrigées pour
+refléter le travail livré depuis — voir `docs/ETAT_PROJET.md` et
+`docs/HANDOFF.md` pour le détail vérifié de chaque chantier ; aucune
+nouvelle relecture complète du cahier des charges n'a eu lieu). Méthode
+d'origine : audit en lecture seule demandé par `CLAUDE_INTEGRATION.md` et
+la section CORE-43 de `SHARED_DIGITAL_CORE.md` (étapes 1 à 3 : audit,
+matrice ID → composant → fichier, liste des écarts). **Aucun code n'a été
+modifié pour produire la version du 2026-12-16 ; les mises à jour du
+2026-12-18 ne touchent que la description de l'existant, jamais le code.**
 
 Sources lues intégralement :
 - `CDC_PREUVIA_360.md` (19 modules PRE-F01 à PRE-F19, fiches V1 + extension
@@ -59,15 +65,15 @@ servir de fondation aux modules P1 qui manquent, sans tout reconstruire.
 
 | ID | Module | Lot CDC | Statut | Ce qui existe déjà | Ce qui manque |
 |---|---|---|---|---|---|
-| PRE-F01 | Risk — DUERP et évaluation des risques | P1 | 🟡 | `Risk`, `DUERP`, `WorkUnit`, `ActionPlan` (prisma/schema.prisma) ; versionnement/immutabilité réels (`validatedAt` verrouille, `POST /api/duerp/[id]/revise`) ; export PDF réel (`app/api/duerp/[id]/export/pdf/route.ts`) ; UI `/duerp`, `/risks` vérifiée en navigateur. | Matrice de risque **configurable et versionnée** (`risk_matrix` du CDC) — ici la grille S×P est codée en dur, décision délibérée documentée dans `PLANS.md` Phase 3 (risque de méthodologie légale simulée). Pas de mode hors ligne (IndexedDB). |
-| PRE-F02 | Quality — Management de la qualité | P2 | ⛔ | `NonConformity` existe (générique, lié aux audits) mais pas de notion de `process`/`quality_objective`/CAPA dédiée ni de revue d'efficacité. | Cartographie de processus, objectifs qualité, CAPA formalisé avec revue d'efficacité obligatoire avant clôture. |
+| PRE-F01 | Risk — DUERP et évaluation des risques | P1 | 🟡 | `Risk`, `DUERP`, `WorkUnit` (CRUD complet et UI `/work-units` depuis le 2026-12-18), `ActionPlan` (prisma/schema.prisma) ; versionnement/immutabilité réels (`validatedAt` verrouille, `POST /api/duerp/[id]/revise`) ; **rattachement automatique d'un risque créé au DUERP courant** (corrigé le 2026-12-18 — ne fonctionnait auparavant que lors d'une révision) ; export PDF conforme au "contrat de l'export" du CDC V2.2 (périmètre/sources/limites explicites, max 5 actions jamais complétées artificiellement, condensat SHA-256, `firstValueAchievedAt`), vérifié en production ; UI `/duerp`, `/risks`, `/work-units` vérifiée en navigateur réel. | Matrice de risque **configurable et versionnée** (`risk_matrix` du CDC) — ici la grille S×P est codée en dur, décision délibérée documentée dans `PLANS.md` Phase 3 (risque de méthodologie légale simulée). Pas de mode hors ligne (IndexedDB). |
+| PRE-F02 | Quality — Management de la qualité | P2 | 🟡 | `NonConformity` ; **CAPA formel avec revue d'efficacité obligatoire terminé et vérifié en production** (2026-12-18) : `CapaAction` (corrective/préventive) liée à la non-conformité, clôture bloquée sans revue d'efficacité favorable. | Cartographie de processus, objectifs qualité — périmètre volontairement restreint, décision documentée dans `docs/STATUS.md`. |
 | PRE-F03 | Safety — Santé et sécurité au travail | P1 | 🟡 | `Incident` (type INCIDENT/ACCIDENT/NEAR_MISS, gravité, causes racines, actions immédiates) ; `ActionPlan` lié. UI `/incidents`. | Pas d'entité `investigation`/`safety_observation` séparée ; pas de déclaration hors ligne avec synchronisation sans doublon ; pas de canal d'alerte redondant. |
 | PRE-F04 | Environment — Management environnemental | P2 | 🟡 | `EnvironmentalAspect`, `ICPEItem`, `TMDItem`. UI `/environment`. | Pas de `waste_flow`/`monitoring_measure`/`permit` distincts, pas de conversion d'unités contrôlée, pas d'intégration Trackdéchets. |
 | PRE-F05 | Energy — Management énergétique | P3 | ⛔ | Rien. | Tout : compteurs, relevés, baseline, EnPI, projets d'économie. |
 | PRE-F06 | Compliance — Veille et conformité réglementaire | P1 | 🟡 | `Regulation`, `Obligation` (avec `disclaimer` légal obligatoire, `isValidatedByExpert`). UI `/regulation`. | Pas de pipeline de veille automatisé (ingestion sources officielles), pas de `legal_version`/`applicability` versionnés, pas de registre juridictions multi-pays. |
 | PRE-F07 | Audit — Audits, inspections et certifications | P1 | 🟡 | `Audit`, `AuditChecklist`, `AuditFinding` — bon recouvrement structurel. **2026-12-16** : `AuditProgram` ajouté (planification pluriannuelle par critère de risque, lié via `Audit.programId`) ; déclaration tracée d'absence de conflit d'intérêt obligatoire avant démarrage (`POST /api/audits/[id]/declare-no-conflict`, `PATCH` bloque IN_PROGRESS sinon avec 409 — testé et vérifié en navigateur réel). UI `/audits`, `/audit-programs`. | Pas de séparation structurelle auditeur/audité au sens strict (la déclaration couvre le besoin fonctionnel mais rien n'empêche techniquement qu'un auditeur audite son propre périmètre) ; pas de sélection d'un programme depuis le formulaire de création d'un audit (rattachement possible via l'API seulement). |
 | PRE-F08 | Academy — Formation et LMS | P3 | ✅ | `TrainingCourse`, `TrainingModule`, `Quiz`, `Question`, `TrainingEnrollment`, `Certificate`, `AttendanceSheet` — couverture large, déjà en avance sur son lot (P3) car hérité du périmètre PREUVIA DUERP d'origine. UI `/training`, `/quiz`, `/certificates`. | Versionnement explicite cours↔résultats (le CDC exige que les résultats historiques restent liés à la version du cours au moment de l'évaluation) ; pas de contrôle d'identité proportionné à l'enjeu. |
-| PRE-F09 | Skills — Compétences et habilitations | P2 | ⛔ | `JobRiskSheet` porte `requiredPPE`/`requiredTraining` en texte libre, mais aucune matrice de compétences structurée. | Entités `skill`/`job_requirement`/`worker_skill`/`authorization_record`, alertes d'expiration, workflow de validation par habilitant distinct de l'auteur. Confirmé non commencé dans `docs/STATUS.md` Phase 4. |
+| PRE-F09 | Skills — Compétences et habilitations | P2 | ✅ | `Skill`/`JobRequirement`/`WorkerSkill` (modèle de données structuré), workflow de validation par un validateur distinct du déclarant (testé E2E navigateur réel : auto-validation techniquement impossible même avec les droits suffisants), UI `/skills`. | Alertes d'expiration automatisées (champ de date présent, pas de notification planifiée). |
 | PRE-F10 | ESG — Performance ESG, RSE et carbone | P3 | 🟡 | `ESGIndicator` (catégorie/cible/réel/année). UI `/esg`. | Pas de moteur de calcul carbone (`emission_factor`, `carbon_inventory`), pas de facteurs versionnés par source/année/géographie, pas de gestion de la matérialité. |
 | PRE-F11 | Evidence — Documentation et preuves | P1 | 🟡 | `Document`, `Evidence` (liens polymorphes vers DUERP/action/incident/audit/EPI/vérification/obligation). **2026-12-16** : verrouillage réel d'une version approuvée — `PATCH` refuse (409) toute modification de contenu ou transition de statut hors ARCHIVED/OBSOLETE dès que `status === "APPROVED"` ; seule évolution possible via `POST /api/documents/[id]/revise` (nouvelle version DRAFT liée par `previousVersionId`, même schéma que DUERP) — testé et vérifié en navigateur réel. UI `/documents`. | Pas d'empreinte SHA-256 (pas de stockage objet réel aujourd'hui — `fileUrl` est une URL externe non hébergée, calculer un hash obligerait à télécharger une URL fournie par le client : risque SSRF non souhaité sans architecture de stockage dédiée), pas de stockage objet privé avec accès signé court, pas de règle de rétention par classe. |
 | PRE-F12 | Chemical — Risques chimiques et FDS | P2 | ⛔ | Rien. | Tout : inventaire produits, FDS versionnées, évaluation d'exposition, recherche de substitution. |
@@ -75,7 +81,7 @@ servir de fondation aux modules P1 qui manquent, sans tout reconstruire.
 | PRE-F14 | Contractors — Sous-traitants et permis de travail | P2 | ✅ | `ExternalCompany`, `PreventionPlan`, `WorkPermit` avec cycle de vie complet (DRAFT→ISSUED→SUSPENDED→ISSUED→CLOSED), testé, vérifié en navigateur réel (Phase 5). UI `/external-companies`. | Protocoles de chargement/déchargement (aucun modèle), signature électronique réelle (attestation déclarative uniquement). |
 | PRE-F15 | Crisis — Urgences et continuité | P3 | ⛔ | Rien. | Tout : plans d'urgence, annuaire de crise, exercices, journal d'activation, alertes redondantes. |
 | PRE-F16 | AI — Assistant QHSE sourcé | P2 | ⛔ | Rien, **intentionnellement** : correspond au périmètre de la Phase 7 (PREUVIA COPILOT) de ce dépôt, qui doit rester désactivée tant qu'un humain n'a pas validé les sources — règle absolue déjà en vigueur avant ce cahier des charges, à respecter telle quelle. | Tout, mais seulement après validation explicite du propriétaire — ne pas activer sur la seule base de ce document. |
-| PRE-F17 | Analytics — Pilotage et consolidation | P1 | 🟡 | Page `/analytics` existe. | Pas de `metric_definition`/`metric_snapshot` versionnés, pas de masquage des petits effectifs, pas de `report_schedule`. Couverture réelle du module non vérifiée en détail dans cet audit (code UI à relire pour confirmer la profondeur). |
+| PRE-F17 | Analytics — Pilotage et consolidation | P1 | 🟡 | `MetricDefinition`/`MetricSnapshot` versionnés (`version`, `@@unique([organizationId, key, version])`), **masquage réel des petits effectifs** (`minSampleSize`, appliqué côté API et affiché côté UI `/analytics`). | Pas de `report_schedule` (envoi périodique automatisé). |
 | PRE-F18 | Partner — Portail consultants et IPRP | P2 | 🟡 | `ConsultancyWorkspace`, `ConsultantClientAccess` — bon recouvrement conceptuel (mandat, révocation, isolation testée IDOR). UI `/consultant`, `/admin/consultancy-workspaces` (Phase 2). | Missions détaillées, rapports, équipe, marque blanche — non commencés (`docs/STATUS.md` Phase 2). |
 | PRE-F19 | Marketplace — Ressources, formations et prestations | P3 | ⛔ | Rien. | Tout : catalogue, vendeur, commande, licence, litiges. |
 
@@ -87,14 +93,14 @@ servir de fondation aux modules P1 qui manquent, sans tout reconstruire.
 |---|---|---|---|---|
 | Gouvernance/stack | CORE-01..07 | 🟡 | Stack déjà choisie et en production partielle : Next.js 15, Prisma 5, PostgreSQL (Neon), NextAuth v5, déploiement Vercel — CORE-02/CORE-06 sont donc **déjà tranchés en pratique**, pas à re-décider. Monolithe modulaire (CORE-07) respecté. | Pas de registre formel des exigences (CORE-01), pas d'ADR-STACK écrit, pas de RACI (CORE-04) nommé. |
 | Multi-tenant et contrats de données | CORE-08..12 | 🟡 | Isolation par `organizationId` sur (quasi) tous les modèles, testée contre IDOR (`tests/integration/*`). | Pas de clé FK composite `(tenant_id, id)` ni de RLS PostgreSQL (CORE-08 le propose en défense supplémentaire) ; pas d'`Idempotency-Key` formalisée sur les mutations sensibles (CORE-10) ; pas d'enveloppe d'événements versionnée (CORE-11, aucun outbox/event bus dans ce dépôt). |
-| Identité, autorisations, sécurité applicative | CORE-13..15 | 🟡 | Auth par mot de passe Argon2id + verrouillage (5 tentatives/15 min), RBAC serveur (`lib/rbac.ts`, `requirePermission`), CSP à nonce + HSTS vérifiés en navigateur réel. | Pas de MFA (obligatoire pour admins selon CORE-13), pas d'OIDC/PKCE, pas de scan SAST/SCA/DAST en CI, pas de pentest externe, pas d'audit ASVS formel. |
+| Identité, autorisations, sécurité applicative | CORE-13..15 | 🟡 | Auth par mot de passe Argon2id + verrouillage (5 tentatives/15 min), RBAC serveur (`lib/rbac.ts`, `requirePermission`), CSP à nonce + HSTS vérifiés en navigateur réel. **MFA/TOTP obligatoire pour ORG_ADMIN/SUPER_ADMIN avec codes de secours à usage unique, confirmée en production avec un compte réel** ; SAST (`eslint-plugin-security`) et SCA (`audit-ci`) actifs à chaque build/CI. | Pas d'OIDC/PKCE, pas de DAST en CI, pas de pentest externe, pas d'audit ASVS formel. |
 | RGPD, AI Act, i18n juridique | CORE-16..21 | 🟡 | `User.gdprDeletedAt`, disclaimers légaux systématiques (`PREUVIA_DISCLAIMER`, `Obligation.disclaimer`). | Pas de registre des traitements formel, pas d'AIPD, pas de gestion de consentement versionné, pas de packs pays (CORE-21) — produit mono-pays (France) aujourd'hui. |
 | Passerelle IA, agents, CHBIE/SEFGIE/USREF | CORE-22..28 | ⛔ | Rien — cohérent avec la Phase 7 désactivée. | Tout : passerelle IA, évaluation, cadres CHBIE (comportemental) et SEFGIE (financier). |
 | UX premium, i18n | CORE-29..30 | 🟡 | Design cohérent, responsive de base. Interface 100% français. | Pas de système i18n (30 langues cibles du CDC), pas d'audit WCAG 2.2 AA formel, pas de tokens de design documentés. |
 | Hébergement, résilience | CORE-31..32 | 🟡 | Déploiement Vercel + Neon en cours de finalisation (cette session) ; HTTPS/TLS automatique. | Pas de test de charge, pas de SLO mesuré, pas de cellule multi-région, pas de plan de sauvegarde automatisé documenté en production (seul un test manuel `pg_dump`/`pg_restore` a été fait en Phase 8). |
 | Billing, FinOps | CORE-33..37 | 🟡 | Stripe intégré (checkout, webhook signé idempotent, entitlements serveur réellement appliqués par plan) — mais **jamais testé avec une vraie clé Stripe**. Virement bancaire avec émission de facture réelle. | Pas de suivi FinOps par tenant, pas de plafond de coût automatique, pas de rapprochement des sous/trop-perçus. |
 | Commercial, KPI | CORE-38..39 | ⛔ | Rien de structuré au-delà de la page `/analytics` basique. | Tableaux de bord NRR/GRR/CAC/LTV, études terrain, KPI par cohorte. |
-| Recette, exploitation | CORE-40..43 | 🟡 | 116 tests Vitest (unitaires + intégration) passants (103 + 13 ajoutés le 2026-12-16), `tsc`/`eslint` 0 erreur, build de production vert. Vérification manuelle en navigateur réel (Playwright) pour les deux fonctionnalités ajoutées le 2026-12-16. | Pas de suite E2E Playwright **automatisée et versionnée** (la vérification du 2026-12-16 était un script ad hoc, non conservé dans le dépôt), pas de test de charge (k6), pas de gate G0-G4 formalisée, pas de SBOM, pas de pentest, pas de DPIA. |
+| Recette, exploitation | CORE-40..43 | 🟡 | 153 tests Vitest (unitaires + intégration), `tsc`/`eslint` 0 erreur, `audit-ci` passé, build de production vert. **Suite E2E Playwright automatisée et versionnée dans le dépôt** (`tests/e2e/`, 8 scénarios navigateur réel : inscription/connexion, parcours DUERP, validation d'habilitation par un tiers distinct, MFA, CAPA, contrat de l'export, unités de travail), exécutée à chaque session. | Pas de test de charge (k6), pas de gate G0-G4 formalisée, pas de SBOM, pas de pentest, pas de DPIA. |
 | INT-01..08 (juridictions, packs pays, fiscalité) | — | ⛔ | Aucun moteur de résolution de juridiction, aucun pack pays signé. Produit conçu et codé pour la France uniquement (DUERP = droit français). | Tout le dispositif international. |
 | AGT-01..07 (architecture agents IA) | — | ⛔ | Rien. | Tout : orchestrateur, délégation, sandbox, routage multi-fournisseurs, évaluation. |
 | AUD-01..09 (audio temps réel, STT/MT/TTS) | — | ⛔ | Rien. | Tout. |
@@ -139,30 +145,33 @@ Reprise de la section 15 de `SHARED_DIGITAL_CORE.md`, actualisée à la lumière
 
 ## 6. Proposition de priorisation réaliste pour les prochaines sessions
 
-Dans l'esprit du lot **P1** du CDC (Risk, Safety, Compliance, Audit, Evidence,
-Analytics), qui est déjà la zone la plus avancée de ce dépôt :
+Les 6 priorités immédiates identifiées le 2026-12-16 **sont toutes
+terminées et vérifiées en production** : consolidation P1 (verrouillage
+Evidence, AuditProgram), PRE-F09 Skills, PRE-F02 Quality/CAPA, socle
+sécurité (MFA/SAST/SCA/E2E), contrat de l'export DUERP, unités de
+travail. Pour la suite, dans l'esprit du lot **P1** du CDC (déjà la zone
+la plus avancée de ce dépôt), candidats réalistes par ordre
+d'effort croissant :
 
-1. **Consolider P1 plutôt que démarrer P2/P3** : renforcer ce qui existe déjà
-   (PRE-F01 Risk, PRE-F03 Safety, PRE-F06 Compliance, PRE-F07 Audit,
-   PRE-F11 Evidence, PRE-F17 Analytics) avant d'ajouter de nouveaux modules.
-   **Fait le 2026-12-16** : verrouillage réel des documents approuvés
-   (PRE-F11, hors empreinte SHA-256 — nécessite un vrai stockage objet,
-   voir section 2) ; `AuditProgram` et déclaration de conflit d'intérêt
-   (PRE-F07). **Reste à faire** : `metric_definition`/`metric_snapshot`
-   versionnés pour Analytics (PRE-F17).
-2. **PRE-F09 Skills (matrice de compétences)** : complète naturellement
-   PRE-F14 (déjà fait) et PRE-F08 (déjà fait) — un salarié a des
-   compétences, des formations et des habilitations liées ; c'est le
-   chaînon manquant le plus utile à court terme.
-3. **PRE-F02 Quality** : `NonConformity` existe déjà comme brique de base ;
-   ajouter CAPA formel et revue d'efficacité est une extension raisonnable,
-   pas une reconstruction.
-4. **Socle transversal — sécurité avant international** : combler MFA
-   (CORE-13), un minimum de SAST/SCA en CI (CORE-15) et une suite E2E
-   Playwright (CORE-40) apporte plus de valeur immédiate que tout chantier
-   international (INT-xx), qui ne peut de toute façon pas avancer sans
-   décision business préalable du propriétaire (quels pays, quel budget
-   juridique).
+1. **PRE-F07 Audit — finir les deux manques mineurs déjà identifiés** :
+   sélection d'un programme d'audit directement depuis le formulaire de
+   création (possible seulement via l'API aujourd'hui), séparation
+   technique auditeur/audité plus stricte (la déclaration de non-conflit
+   couvre le besoin fonctionnel mais rien n'empêche techniquement qu'un
+   auditeur audite son propre périmètre). Petit, borné, termine un module
+   déjà presque complet.
+2. **PRE-F17 Analytics — `report_schedule`** : seul manque restant
+   identifié sur ce module (envoi périodique automatisé des métriques déjà
+   versionnées et masquées).
+3. **PRE-F03 Safety — entité `investigation`/`safety_observation`
+   distincte** : aujourd'hui les causes racines sont un champ texte sur
+   `Incident` ; une entité dédiée avec son propre cycle de vie serait plus
+   proche du CDC, sans être un mini-projet aussi lourd qu'un nouveau
+   module P2/P3.
+4. **Socle transversal — RGPD formel (CORE-16..21)** : un registre des
+   traitements structuré est la pièce la plus concrète et la plus
+   indépendante des décisions business en attente (section 5) ; utile
+   avant toute commercialisation sérieuse, contrairement à l'international.
 5. **Ne pas toucher à PRE-F16/AI tant que la Phase 7 reste désactivée** —
    règle absolue à ne jamais contourner, y compris sous la pression de ce
    nouveau cahier des charges.
