@@ -1,8 +1,48 @@
 # STATUS.md — PREUVIA DUERP
 
-Dernière mise à jour : 2026-12-18 (gestion des unités de travail, voir
-résumé ci-dessous ; les sections antérieures restent en dessous pour
+Dernière mise à jour : 2026-12-18 (PRE-F07 Audit terminé, voir résumé
+ci-dessous ; les sections antérieures restent en dessous pour
 l'historique).
+
+## Résumé exécutif (2026-12-18, 5e passe) — PRE-F07 Audit : programme et séparation auditeur/audité
+
+Chantier choisi explicitement par Bertrand ("Finir PRE-F07 Audit") après
+un rafraîchissement du gap-matrix (document seul, aucun code touché :
+corrigeait des entrées devenues fausses — Compétences, Analytics, CAPA,
+MFA et export y étaient encore marqués manquants alors que déjà construits
+et vérifiés lors des passes précédentes).
+
+Deux manques mineurs restaient sur le module Audit : (1) un audit ne
+pouvait être rattaché à un programme d'audit que via l'API, pas depuis le
+formulaire de création ; (2) n'importe quel compte de l'organisation
+pouvait être assigné auditeur, et la déclaration "absence de conflit
+d'intérêt" n'était protégée que par une permission générique de
+modification de l'audit — un ORG_ADMIN pouvait donc la déclarer au nom de
+quelqu'un d'autre.
+
+Corrigé : le formulaire propose désormais un sélecteur de programme
+d'audit et ne liste comme auditeurs éligibles que les comptes de rôle ≥
+AUDITOR ; l'API refuse explicitement (400) d'assigner un auditeur sous ce
+seuil ; seul le compte désigné comme auditeur peut personnellement
+déclarer l'absence de conflit d'intérêt (403 sinon). Choix assumé :
+`User.sites`, jamais peuplée nulle part dans le code, n'a pas été utilisée
+comme base d'une règle "même site" — cela aurait été une conformité
+d'apparence sur une donnée que rien ne renseigne.
+
+Bug de test trouvé et corrigé au passage : `cleanupOrgByName` (helper
+E2E) ne supprimait ni `Audit` ni `AuditProgram` avant l'organisation,
+violant une contrainte de clé étrangère dès qu'un test créait un audit —
+latent depuis l'introduction du module Audit, jamais déclenché faute
+d'un test E2E qui en créait un.
+
+**Aucune migration nécessaire** (aucun changement de schéma).
+
+Vérifié : `npx tsc --noEmit` (0 erreur), `npx eslint . --max-warnings=0`
+(0 avertissement), `npx audit-ci` (passé), `npx vitest run` (153/153,
+inchangé), `npm run build` (vert), `npx playwright test` (**9/9**, dont un
+nouveau scénario navigateur réel couvrant les deux manques comblés et le
+refus API pour un compte non éligible). Poussé sur `main` (BMANGA et
+Preuvia-360). Vérification en production demandée à Bertrand.
 
 ## Résumé exécutif (2026-12-18, 4e passe) — Gestion des unités de travail (DEC-09)
 

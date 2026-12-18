@@ -4,7 +4,7 @@ Point d'entrée court. Pour le détail, voir `docs/STATUS.md` (historique
 complet des phases) et `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` (écart code
 vs cahier des charges PREUVIA 360).
 
-## Ce qui existe réellement aujourd'hui (mise à jour 2026-12-18, contrat de l'export)
+## Ce qui existe réellement aujourd'hui (mise à jour 2026-12-18, PRE-F07 Audit)
 
 - Un seul produit en code : **PREUVIA DUERP** (Next.js 15 / Prisma /
   PostgreSQL / NextAuth v5), déployé sur Vercel (projet `preuvia-360`,
@@ -13,11 +13,11 @@ vs cahier des charges PREUVIA 360).
   (`SURESELL/BMANGA`) reste synchronisé en parallèle (miroir), mais
   `Preuvia-360` est le dépôt et le déploiement de référence.
 - Couvre une partie du périmètre PRE-F01 (DUERP/Risques), PRE-F02
-  (Qualité, partiel), PRE-F03/F04/F06/F07/F10/F11/F13/F18 (partiel),
-  PRE-F08 et PRE-F14 (fait). PRE-F09 (Compétences & habilitations) et
-  PRE-F17 (Analytics, historique versionné) ont été construits et
-  vérifiés en production depuis la dernière version de ce fichier.
-  Détail module par module dans le gap-matrix.
+  (Qualité, partiel), PRE-F03/F04/F06/F10/F11/F13/F18 (partiel),
+  PRE-F08 et PRE-F14 (fait). PRE-F09 (Compétences & habilitations),
+  PRE-F17 (Analytics, historique versionné) et **PRE-F07 (Audit) ont été
+  construits/complétés et vérifiés en production** depuis la dernière
+  version de ce fichier. Détail module par module dans le gap-matrix.
 - **Socle sécurité transversal (CORE-13/15/40) terminé et vérifié** :
   - SCA (`audit-ci`) et SAST (`eslint-plugin-security`) actifs à chaque
     build/CI (`.github/workflows/ci.yml`, nouveau).
@@ -50,6 +50,15 @@ vs cahier des charges PREUVIA 360).
   Confirmé par Bertrand avec un DUERP réel : risque bien rattaché, "0 sur
   5 recommandées" affiché honnêtement sans compléter artificiellement,
   aucune conformité acquise affirmée.
+- **PRE-F07 Audit — les deux derniers manques mineurs comblés** :
+  rattachement d'un audit à un programme d'audit directement depuis le
+  formulaire de création (auparavant possible seulement via l'API), et
+  séparation technique auditeur/audité (seul un compte de rôle ≥ Auditeur
+  peut être assigné auditeur ; seul l'auditeur désigné, en son nom
+  propre, peut déclarer l'absence de conflit d'intérêt — plus un tiers
+  habilité par ailleurs à modifier l'audit). Testé en navigateur réel
+  (`tests/e2e/audit-separation.spec.ts`), vérification en production
+  demandée à Bertrand.
 - Aucune des briques transverses internationales (INT-xx, AGT-xx, AUD-xx),
   aucun agent IA (PRE-F16 — volontairement désactivé, règle non
   négociable du projet), aucun des référentiels CHBIE/SEFGIE/USREF.
@@ -88,4 +97,6 @@ plusieurs itérations successives (Skills, Analytics, socle sécurité).
 
 ## Prochain jalon
 
-Reprendre le gap-matrix pour décider du prochain module ou chantier.
+Reprendre le gap-matrix pour décider du prochain module ou chantier
+(candidats proposés : PRE-F17 `report_schedule`, PRE-F03 Safety entité
+d'enquête, registre RGPD formel).
