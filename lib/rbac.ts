@@ -27,7 +27,7 @@ export type Module =
   | "epi" | "non_conformities"
   | "external_companies" | "work_permits"
   | "job_risk_sheets" | "safety_communications"
-  | "skills";
+  | "skills" | "analytics";
 
 export type Action = "view" | "create" | "update" | "delete" | "export" | "validate";
 
@@ -68,6 +68,11 @@ const PERMISSIONS: Record<Module, Record<Action, UserRole[]>> = {
   // déclarant" (voir /api/worker-skills/[id]/validate) l'empêche en plus de
   // s'auto-valider, quel que soit le rôle.
   skills:                 { view: ["VIEWER"], create: ["SITE_MANAGER"], update: ["SITE_MANAGER"], delete: ["ORG_ADMIN"], export: ["SITE_MANAGER"], validate: ["SITE_MANAGER"] },
+  // "create" = déclencher le calcul d'un instantané de métriques (figé pour
+  // les périodes déjà closes, voir /api/analytics/snapshot) ; réservé à
+  // ORG_ADMIN car ces instantanés nourrissent les tableaux de bord utilisés
+  // en preuve lors d'un audit externe.
+  analytics:              { view: ["VIEWER"], create: ["ORG_ADMIN"], update: ["ORG_ADMIN"], delete: ["SUPER_ADMIN"], export: ["ORG_ADMIN"], validate: ["ORG_ADMIN"] },
 };
 
 export function canAccess(userRole: UserRole, module: Module, action: Action): boolean {

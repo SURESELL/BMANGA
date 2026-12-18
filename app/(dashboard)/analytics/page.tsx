@@ -1,7 +1,11 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime, formatDate } from "@/lib/utils";
+import { canAccess } from "@/lib/rbac";
+import type { UserRole } from "@/types";
+import { ComputeSnapshotButton } from "./ComputeSnapshotButton";
+import { EyeOff, Camera } from "lucide-react";
 
 export const metadata = { title: "Tableaux de bord analytiques — PREUVIA DUERP" };
 
@@ -15,6 +19,15 @@ export default async function AnalyticsPage() {
       <div className="text-center py-12 text-gray-500">Aucune organisation associée.</div>
     );
   }
+
+  const role = (session.user as { role?: UserRole }).role;
+  const canComputeSnapshot = role ? canAccess(role, "analytics", "create") : false;
+
+  const metricDefinitions = await db.metricDefinition.findMany({
+    where: { organizationId: orgId, isActive: true },
+    include: { snapshots: { orderBy: { periodStart: "desc" }, take: 1 } },
+    orderBy: { name: "asc" },
+  });
 
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -83,11 +96,14 @@ export default async function AnalyticsPage() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold text-[#145B8C]">Tableaux de bord analytiques</h1>
-        <p className="text-sm text-gray-500 mt-1">
-          Vue consolidée de la conformité et performance HSE de votre organisation
-        </p>
+      <div className="flex items-start justify-between flex-wrap gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-[#145B8C]">Tableaux de bord analytiques</h1>
+          <p className="text-sm text-gray-500 mt-1">
+            Vue consolidée de la conformité et performance HSE de votre organisation
+          </p>
+        </div>
+        {canComputeSnapshot && <ComputeSnapshotButton />}
       </div>
 
       {/* KPI Cards */}
@@ -261,6 +277,81 @@ export default async function AnalyticsPage() {
             </div>
           )}
         </div>
+      </div>
+
+      {/* Historique versionné (PRE-F17) */}
+      <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+          <div>
+            <h2 className="font-semibold text-gray-900">Historique des instantanés mensuels</h2>
+            <p className="text-xs text-gray-500 mt-0.5">
+              Valeurs figées par période — une fois le mois clos, l&apos;instantané ne peut plus être recalculé.
+            </p>
+          </div>
+          <span className="text-xs text-gray-500">{metricDefinitions.length} métriques suivies</span>
+        </div>
+        {metricDefinitions.length === 0 ? (
+          <div className="px-5 py-10 text-center">
+            <Camera className="w-8 h-8 text-gray-300 mx-auto mb-2" />
+            <p className="text-gray-400 text-sm">
+              Aucun instantané encore calculé.
+              {canComputeSnapshot
+                ? " Cliquez sur \"Figer un instantané du mois\" ci-dessus pour démarrer l'historique."
+                : " Un administrateur doit déclencher le premier calcul."}
+            </p>
+          </div>
+        ) : (
+          <table className="w-full text-sm">
+            <thead className="bg-gray-50 border-b border-gray-100">
+              <tr>
+                <th className="text-left px-4 py-3 font-medium text-gray-600">Métrique</th>
+                <th className="text-left px-4 py-3 font-medium text-gray-600">Dernière période</th>
+                <th className="text-left px-4 py-3 font-medium text-gray-600">Valeur figée</th>
+                <th className="text-left px-4 py-3 font-medium text-gray-600 hidden md:table-cell">Effectif</th>
+                <th className="text-left px-4 py-3 font-medium text-gray-600 hidden lg:table-cell">Calculé le</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {metricDefinitions.map((def) => {
+                const snap = def.snapshots[0];
+                return (
+                  <tr key={def.id} className="hover:bg-gray-50 transition-colors">
+                    <td className="px-4 py-3">
+                      <p className="font-medium text-gray-900">{def.name}</p>
+                      {def.description && <p className="text-xs text-gray-400">{def.description}</p>}
+                    </td>
+                    <td className="px-4 py-3 text-gray-600 text-xs">
+                      {snap ? `${formatDate(snap.periodStart)} → ${formatDate(snap.periodEnd)}` : "—"}
+                    </td>
+                    <td className="px-4 py-3">
+                      {!snap ? (
+                        <span className="text-gray-400 text-xs">—</span>
+                      ) : snap.masked ? (
+                        <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium bg-gray-100 text-gray-600">
+                          <EyeOff className="w-3 h-3" /> Masqué (petit effectif)
+                        </span>
+                      ) : (
+                        <span className="font-semibold text-gray-900">
+                          {snap.value}
+                          {def.unit === "%" ? "%" : ""}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-gray-500 hidden md:table-cell">
+                      {snap ? snap.sampleSize : "—"}
+                      {snap && snap.sampleSize < def.minSampleSize && (
+                        <span className="text-xs text-gray-400"> (seuil {def.minSampleSize})</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-gray-400 text-xs hidden lg:table-cell">
+                      {snap ? formatDateTime(snap.computedAt) : "—"}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
       </div>
     </div>
   );

@@ -271,6 +271,8 @@ model Organization {
   skills              Skill[]
   jobRequirements     JobRequirement[]
   workerSkills        WorkerSkill[]
+  metricDefinitions   MetricDefinition[]
+  metricSnapshots     MetricSnapshot[]
 
   @@map("organizations")
 }
@@ -413,6 +415,7 @@ model User {
   workerSkills         WorkerSkill[] @relation("WorkerSkillUser")
   workerSkillsCreated  WorkerSkill[] @relation("WorkerSkillCreator")
   workerSkillsValidated WorkerSkill[] @relation("WorkerSkillValidator")
+  metricSnapshotsComputed MetricSnapshot[] @relation("MetricSnapshotComputedBy")
 
   @@map("users")
 }
@@ -868,6 +871,70 @@ model WorkerSkill {
   validator    User?        @relation("WorkerSkillValidator", fields: [validatedBy], references: [id])
 
   @@map("worker_skills")
+}
+
+// ─────────────────────────────────────────────
+// ANALYTICS — MÉTRIQUES VERSIONNÉES (PRE-F17 du CDC PREUVIA 360)
+// ─────────────────────────────────────────────
+//
+// Le tableau de bord `/analytics` affiche des valeurs calculées en direct.
+// Ici, MetricDefinition/MetricSnapshot ajoutent une couche d'historique
+// immuable : un instantané calculé pour une période donnée n'est plus
+// recalculable une fois cette période terminée (même logique de
+// verrouillage que les preuves documentaires du module Evidence), ce qui
+// permet de reconstituer fidèlement un tableau de bord passé pour un audit
+// externe. `version` permet de faire évoluer la formule d'une métrique sans
+// réécrire silencieusement l'historique déjà calculé avec l'ancienne
+// formule. `minSampleSize`/`masked` implémentent le masquage des petits
+// effectifs : en dessous du seuil, la valeur n'est pas stockée en clair
+// pour éviter qu'un ratio sur une poignée de personnes ne permette de
+// déduire la situation d'un individu (ex : taux de réussite à une
+// formation suivie par une seule personne).
+enum MetricPeriodType {
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+
+model MetricDefinition {
+  id             String           @id @default(cuid())
+  organizationId String
+  key            String
+  name           String
+  description    String?
+  unit           String?
+  periodType     MetricPeriodType @default(MONTHLY)
+  minSampleSize  Int              @default(1)
+  version        Int              @default(1)
+  isActive       Boolean          @default(true)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization Organization     @relation(fields: [organizationId], references: [id])
+  snapshots    MetricSnapshot[]
+
+  @@unique([organizationId, key, version])
+  @@map("metric_definitions")
+}
+
+model MetricSnapshot {
+  id                 String   @id @default(cuid())
+  organizationId     String
+  metricDefinitionId String
+  periodStart        DateTime
+  periodEnd          DateTime
+  value              Float?
+  sampleSize         Int
+  masked             Boolean  @default(false)
+  computedAt         DateTime @default(now())
+  computedBy         String?
+
+  organization     Organization     @relation(fields: [organizationId], references: [id])
+  metricDefinition MetricDefinition @relation(fields: [metricDefinitionId], references: [id])
+  computedByUser   User?            @relation("MetricSnapshotComputedBy", fields: [computedBy], references: [id])
+
+  @@unique([organizationId, metricDefinitionId, periodStart, periodEnd])
+  @@map("metric_snapshots")
 }
 
 enum SafetyCommunicationType {
