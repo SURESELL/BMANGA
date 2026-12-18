@@ -1,8 +1,8 @@
 # Audit PREUVIA 360 — matrice d'écarts (lecture seule)
 
 Date : 2026-12-16, mise à jour de forme le 2026-12-18 (les lignes
-PRE-F09/F17/F02 et les lignes socle CORE-13/15/40 ont été corrigées pour
-refléter le travail livré depuis — voir `docs/ETAT_PROJET.md` et
+PRE-F09/F17/F02/F07 et les lignes socle CORE-13/15/40 ont été corrigées
+pour refléter le travail livré depuis — voir `docs/ETAT_PROJET.md` et
 `docs/HANDOFF.md` pour le détail vérifié de chaque chantier ; aucune
 nouvelle relecture complète du cahier des charges n'a eu lieu). Méthode
 d'origine : audit en lecture seule demandé par `CLAUDE_INTEGRATION.md` et
@@ -71,7 +71,7 @@ servir de fondation aux modules P1 qui manquent, sans tout reconstruire.
 | PRE-F04 | Environment — Management environnemental | P2 | 🟡 | `EnvironmentalAspect`, `ICPEItem`, `TMDItem`. UI `/environment`. | Pas de `waste_flow`/`monitoring_measure`/`permit` distincts, pas de conversion d'unités contrôlée, pas d'intégration Trackdéchets. |
 | PRE-F05 | Energy — Management énergétique | P3 | ⛔ | Rien. | Tout : compteurs, relevés, baseline, EnPI, projets d'économie. |
 | PRE-F06 | Compliance — Veille et conformité réglementaire | P1 | 🟡 | `Regulation`, `Obligation` (avec `disclaimer` légal obligatoire, `isValidatedByExpert`). UI `/regulation`. | Pas de pipeline de veille automatisé (ingestion sources officielles), pas de `legal_version`/`applicability` versionnés, pas de registre juridictions multi-pays. |
-| PRE-F07 | Audit — Audits, inspections et certifications | P1 | 🟡 | `Audit`, `AuditChecklist`, `AuditFinding` — bon recouvrement structurel. **2026-12-16** : `AuditProgram` ajouté (planification pluriannuelle par critère de risque, lié via `Audit.programId`) ; déclaration tracée d'absence de conflit d'intérêt obligatoire avant démarrage (`POST /api/audits/[id]/declare-no-conflict`, `PATCH` bloque IN_PROGRESS sinon avec 409 — testé et vérifié en navigateur réel). UI `/audits`, `/audit-programs`. | Pas de séparation structurelle auditeur/audité au sens strict (la déclaration couvre le besoin fonctionnel mais rien n'empêche techniquement qu'un auditeur audite son propre périmètre) ; pas de sélection d'un programme depuis le formulaire de création d'un audit (rattachement possible via l'API seulement). |
+| PRE-F07 | Audit — Audits, inspections et certifications | P1 | ✅ | `Audit`, `AuditChecklist`, `AuditFinding` — bon recouvrement structurel. **2026-12-16** : `AuditProgram` ajouté (planification pluriannuelle par critère de risque, lié via `Audit.programId`) ; déclaration tracée d'absence de conflit d'intérêt obligatoire avant démarrage. **2026-12-18** : sélection d'un programme depuis le formulaire de création d'un audit ; seul un compte de rôle ≥ AUDITOR peut être assigné auditeur (400 sinon) ; seul l'auditeur désigné, en son nom propre, peut déclarer l'absence de conflit d'intérêt (403 sinon) — testé et vérifié en navigateur réel. UI `/audits`, `/audit-programs`. | Rien d'identifié à ce stade pour le périmètre P1. |
 | PRE-F08 | Academy — Formation et LMS | P3 | ✅ | `TrainingCourse`, `TrainingModule`, `Quiz`, `Question`, `TrainingEnrollment`, `Certificate`, `AttendanceSheet` — couverture large, déjà en avance sur son lot (P3) car hérité du périmètre PREUVIA DUERP d'origine. UI `/training`, `/quiz`, `/certificates`. | Versionnement explicite cours↔résultats (le CDC exige que les résultats historiques restent liés à la version du cours au moment de l'évaluation) ; pas de contrôle d'identité proportionné à l'enjeu. |
 | PRE-F09 | Skills — Compétences et habilitations | P2 | ✅ | `Skill`/`JobRequirement`/`WorkerSkill` (modèle de données structuré), workflow de validation par un validateur distinct du déclarant (testé E2E navigateur réel : auto-validation techniquement impossible même avec les droits suffisants), UI `/skills`. | Alertes d'expiration automatisées (champ de date présent, pas de notification planifiée). |
 | PRE-F10 | ESG — Performance ESG, RSE et carbone | P3 | 🟡 | `ESGIndicator` (catégorie/cible/réel/année). UI `/esg`. | Pas de moteur de calcul carbone (`emission_factor`, `carbon_inventory`), pas de facteurs versionnés par source/année/géographie, pas de gestion de la matérialité. |
@@ -145,41 +145,35 @@ Reprise de la section 15 de `SHARED_DIGITAL_CORE.md`, actualisée à la lumière
 
 ## 6. Proposition de priorisation réaliste pour les prochaines sessions
 
-Les 6 priorités immédiates identifiées le 2026-12-16 **sont toutes
+Les 7 priorités immédiates identifiées le 2026-12-16/18 **sont toutes
 terminées et vérifiées en production** : consolidation P1 (verrouillage
 Evidence, AuditProgram), PRE-F09 Skills, PRE-F02 Quality/CAPA, socle
 sécurité (MFA/SAST/SCA/E2E), contrat de l'export DUERP, unités de
-travail. Pour la suite, dans l'esprit du lot **P1** du CDC (déjà la zone
-la plus avancée de ce dépôt), candidats réalistes par ordre
+travail, et PRE-F07 Audit (programme + séparation auditeur/audité, clos
+le 2026-12-18). Pour la suite, dans l'esprit du lot **P1** du CDC (déjà
+la zone la plus avancée de ce dépôt), candidats réalistes par ordre
 d'effort croissant :
 
-1. **PRE-F07 Audit — finir les deux manques mineurs déjà identifiés** :
-   sélection d'un programme d'audit directement depuis le formulaire de
-   création (possible seulement via l'API aujourd'hui), séparation
-   technique auditeur/audité plus stricte (la déclaration de non-conflit
-   couvre le besoin fonctionnel mais rien n'empêche techniquement qu'un
-   auditeur audite son propre périmètre). Petit, borné, termine un module
-   déjà presque complet.
-2. **PRE-F17 Analytics — `report_schedule`** : seul manque restant
+1. **PRE-F17 Analytics — `report_schedule`** : seul manque restant
    identifié sur ce module (envoi périodique automatisé des métriques déjà
    versionnées et masquées).
-3. **PRE-F03 Safety — entité `investigation`/`safety_observation`
+2. **PRE-F03 Safety — entité `investigation`/`safety_observation`
    distincte** : aujourd'hui les causes racines sont un champ texte sur
    `Incident` ; une entité dédiée avec son propre cycle de vie serait plus
    proche du CDC, sans être un mini-projet aussi lourd qu'un nouveau
    module P2/P3.
-4. **Socle transversal — RGPD formel (CORE-16..21)** : un registre des
+3. **Socle transversal — RGPD formel (CORE-16..21)** : un registre des
    traitements structuré est la pièce la plus concrète et la plus
    indépendante des décisions business en attente (section 5) ; utile
    avant toute commercialisation sérieuse, contrairement à l'international.
-5. **Ne pas toucher à PRE-F16/AI tant que la Phase 7 reste désactivée** —
+4. **Ne pas toucher à PRE-F16/AI tant que la Phase 7 reste désactivée** —
    règle absolue à ne jamais contourner, y compris sous la pression de ce
    nouveau cahier des charges.
-6. **Modules P2/P3 sans aucune base existante (Energy, Chemical, Crisis,
+5. **Modules P2/P3 sans aucune base existante (Energy, Chemical, Crisis,
    Marketplace, Partner avancé, Quality avancé)** : à traiter un par un,
    sur demande explicite, chacun comme un mini-projet avec son propre
    modèle de données — jamais en lot.
-7. **International (INT-xx, AGT-xx, AUD-xx, fiches pays)** : à ne pas
+6. **International (INT-xx, AGT-xx, AUD-xx, fiches pays)** : à ne pas
    entamer techniquement avant que le propriétaire ait tranché les
    décisions de la section 5 (pays visés, budget, entité juridique,
    fournisseurs) — construire avant cette clarification reviendrait à
