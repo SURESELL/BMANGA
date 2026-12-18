@@ -1,0 +1,13 @@
+{
+  "$schema": "https://github.com/IBM/audit-ci/raw/main/docs/schema.json",
+  "high": true,
+  "skip-dev": true,
+  "allowlist": [
+    // zod <4.6.6 : déni de service par consommation mémoire excessive lors
+    // de la validation de collections de très grande taille. Migration vers
+    // zod v4 (changement non rétrocompatible, impacte tous les schémas de
+    // validation de l'application) suivie dans la décision DEC-03 — à
+    // traiter comme un chantier dédié, pas en side-effect de cette CI.
+    "GHSA-mrhx-c7xc-m3w5"
+  ]
+}

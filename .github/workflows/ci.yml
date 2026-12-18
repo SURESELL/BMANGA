@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# CORE-15/CORE-40 du CDC PREUVIA 360 : une vérification automatisée et
+# versionnée (SCA, SAST, types, lint, tests, build, E2E Playwright) sur
+# chaque push/PR, à la place des vérifications ad hoc non conservées dans
+# le dépôt.
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: preuvia_duerp_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/preuvia_duerp_ci
+      NEXTAUTH_SECRET: ci-only-secret-not-used-in-production-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      NEXTAUTH_URL: http://localhost:3012
+      AUTH_TRUST_HOST: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # Analyse des dépendances connues vulnérables (SCA, CORE-15) avant même
+      # d'installer : audit-ci lit uniquement package-lock.json.
+      - name: SCA (audit-ci)
+        run: npx audit-ci@^8 --config ./audit-ci.jsonc
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Apply database migrations
+        run: npx prisma migrate deploy
+
+      - name: Type-check
+        run: npx tsc --noEmit
+
+      # SAST (CORE-15) : eslint-plugin-security fait partie de la config
+      # ESLint du projet (eslint.config.mjs), donc couvert par ce lint.
+      - name: Lint (ESLint + eslint-plugin-security)
+        run: npx eslint . --max-warnings=0
+
+      - name: Unit & integration tests
+        run: npx vitest run
+
+      - name: Build
+        run: npm run build
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      # Suite E2E automatisée et versionnée (CORE-40).
+      - name: E2E tests (Playwright)
+        run: npx playwright test
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
