@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
-import { Settings, Building2, Bell, Shield, Users, Globe } from "lucide-react";
+import { Settings, Building2, Bell, Shield, Users, Globe, ShieldCheck } from "lucide-react";
 
 export const metadata = { title: "Paramètres" };
 
@@ -70,6 +70,7 @@ const SETTING_SECTIONS = [
   { title: "Organisation", description: "Nom, logo, infos légales", href: "/settings/organization", icon: Building2, bg: "bg-blue-100", color: "text-blue-600" },
   { title: "Utilisateurs & Rôles", description: "Inviter et gérer les accès", href: "/settings/users", icon: Users, bg: "bg-purple-100", color: "text-purple-600" },
   { title: "Mon profil", description: "Mes informations, RGPD", href: "/settings/profile", icon: Shield, bg: "bg-red-100", color: "text-red-600" },
+  { title: "Sécurité", description: "Double authentification", href: "/settings/security", icon: ShieldCheck, bg: "bg-emerald-100", color: "text-emerald-600" },
   { title: "Notifications", description: "Alertes et emails", href: "/settings/notifications", icon: Bell, bg: "bg-yellow-100", color: "text-yellow-600" },
   { title: "Intégrations", description: "API, webhooks", href: "/settings/integrations", icon: Globe, bg: "bg-green-100", color: "text-green-600" },
   { title: "Paramètres avancés", description: "Modules, configuration", href: "/settings/advanced", icon: Settings, bg: "bg-gray-100", color: "text-gray-600" },

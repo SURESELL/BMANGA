@@ -20,6 +20,7 @@ export const authConfig: NextAuthConfig = {
         token.role = (user as { role?: string }).role;
         token.organizationId = (user as { organizationId?: string }).organizationId;
         token.mustChangePassword = (user as { mustChangePassword?: boolean }).mustChangePassword ?? false;
+        token.mfaEnabled = (user as { mfaEnabled?: boolean }).mfaEnabled ?? false;
       }
       return token;
     },
@@ -29,6 +30,7 @@ export const authConfig: NextAuthConfig = {
         (session.user as { role?: string }).role = token.role as string;
         (session.user as { organizationId?: string }).organizationId = token.organizationId as string;
         (session.user as { mustChangePassword?: boolean }).mustChangePassword = token.mustChangePassword as boolean;
+        (session.user as { mfaEnabled?: boolean }).mfaEnabled = token.mfaEnabled as boolean;
       }
       return session;
     },

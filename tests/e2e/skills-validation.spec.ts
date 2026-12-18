@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { registerViaUI, loginViaUI, loginAndChangePasswordViaUI, cleanupOrgByName } from "./helpers";
+import { registerAndEnrollAdminViaUI, loginAndChangePasswordViaUI, cleanupOrgByName } from "./helpers";
 
 // Couvre en navigateur réel le workflow métier le plus sensible du module
 // Compétences (PRE-F09) : une habilitation déclarée par Alice ne peut être
@@ -16,8 +16,7 @@ test("une habilitation ne peut pas être auto-validée par son déclarant", asyn
   const contextA = await browser.newContext();
   const pageA = await contextA.newPage();
 
-  const admin = await registerViaUI(pageA, suffix);
-  await loginViaUI(pageA, admin.email, admin.password);
+  await registerAndEnrollAdminViaUI(pageA, suffix);
 
   // 1. Alice crée une compétence nécessitant un validateur distinct.
   await pageA.goto("/skills/new");

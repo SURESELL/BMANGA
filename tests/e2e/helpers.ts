@@ -1,5 +1,6 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
+import * as OTPAuth from "otpauth";
 
 // Client Prisma dédié aux tests E2E : les specs tournent dans le processus
 // de test de Playwright, pas dans l'application Next.js, donc l'alias de
@@ -45,12 +46,95 @@ export async function registerViaUI(page: Page, suffix: string): Promise<Registe
   return account;
 }
 
-export async function loginViaUI(page: Page, email: string, password: string): Promise<void> {
+export function totpCodeFor(secretBase32: string): string {
+  return new OTPAuth.TOTP({
+    algorithm: "SHA1",
+    digits: 6,
+    period: 30,
+    secret: OTPAuth.Secret.fromBase32(secretBase32),
+  }).generate();
+}
+
+/**
+ * Connexion via /login. Si `totp` est fourni, le code à 6 chiffres (calculé
+ * côté test à partir du secret, comme le ferait une vraie application
+ * d'authentification) est soumis après l'étape "mfa_required". Sans `totp`,
+ * un compte ORG_ADMIN/SUPER_ADMIN pas encore enrôlé en MFA est redirigé par
+ * le middleware vers /settings/security plutôt que /dashboard (CORE-13) :
+ * c'est une destination valide, pas un échec.
+ */
+export async function loginViaUI(page: Page, email: string, password: string, totp?: string): Promise<void> {
   await page.goto("/login");
   await page.getByPlaceholder("nom@entreprise.fr").fill(email);
   await page.getByPlaceholder("••••••••").fill(password);
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await page.waitForURL("**/dashboard", { timeout: 10_000 });
+
+  if (totp) {
+    const totpInput = page.getByPlaceholder("000000");
+    await totpInput.waitFor({ state: "visible", timeout: 5_000 });
+    await totpInput.fill(totp);
+    await page.getByRole("button", { name: "Se connecter" }).click();
+    await page.waitForURL("**/dashboard", { timeout: 10_000 });
+  } else {
+    await page.waitForURL(/\/(dashboard|settings\/security)/, { timeout: 10_000 });
+  }
+}
+
+/**
+ * Enrôle la MFA pour l'utilisateur déjà authentifié sur `page` (supposée sur
+ * /settings/security, qu'elle y arrive via la redirection forcée du
+ * middleware ou par navigation directe) : active, confirme avec un vrai
+ * code TOTP calculé à partir du secret affiché, récupère les codes de
+ * secours affichés une seule fois, puis termine le parcours réel de
+ * reconnexion forcée par l'application. Revient avec la page sur /dashboard.
+ */
+export async function completeMfaEnrollmentViaUI(
+  page: Page,
+  email: string,
+  password: string
+): Promise<{ secret: string; backupCodes: string[] }> {
+  if (!/\/settings\/security/.test(page.url())) {
+    await page.goto("/settings/security");
+  }
+
+  await page.getByRole("button", { name: "Activer la double authentification" }).click();
+  const secret = await page.locator("code.font-mono").innerText();
+
+  const confirmInput = page.getByPlaceholder("000000");
+  await confirmInput.fill(totpCodeFor(secret));
+  await page.getByRole("button", { name: "Confirmer et activer" }).click();
+
+  await expect(page.getByText("Codes de secours")).toBeVisible({ timeout: 10_000 });
+  const backupCodes = await page.locator("span.select-all").allInnerTexts();
+
+  await page.getByRole("button", { name: "J'ai noté mes codes, me reconnecter" }).click();
+  await page.waitForURL("**/login", { timeout: 10_000 });
+
+  await loginViaUI(page, email, password, totpCodeFor(secret));
+  return { secret, backupCodes };
+}
+
+/**
+ * Déconnexion via le vrai menu utilisateur de l'en-tête (pas l'appel direct
+ * à /api/auth/signout) : `displayName` est le nom affiché dans ce menu
+ * ("Test E2E" pour un compte créé par registerViaUI).
+ */
+export async function logoutViaUI(page: Page, displayName: string): Promise<void> {
+  await page.getByRole("button", { name: displayName }).click();
+  await page.getByRole("button", { name: "Déconnexion" }).click();
+  await page.waitForURL("**/login", { timeout: 10_000 });
+}
+
+/** registerViaUI + premier login forcé + enrôlement MFA réel : revient avec
+ * la page authentifiée sur /dashboard, prête pour le reste du test. */
+export async function registerAndEnrollAdminViaUI(
+  page: Page,
+  suffix: string
+): Promise<RegisteredAccount & { mfaSecret: string; backupCodes: string[] }> {
+  const account = await registerViaUI(page, suffix);
+  await loginViaUI(page, account.email, account.password);
+  const { secret, backupCodes } = await completeMfaEnrollmentViaUI(page, account.email, account.password);
+  return { ...account, mfaSecret: secret, backupCodes };
 }
 
 /**

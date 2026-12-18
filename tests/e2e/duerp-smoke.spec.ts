@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { registerViaUI, loginViaUI, cleanupOrgByName } from "./helpers";
+import { registerAndEnrollAdminViaUI, cleanupOrgByName } from "./helpers";
 
 // Vérifie que le cœur du produit (DUERP) reste accessible sans erreur
 // serveur après une connexion réelle — régression la plus coûteuse possible
@@ -12,8 +12,7 @@ test.afterAll(async () => {
 });
 
 test("le DUERP et les pages HSE principales se chargent sans erreur après connexion", async ({ page }) => {
-  const account = await registerViaUI(page, suffix);
-  await loginViaUI(page, account.email, account.password);
+  await registerAndEnrollAdminViaUI(page, suffix);
 
   for (const path of ["/duerp", "/risks", "/action-plans", "/incidents", "/analytics"]) {
     const response = await page.goto(path);

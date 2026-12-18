@@ -398,6 +398,17 @@ model User {
   lockedUntil           DateTime?
   createdByConsultantId String?
 
+  // Double authentification / MFA (CORE-13 du CDC PREUVIA 360) — voir lib/mfa.ts.
+  // mfaSecret est volontairement en clair (pas haché comme passwordHash) : le
+  // serveur doit pouvoir recalculer le code TOTP à chaque connexion, ce qui
+  // est le fonctionnement standard de cette méthode (la protection vient du
+  // chiffrement au repos de la base et du contrôle d'accès, pas d'un hachage
+  // qui rendrait toute vérification impossible). mfaBackupCodes stocke des
+  // empreintes SHA-256 à usage unique, jamais les codes en clair.
+  mfaEnabled     Boolean  @default(false)
+  mfaSecret      String?
+  mfaBackupCodes String[] @default([])
+
   organization         Organization?         @relation(fields: [organizationId], references: [id])
   consultancyWorkspace ConsultancyWorkspace? @relation(fields: [consultancyWorkspaceId], references: [id])
   sites                Site[]                @relation("UserSites")

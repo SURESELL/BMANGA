@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { registerViaUI, loginViaUI, cleanupOrgByName } from "./helpers";
+import { registerViaUI, registerAndEnrollAdminViaUI, cleanupOrgByName } from "./helpers";
 
 // Parcours critique (CORE-40 du CDC PREUVIA 360) : inscription, connexion,
 // et rejet d'un mauvais mot de passe, dans un vrai navigateur contre
@@ -11,9 +11,8 @@ test.afterAll(async () => {
   await cleanupOrgByName("E2E Org e2e-auth-");
 });
 
-test("un nouveau compte peut s'inscrire puis se connecter et voir le tableau de bord", async ({ page }) => {
-  const account = await registerViaUI(page, suffix);
-  await loginViaUI(page, account.email, account.password);
+test("un nouveau compte peut s'inscrire, se connecter, et complète l'enrôlement MFA obligatoire", async ({ page }) => {
+  await registerAndEnrollAdminViaUI(page, suffix);
 
   await expect(page).toHaveURL(/\/dashboard/);
   await expect(page.getByText("Administrateur").first()).toBeVisible();

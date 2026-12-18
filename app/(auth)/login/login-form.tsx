@@ -10,6 +10,8 @@ export default function LoginForm({ googleAuthEnabled }: { googleAuthEnabled: bo
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [totp, setTotp] = useState("");
+  const [mfaStep, setMfaStep] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -22,11 +24,27 @@ export default function LoginForm({ googleAuthEnabled }: { googleAuthEnabled: bo
     const result = await signIn("credentials", {
       email,
       password,
+      ...(mfaStep ? { totp } : {}),
       redirect: false,
     });
 
+    // "code" n'est pas filtré par Auth.js avant d'atteindre le client (voir
+    // lib/mfa.ts) : il permet de distinguer "code MFA requis/invalide" d'un
+    // mot de passe réellement incorrect, sans jamais le redemander.
+    if (result?.code === "mfa_required") {
+      setMfaStep(true);
+      setLoading(false);
+      return;
+    }
+    if (result?.code === "mfa_invalid") {
+      setError("Code de vérification incorrect.");
+      setTotp("");
+      setLoading(false);
+      return;
+    }
     if (result?.error) {
       setError("Email ou mot de passe incorrect.");
+      setMfaStep(false);
       setLoading(false);
       return;
     }
@@ -60,45 +78,73 @@ export default function LoginForm({ googleAuthEnabled }: { googleAuthEnabled: bo
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Adresse email</label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#145B8C] focus:border-transparent transition"
-                placeholder="nom@entreprise.fr"
-                required
-                autoComplete="email"
-              />
-            </div>
+            {!mfaStep ? (
+              <>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Adresse email</label>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#145B8C] focus:border-transparent transition"
+                    placeholder="nom@entreprise.fr"
+                    required
+                    autoComplete="email"
+                  />
+                </div>
 
-            <div>
-              <div className="flex justify-between items-center mb-1.5">
-                <label className="block text-sm font-medium text-gray-700">Mot de passe</label>
-                <Link href="/forgot-password" className="text-xs text-[#145B8C] hover:underline">
-                  Mot de passe oublié ?
-                </Link>
-              </div>
-              <div className="relative">
+                <div>
+                  <div className="flex justify-between items-center mb-1.5">
+                    <label className="block text-sm font-medium text-gray-700">Mot de passe</label>
+                    <Link href="/forgot-password" className="text-xs text-[#145B8C] hover:underline">
+                      Mot de passe oublié ?
+                    </Link>
+                  </div>
+                  <div className="relative">
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#145B8C] focus:border-transparent transition pr-10"
+                      placeholder="••••••••"
+                      required
+                      autoComplete="current-password"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Code de vérification</label>
+                <p className="text-xs text-gray-500 mb-2">
+                  Saisissez le code à 6 chiffres de votre application d&apos;authentification, ou l&apos;un de vos
+                  codes de secours.
+                </p>
                 <input
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#145B8C] focus:border-transparent transition pr-10"
-                  placeholder="••••••••"
-                  required
-                  autoComplete="current-password"
+                  value={totp}
+                  onChange={(e) => setTotp(e.target.value)}
+                  autoFocus
+                  maxLength={11}
+                  placeholder="000000"
+                  className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm text-center tracking-widest font-mono focus:outline-none focus:ring-2 focus:ring-[#145B8C] focus:border-transparent transition"
+                  autoComplete="one-time-code"
                 />
                 <button
                   type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  onClick={() => { setMfaStep(false); setTotp(""); setError(""); }}
+                  className="text-xs text-[#145B8C] hover:underline mt-2"
                 >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  Retour
                 </button>
               </div>
-            </div>
+            )}
 
             <button
               type="submit"
