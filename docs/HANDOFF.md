@@ -157,10 +157,14 @@ inchangé — pas de nouvelle règle pure à tester), `npm run build` (vert),
 `npx playwright test` (**8/8**, +1 nouveau scénario). Poussé sur `main`
 (BMANGA et Preuvia-360).
 
-**DEC-09 est clos.** PRE-F01 (DUERP/Risques) peut désormais être
-considéré complet de bout en bout : création de risque, rattachement au
-DUERP courant, export PDF conforme, et structuration par unité de
-travail — plus aucun blocage connu sur ce module.
+**DEC-09 est clos, confirmé en production par Bertrand** : unité de
+travail "Production table" créée via l'UI (site, effectif, description),
+puis un risque "Risque de TMS" créé en la sélectionnant — bien visible
+rattaché à cette unité dans la liste des risques. PRE-F01 (DUERP/Risques)
+peut désormais être considéré complet de bout en bout : création de
+risque, rattachement au DUERP courant, export PDF conforme, et
+structuration par unité de travail — plus aucun blocage connu sur ce
+module.
 
 ## Prochain jalon
 
