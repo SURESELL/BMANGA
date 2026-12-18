@@ -199,6 +199,13 @@ enum TrainingSessionType {
   BLENDED
 }
 
+enum WorkerSkillStatus {
+  PENDING_VALIDATION
+  VALID
+  EXPIRED
+  REVOKED
+}
+
 // ─────────────────────────────────────────────
 // CORE - MULTI-TENANT
 // ─────────────────────────────────────────────
@@ -261,6 +268,9 @@ model Organization {
   workPermits       WorkPermit[]
   jobRiskSheets       JobRiskSheet[]
   safetyCommunications SafetyCommunication[]
+  skills              Skill[]
+  jobRequirements     JobRequirement[]
+  workerSkills        WorkerSkill[]
 
   @@map("organizations")
 }
@@ -400,6 +410,9 @@ model User {
   actionPlansOwned     ActionPlan[]          @relation("ActionPlanOwner")
   notifications        Notification[]
   passwordResetTokens  PasswordResetToken[]
+  workerSkills         WorkerSkill[] @relation("WorkerSkillUser")
+  workerSkillsCreated  WorkerSkill[] @relation("WorkerSkillCreator")
+  workerSkillsValidated WorkerSkill[] @relation("WorkerSkillValidator")
 
   @@map("users")
 }
@@ -785,6 +798,76 @@ model JobRiskSheet {
   site         Site?        @relation(fields: [siteId], references: [id])
 
   @@map("job_risk_sheets")
+}
+
+// ─────────────────────────────────────────────
+// COMPÉTENCES ET HABILITATIONS (PRE-F09 du CDC PREUVIA 360)
+// ─────────────────────────────────────────────
+//
+// `authorization_record` du cahier des charges n'est pas une table séparée
+// ici : une habilitation (CACES, électrique...) est un WorkerSkill dont le
+// Skill associé a `requiresValidator = true`, plutôt qu'une structure
+// dupliquée presque à l'identique (mêmes champs d'expiration et de
+// validation). Le workflow "validateur distinct du déclarant" s'applique
+// alors à la validation (voir POST /api/worker-skills/[id]/validate), sur
+// le même principe que la déclaration de non-conflit d'intérêt des audits.
+
+model Skill {
+  id                String   @id @default(cuid())
+  organizationId    String
+  name              String
+  category          String?
+  description       String?
+  requiresValidator Boolean  @default(false)
+  validityMonths    Int?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  organization    Organization     @relation(fields: [organizationId], references: [id])
+  jobRequirements JobRequirement[]
+  workerSkills    WorkerSkill[]
+
+  @@map("skills")
+}
+
+model JobRequirement {
+  id             String   @id @default(cuid())
+  organizationId String
+  jobTitle       String
+  skillId        String
+  mandatory      Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  skill        Skill        @relation(fields: [skillId], references: [id])
+
+  @@unique([organizationId, jobTitle, skillId])
+  @@map("job_requirements")
+}
+
+model WorkerSkill {
+  id             String            @id @default(cuid())
+  organizationId String
+  userId         String
+  skillId        String
+  level          String?
+  obtainedAt     DateTime?
+  expiresAt      DateTime?
+  status         WorkerSkillStatus @default(PENDING_VALIDATION)
+  notes          String?
+  createdBy      String
+  validatedBy    String?
+  validatedAt    DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  user         User         @relation("WorkerSkillUser", fields: [userId], references: [id])
+  skill        Skill        @relation(fields: [skillId], references: [id])
+  creator      User         @relation("WorkerSkillCreator", fields: [createdBy], references: [id])
+  validator    User?        @relation("WorkerSkillValidator", fields: [validatedBy], references: [id])
+
+  @@map("worker_skills")
 }
 
 enum SafetyCommunicationType {

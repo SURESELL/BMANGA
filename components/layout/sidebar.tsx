@@ -6,7 +6,8 @@ import {
   ShieldCheck, LayoutDashboard, AlertTriangle, ClipboardList,
   BookOpen, CheckSquare, FileText, BarChart3, Settings,
   Building2, Users, HardHat, Leaf, Award, CreditCard,
-  ChevronDown, ChevronRight, Menu, X, FlaskConical, TrendingUp, Briefcase
+  ChevronDown, ChevronRight, Menu, X, FlaskConical, TrendingUp, Briefcase,
+  GraduationCap
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
@@ -54,6 +55,7 @@ const NAV_GROUPS: NavGroup[] = [
     title: "Formation",
     items: [
       { label: "Formations", href: "/training", icon: BookOpen },
+      { label: "Compétences & habilitations", href: "/skills", icon: GraduationCap },
       { label: "Quiz", href: "/quiz", icon: CheckSquare },
       { label: "Certificats", href: "/certificates", icon: Award },
     ],

@@ -26,7 +26,8 @@ export type Module =
   | "billing" | "users" | "organizations" | "sites"
   | "epi" | "non_conformities"
   | "external_companies" | "work_permits"
-  | "job_risk_sheets" | "safety_communications";
+  | "job_risk_sheets" | "safety_communications"
+  | "skills";
 
 export type Action = "view" | "create" | "update" | "delete" | "export" | "validate";
 
@@ -62,6 +63,11 @@ const PERMISSIONS: Record<Module, Record<Action, UserRole[]>> = {
   work_permits:       { view: ["VIEWER"], create: ["SITE_MANAGER"], update: ["SITE_MANAGER"], delete: ["ORG_ADMIN"], export: ["SITE_MANAGER"], validate: ["SITE_MANAGER"] },
   job_risk_sheets:        { view: ["VIEWER"], create: ["SITE_MANAGER"], update: ["SITE_MANAGER"], delete: ["ORG_ADMIN"], export: ["SITE_MANAGER"], validate: ["ORG_ADMIN"] },
   safety_communications:  { view: ["VIEWER"], create: ["SITE_MANAGER"], update: ["SITE_MANAGER"], delete: ["ORG_ADMIN"], export: ["SITE_MANAGER"], validate: ["ORG_ADMIN"] },
+  // "validate" = confirmer qu'une compétence/habilitation déclarée est
+  // acquise. Le rôle autorise l'action ; la garde "validateur distinct du
+  // déclarant" (voir /api/worker-skills/[id]/validate) l'empêche en plus de
+  // s'auto-valider, quel que soit le rôle.
+  skills:                 { view: ["VIEWER"], create: ["SITE_MANAGER"], update: ["SITE_MANAGER"], delete: ["ORG_ADMIN"], export: ["SITE_MANAGER"], validate: ["SITE_MANAGER"] },
 };
 
 export function canAccess(userRole: UserRole, module: Module, action: Action): boolean {
