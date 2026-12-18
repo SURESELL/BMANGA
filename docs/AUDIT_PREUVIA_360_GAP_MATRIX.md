@@ -2,9 +2,10 @@
 
 Date : 2026-12-16, mise à jour de forme le 2026-12-18 (les lignes
 PRE-F09/F17/F02/F07 et les lignes socle CORE-13/15/40 ont été corrigées
-pour refléter le travail livré depuis — voir `docs/ETAT_PROJET.md` et
-`docs/HANDOFF.md` pour le détail vérifié de chaque chantier ; aucune
-nouvelle relecture complète du cahier des charges n'a eu lieu). Méthode
+pour refléter le travail livré depuis, y compris `report_schedule`
+(PRE-F17) le même jour — voir `docs/ETAT_PROJET.md` et `docs/HANDOFF.md`
+pour le détail vérifié de chaque chantier ; aucune nouvelle relecture
+complète du cahier des charges n'a eu lieu). Méthode
 d'origine : audit en lecture seule demandé par `CLAUDE_INTEGRATION.md` et
 la section CORE-43 de `SHARED_DIGITAL_CORE.md` (étapes 1 à 3 : audit,
 matrice ID → composant → fichier, liste des écarts). **Aucun code n'a été
@@ -81,7 +82,7 @@ servir de fondation aux modules P1 qui manquent, sans tout reconstruire.
 | PRE-F14 | Contractors — Sous-traitants et permis de travail | P2 | ✅ | `ExternalCompany`, `PreventionPlan`, `WorkPermit` avec cycle de vie complet (DRAFT→ISSUED→SUSPENDED→ISSUED→CLOSED), testé, vérifié en navigateur réel (Phase 5). UI `/external-companies`. | Protocoles de chargement/déchargement (aucun modèle), signature électronique réelle (attestation déclarative uniquement). |
 | PRE-F15 | Crisis — Urgences et continuité | P3 | ⛔ | Rien. | Tout : plans d'urgence, annuaire de crise, exercices, journal d'activation, alertes redondantes. |
 | PRE-F16 | AI — Assistant QHSE sourcé | P2 | ⛔ | Rien, **intentionnellement** : correspond au périmètre de la Phase 7 (PREUVIA COPILOT) de ce dépôt, qui doit rester désactivée tant qu'un humain n'a pas validé les sources — règle absolue déjà en vigueur avant ce cahier des charges, à respecter telle quelle. | Tout, mais seulement après validation explicite du propriétaire — ne pas activer sur la seule base de ce document. |
-| PRE-F17 | Analytics — Pilotage et consolidation | P1 | 🟡 | `MetricDefinition`/`MetricSnapshot` versionnés (`version`, `@@unique([organizationId, key, version])`), **masquage réel des petits effectifs** (`minSampleSize`, appliqué côté API et affiché côté UI `/analytics`). | Pas de `report_schedule` (envoi périodique automatisé). |
+| PRE-F17 | Analytics — Pilotage et consolidation | P1 | ✅ | `MetricDefinition`/`MetricSnapshot` versionnés (`version`, `@@unique([organizationId, key, version])`), **masquage réel des petits effectifs** (`minSampleSize`, appliqué côté API et affiché côté UI `/analytics`). **2026-12-18** : `ReportSchedule` — envoi mensuel automatisé par e-mail (destinataires configurables depuis `/analytics`), tâche planifiée `app/api/cron/analytics-reports` protégée par `CRON_SECRET`, idempotente par période. | Rien d'identifié à ce stade pour le périmètre P1 (l'envoi réel reste "simulé"/journalisé tant que `RESEND_API_KEY` n'est pas configurée sur Vercel — voir décisions en attente). |
 | PRE-F18 | Partner — Portail consultants et IPRP | P2 | 🟡 | `ConsultancyWorkspace`, `ConsultantClientAccess` — bon recouvrement conceptuel (mandat, révocation, isolation testée IDOR). UI `/consultant`, `/admin/consultancy-workspaces` (Phase 2). | Missions détaillées, rapports, équipe, marque blanche — non commencés (`docs/STATUS.md` Phase 2). |
 | PRE-F19 | Marketplace — Ressources, formations et prestations | P3 | ⛔ | Rien. | Tout : catalogue, vendeur, commande, licence, litiges. |
 
@@ -149,32 +150,45 @@ Les 7 priorités immédiates identifiées le 2026-12-16/18 **sont toutes
 terminées et vérifiées en production** : consolidation P1 (verrouillage
 Evidence, AuditProgram), PRE-F09 Skills, PRE-F02 Quality/CAPA, socle
 sécurité (MFA/SAST/SCA/E2E), contrat de l'export DUERP, unités de
-travail, et PRE-F07 Audit (programme + séparation auditeur/audité, clos
-le 2026-12-18). Pour la suite, dans l'esprit du lot **P1** du CDC (déjà
-la zone la plus avancée de ce dépôt), candidats réalistes par ordre
-d'effort croissant :
+travail, PRE-F07 Audit (programme + séparation auditeur/audité) et
+PRE-F17 Analytics (envoi mensuel automatisé, `report_schedule`, clos le
+2026-12-18 — déploiement de données en attente, voir §5bis ci-dessous).
+Pour la suite, dans l'esprit du lot **P1** du CDC (déjà la zone la plus
+avancée de ce dépôt), candidats réalistes par ordre d'effort croissant :
 
-1. **PRE-F17 Analytics — `report_schedule`** : seul manque restant
-   identifié sur ce module (envoi périodique automatisé des métriques déjà
-   versionnées et masquées).
-2. **PRE-F03 Safety — entité `investigation`/`safety_observation`
+1. **PRE-F03 Safety — entité `investigation`/`safety_observation`
    distincte** : aujourd'hui les causes racines sont un champ texte sur
    `Incident` ; une entité dédiée avec son propre cycle de vie serait plus
    proche du CDC, sans être un mini-projet aussi lourd qu'un nouveau
    module P2/P3.
-3. **Socle transversal — RGPD formel (CORE-16..21)** : un registre des
+2. **Socle transversal — RGPD formel (CORE-16..21)** : un registre des
    traitements structuré est la pièce la plus concrète et la plus
    indépendante des décisions business en attente (section 5) ; utile
    avant toute commercialisation sérieuse, contrairement à l'international.
-4. **Ne pas toucher à PRE-F16/AI tant que la Phase 7 reste désactivée** —
+3. **Ne pas toucher à PRE-F16/AI tant que la Phase 7 reste désactivée** —
    règle absolue à ne jamais contourner, y compris sous la pression de ce
    nouveau cahier des charges.
-5. **Modules P2/P3 sans aucune base existante (Energy, Chemical, Crisis,
+4. **Modules P2/P3 sans aucune base existante (Energy, Chemical, Crisis,
    Marketplace, Partner avancé, Quality avancé)** : à traiter un par un,
    sur demande explicite, chacun comme un mini-projet avec son propre
    modèle de données — jamais en lot.
-6. **International (INT-xx, AGT-xx, AUD-xx, fiches pays)** : à ne pas
+5. **International (INT-xx, AGT-xx, AUD-xx, fiches pays)** : à ne pas
    entamer techniquement avant que le propriétaire ait tranché les
    décisions de la section 5 (pays visés, budget, entité juridique,
    fournisseurs) — construire avant cette clarification reviendrait à
    deviner une stratégie commerciale.
+
+### 5bis. Action non-technique requise pour PRE-F17 (pas une décision — une exécution en attente)
+
+Le code de `report_schedule` est complet, testé et poussé, mais **les
+e-mails ne partiront pas réellement tant que deux éléments ne sont pas
+configurés sur Vercel** (projet `preuvia-360`, Settings → Environment
+Variables) :
+
+- `CRON_SECRET` — sans elle, la tâche planifiée refuse de s'exécuter (503),
+  par sécurité, plutôt que de tourner sans protection.
+- `RESEND_API_KEY` (+ `EMAIL_FROM`) — sans elle, chaque envoi est
+  journalisé comme "simulé" (jamais perdu silencieusement, mais jamais
+  réellement délivré non plus).
+
+Voir `docs/HANDOFF.md` pour les valeurs à coller.

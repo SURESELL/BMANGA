@@ -1,8 +1,54 @@
 # STATUS.md — PREUVIA DUERP
 
-Dernière mise à jour : 2026-12-18 (PRE-F07 Audit terminé, voir résumé
-ci-dessous ; les sections antérieures restent en dessous pour
+Dernière mise à jour : 2026-12-18 (PRE-F17 `report_schedule` terminé, voir
+résumé ci-dessous ; les sections antérieures restent en dessous pour
 l'historique).
+
+## Résumé exécutif (2026-12-18, 6e passe) — PRE-F17 Analytics : envoi mensuel automatisé (`report_schedule`)
+
+Chantier choisi explicitement par Bertrand ("Reprendre le gap-matrix")
+après la clôture de PRE-F07 Audit — dernier manque restant identifié sur
+le module Analytics : envoi périodique automatisé des métriques déjà
+versionnées et masquées (`MetricDefinition`/`MetricSnapshot`).
+
+Construit : `ReportSchedule` (un calendrier par organisation :
+destinataires + actif/inactif), géré depuis une nouvelle section de
+`/analytics` ; tâche planifiée Vercel Cron (`vercel.json`, quotidienne
+par sécurité) sur `app/api/cron/analytics-reports`, protégée par
+`CRON_SECRET` (503 si non configuré, 401 si secret incorrect — jamais
+exécutable sans lui, même par erreur) ; `runDueReportSchedules`
+idempotente par période (jamais deux envois pour le même mois) et qui ne
+marque jamais une période "envoyée" si au moins un destinataire échoue
+(retentée automatiquement au passage suivant). Refactoring associé : la
+logique de calcul/verrouillage des instantanés, auparavant dupliquée
+dans `POST /api/analytics/snapshot`, est désormais factorisée dans
+`computeAndPersistSnapshots` (`lib/metrics.ts`), réutilisée à l'identique
+par les deux appelants — comportement de la route existante inchangé,
+re-vérifié par les tests déjà en place.
+
+**Honnêteté sur l'état réel de la fonctionnalité** : le code est complet
+et testé, mais tant que `CRON_SECRET` et `RESEND_API_KEY`/`EMAIL_FROM` ne
+sont pas configurées sur Vercel, (1) la tâche planifiée refuse de
+s'exécuter (503, par sécurité) et (2) même une fois `CRON_SECRET`
+configuré, chaque e-mail est journalisé comme "simulé" plutôt que
+réellement envoyé. Ce n'est pas un bug caché — c'est signalé explicitement
+à Bertrand (voir `docs/HANDOFF.md`) comme deux actions distinctes de la
+migration de données.
+
+Bug de test trouvé et corrigé au passage : `cleanupOrgByName` ne
+supprimait ni `MetricSnapshot`/`MetricDefinition` ni `ReportSchedule`
+avant l'organisation — même classe de bug que celui trouvé pour `Audit`
+lors de la passe précédente, latent depuis l'introduction du module
+Analytics, jamais déclenché faute d'un test E2E qui en créait.
+
+Vérifié : `npx tsc --noEmit` (0 erreur), `npx eslint . --max-warnings=0`
+(0 avertissement), `npx audit-ci` (passé), `npx vitest run` (**163/163**,
++10 nouveaux), `npm run build` (vert), `npx playwright test` (**10/10**,
+dont un nouveau scénario navigateur réel couvrant la configuration UI, la
+persistance, le refus de la tâche planifiée sans secret valide, et son
+idempotence). Migration testée par rejeu complet de l'historique sur une
+base Postgres jetable avant envoi du script Neon à Bertrand. Poussé sur
+`main` (BMANGA et Preuvia-360).
 
 ## Résumé exécutif (2026-12-18, 5e passe) — PRE-F07 Audit : programme et séparation auditeur/audité
 

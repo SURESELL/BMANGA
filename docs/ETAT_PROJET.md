@@ -4,7 +4,7 @@ Point d'entrée court. Pour le détail, voir `docs/STATUS.md` (historique
 complet des phases) et `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` (écart code
 vs cahier des charges PREUVIA 360).
 
-## Ce qui existe réellement aujourd'hui (mise à jour 2026-12-18, PRE-F07 Audit)
+## Ce qui existe réellement aujourd'hui (mise à jour 2026-12-18, PRE-F17 report_schedule)
 
 - Un seul produit en code : **PREUVIA DUERP** (Next.js 15 / Prisma /
   PostgreSQL / NextAuth v5), déployé sur Vercel (projet `preuvia-360`,
@@ -57,8 +57,20 @@ vs cahier des charges PREUVIA 360).
   peut être assigné auditeur ; seul l'auditeur désigné, en son nom
   propre, peut déclarer l'absence de conflit d'intérêt — plus un tiers
   habilité par ailleurs à modifier l'audit). Testé en navigateur réel
-  (`tests/e2e/audit-separation.spec.ts`), vérification en production
-  demandée à Bertrand.
+  (`tests/e2e/audit-separation.spec.ts`).
+- **PRE-F17 Analytics — `report_schedule` (dernier manque du module),
+  construit et testé, MAIS pas encore réellement actif en production** :
+  un administrateur configure depuis `/analytics` une liste de
+  destinataires et active l'envoi mensuel ; une tâche planifiée Vercel
+  Cron (`vercel.json`, quotidienne par sécurité, protégée par
+  `CRON_SECRET`) fige l'instantané du mois puis envoie un e-mail —
+  idempotent par période, jamais marqué envoyé si un destinataire échoue.
+  **Deux variables Vercel restent à configurer avant que ça fonctionne
+  réellement en production** : `CRON_SECRET` (sinon la tâche refuse de
+  s'exécuter, 503 — par sécurité) et `RESEND_API_KEY`/`EMAIL_FROM` (sinon
+  chaque envoi est journalisé "simulé", jamais perdu silencieusement,
+  mais jamais réellement délivré). Voir `docs/HANDOFF.md` pour les
+  valeurs à coller.
 - Aucune des briques transverses internationales (INT-xx, AGT-xx, AUD-xx),
   aucun agent IA (PRE-F16 — volontairement désactivé, règle non
   négociable du projet), aucun des référentiels CHBIE/SEFGIE/USREF.
@@ -86,6 +98,11 @@ plusieurs itérations successives (Skills, Analytics, socle sécurité).
 
 ## Décisions en attente de Bertrand
 
+- **DEC-11 (action, pas une décision)** : coller `CRON_SECRET` et,
+  séparément, `RESEND_API_KEY`/`EMAIL_FROM` dans Vercel (projet
+  `preuvia-360` → Settings → Environment Variables) pour que l'envoi
+  mensuel `report_schedule` (PRE-F17) fonctionne réellement en
+  production. Valeurs dans `docs/HANDOFF.md`.
 - DEC-03 (migration zod v3→v4) — différée, documentée et allowlistée
   dans `audit-ci.jsonc`, sans urgence.
 - DEC-05 (produit généré par l'IA IONOS, preuvia-qhse.com) — abandonné
@@ -97,6 +114,7 @@ plusieurs itérations successives (Skills, Analytics, socle sécurité).
 
 ## Prochain jalon
 
-Reprendre le gap-matrix pour décider du prochain module ou chantier
-(candidats proposés : PRE-F17 `report_schedule`, PRE-F03 Safety entité
+Exécuter le script Neon pour `report_schedule`, configurer les deux
+variables Vercel ci-dessus, puis reprendre le gap-matrix pour décider du
+prochain module ou chantier (candidats proposés : PRE-F03 Safety entité
 d'enquête, registre RGPD formel).
