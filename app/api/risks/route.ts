@@ -6,10 +6,16 @@ import { calculateRiskScore, getRiskLevel } from "@/lib/utils";
 import { requirePermission } from "@/lib/rbac";
 import type { UserRole } from "@/types";
 
+// Le formulaire envoie "" quand aucune option n'est sélectionnée (voir
+// app/(dashboard)/risks/new/page.tsx) : une chaîne vide n'est pas un id de
+// relation valide pour Prisma (violerait la contrainte de clé étrangère),
+// donc on la traite comme absente plutôt que comme une valeur fournie.
+const optionalId = z.string().optional().transform((v) => (v && v.trim() ? v : undefined));
+
 const createRiskSchema = z.object({
-  workUnitId:           z.string().optional(),
-  siteId:               z.string().optional(),
-  hazardId:             z.string().optional(),
+  workUnitId:           optionalId,
+  siteId:               optionalId,
+  hazardId:             optionalId,
   hazardDescription:    z.string().min(5).max(500),
   situationDangereux:   z.string().optional(),
   exposedPersons:       z.string().optional(),
@@ -66,6 +72,19 @@ export async function POST(req: NextRequest) {
   const grossRisk = calculateRiskScore(grossFrequency, grossGravity, grossMastery);
   const riskLevel = getRiskLevel(grossRisk);
 
+  // Rattache le risque au DUERP courant de l'organisation (le plus récent
+  // non encore validé — un DUERP validé est immuable, voir
+  // app/api/duerp/[id]/route.ts). Sans ce rattachement, aucun code de ce
+  // dépôt ne reliait jamais un risque créé via ce formulaire à un DUERP, et
+  // l'export PDF du DUERP (app/api/duerp/[id]/export/pdf/route.ts) affichait
+  // alors toujours zéro risque — bug pré-existant trouvé en vérifiant le
+  // contrat de l'export du CDC V2.2, corrigé ici.
+  const currentDuerp = await db.dUERP.findFirst({
+    where: { organizationId: orgId, validatedAt: null },
+    orderBy: [{ year: "desc" }, { version: "desc" }],
+    select: { id: true },
+  });
+
   const risk = await db.risk.create({
     data: {
       organizationId: orgId,
@@ -79,6 +98,7 @@ export async function POST(req: NextRequest) {
       residualRisk: grossRisk,
       riskLevel,
       ...rest,
+      ...(currentDuerp ? { duerps: { connect: { id: currentDuerp.id } } } : {}),
     },
   });
 

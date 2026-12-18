@@ -1,8 +1,57 @@
 # STATUS.md — PREUVIA DUERP
 
-Dernière mise à jour : 2026-12-18 (CAPA formel + revue d'efficacité, voir
+Dernière mise à jour : 2026-12-18 (contrat de l'export PDF DUERP, voir
 résumé ci-dessous ; les sections antérieures restent en dessous pour
 l'historique).
+
+## Résumé exécutif (2026-12-18, 3e passe) — Contrat de l'export PDF du DUERP (CDC V2.2)
+
+Chantier choisi explicitement par Bertrand ("Vérifier l'export PDF
+DUERP") en reprenant le gap-matrix, qui l'avait signalé comme non
+vérifié. Le CDC V2.2 impose à l'export du "parcours témoin" : périmètre/
+date/sources-versions/limites explicites, maximum 5 actions distinctes et
+justifiées (jamais complétées artificiellement — dire ce qui manque),
+aucune mention de conformité acquise/certification, relecture du fichier
+par le service avant confirmation, condensat SHA-256 enregistré,
+événement `first_value_achieved` émis une seule fois par organisation et
+jamais sur un export partiel/échoué.
+
+Implémenté : `lib/duerp-export.ts` (sélection/tri des actions, plafond à
+5, `sha256Hex`), nouvelles sections PDF ("Sources et versions", "Actions
+prioritaires", "Limites"), `DUERP.lastExportHash`/`lastExportedAt` et
+`Organization.firstValueAchievedAt` (migration purement additive).
+
+**Deux bugs pré-existants sérieux trouvés en vérifiant ce contrat, non
+liés à la demande initiale mais touchant directement le coeur du
+produit** (voir `docs/HANDOFF.md` pour le détail technique complet) :
+
+1. Aucun code du dépôt ne rattachait jamais un risque créé à un DUERP
+   (seule la révision copiait les risques d'une version précédente) —
+   conséquence réelle : la section "Risques recensés" de tout export PDF
+   d'un DUERP neuf affichait toujours zéro risque. **Corrigé** :
+   rattachement automatique au DUERP courant non validé de
+   l'organisation.
+2. Aucune façon de créer une "Unité de travail" n'existe nulle part (ni
+   API, ni UI), alors que le formulaire de création de risque rendait ce
+   champ obligatoire via un menu qui ne pouvait jamais être rempli —
+   conséquence réelle : **le formulaire de création de risque était
+   totalement bloqué pour tout utilisateur réel, sans contournement**.
+   **Stop-gap appliqué** (champ rendu facultatif) pour débloquer
+   immédiatement le formulaire ; **non résolu sur le fond** — un vrai
+   CRUD d'unités de travail reste à construire, décision volontairement
+   laissée à Bertrand (`DEC-09`) plutôt que construite silencieusement.
+
+Vérifié : `npx tsc --noEmit` (0 erreur), `npx eslint . --max-warnings=0`
+(0 avertissement), `npx audit-ci` (passé, seule exception zod déjà
+documentée), `npx vitest run` (153/153, +6 nouveaux), `npm run build`
+(vert), `npx playwright test` (7/7, +1 nouveau scénario navigateur réel).
+Migration testée sur base Postgres jetable rejouant les 16 migrations
+précédentes avant application du script `neon_migration_export_contract.sql`
+— `prisma migrate status` confirme "up to date" ensuite.
+
+**Reste bloquant pour la production** : Bertrand doit exécuter
+`neon_migration_export_contract.sql` dans l'éditeur SQL de Neon (sans
+risque de perte de données, purement additif).
 
 ## Résumé exécutif (2026-12-18, 2e passe) — CAPA formel + revue d'efficacité obligatoire (PRE-F02)
 

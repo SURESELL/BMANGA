@@ -4,7 +4,7 @@ Point d'entrée court. Pour le détail, voir `docs/STATUS.md` (historique
 complet des phases) et `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` (écart code
 vs cahier des charges PREUVIA 360).
 
-## Ce qui existe réellement aujourd'hui (mise à jour 2026-12-18)
+## Ce qui existe réellement aujourd'hui (mise à jour 2026-12-18, contrat de l'export)
 
 - Un seul produit en code : **PREUVIA DUERP** (Next.js 15 / Prisma /
   PostgreSQL / NextAuth v5), déployé sur Vercel (projet `preuvia-360`,
@@ -31,13 +31,26 @@ vs cahier des charges PREUVIA 360).
     compte réel de Bertrand** (script Neon exécuté, QR code scanné,
     codes de secours sauvegardés, reconnexion réussie).
 - **PRE-F02 Qualité/CAPA — CAPA formel avec revue d'efficacité obligatoire
-  terminé et vérifié** (actions correctives/préventives liées aux
-  non-conformités, clôture bloquée sans revue d'efficacité favorable).
-  Code poussé sur `main` (BMANGA et Preuvia-360). **Action restante avant
-  que ça fonctionne en production : exécuter le script
-  `neon_migration_capa.sql` (envoyé à Bertrand) dans l'éditeur SQL de
-  Neon** — sans cette étape, les nouvelles colonnes/table n'existent pas
-  encore sur la base de production.
+  terminé et vérifié en production** (actions correctives/préventives
+  liées aux non-conformités, clôture bloquée sans revue d'efficacité
+  favorable). Confirmé par Bertrand avec une non-conformité réelle.
+- **Contrat de l'export PDF du DUERP (CDC V2.2, "parcours témoin")
+  terminé et vérifié en local/CI, migration pas encore exécutée en
+  production** : périmètre/sources/limites explicites sur le PDF,
+  maximum 5 actions justifiées (jamais complétées artificiellement),
+  aucune mention de conformité acquise, condensat SHA-256 enregistré,
+  `firstValueAchievedAt` posé une seule fois par organisation. **Deux
+  bugs pré-existants sérieux trouvés et traités au passage** (voir
+  `docs/HANDOFF.md` pour le détail complet) :
+  - aucun risque créé n'était jamais rattaché à un DUERP nulle part dans
+    le code hors révision — corrigé (rattachement automatique) ;
+  - aucune façon de créer une "Unité de travail" n'existe (ni API, ni
+    UI), ce qui bloquait totalement le formulaire de création de risque
+    pour tout utilisateur réel — seulement stop-gappé (champ rendu
+    optionnel), **pas résolu sur le fond : voir DEC-09**.
+  **Action restante avant que ça fonctionne pleinement en production :
+  exécuter le script `neon_migration_export_contract.sql` dans l'éditeur
+  SQL de Neon.**
 - Aucune des briques transverses internationales (INT-xx, AGT-xx, AUD-xx),
   aucun agent IA (PRE-F16 — volontairement désactivé, règle non
   négociable du projet), aucun des référentiels CHBIE/SEFGIE/USREF.
@@ -65,8 +78,11 @@ plusieurs itérations successives (Skills, Analytics, socle sécurité).
 
 ## Décisions en attente de Bertrand
 
-- Exécuter `neon_migration_capa.sql` dans Neon (bloquant pour que le
-  CAPA fonctionne réellement en production).
+- Exécuter `neon_migration_export_contract.sql` dans Neon (bloquant pour
+  que le contrat de l'export fonctionne pleinement en production).
+- DEC-09 (unité de travail totalement absente — API et UI) : décider si
+  on construit un vrai CRUD ou si on laisse le champ facultatif
+  indéfiniment. Voir `docs/HANDOFF.md`.
 - DEC-03 (migration zod v3→v4) — différée, documentée et allowlistée
   dans `audit-ci.jsonc`, sans urgence.
 - DEC-05 (produit généré par l'IA IONOS, preuvia-qhse.com) — abandonné
@@ -78,7 +94,8 @@ plusieurs itérations successives (Skills, Analytics, socle sécurité).
 
 ## Prochain jalon
 
-Après confirmation que le CAPA fonctionne réellement en production
-(script Neon exécuté + vérification) : reprendre l'audit du delta V2.2
-du cahier des charges (`docs/AUDIT_PREUVIA_360_V2_2_DELTA.md`) pour
-décider du prochain module ou chantier.
+1. Bertrand exécute `neon_migration_export_contract.sql` dans Neon, puis
+   vérifie un export PDF réel (sections "Sources et versions"/"Actions
+   prioritaires"/"Limites", aucune conformité acquise affirmée).
+2. Trancher DEC-09 (unité de travail).
+3. Reprendre le gap-matrix pour décider du prochain module ou chantier.

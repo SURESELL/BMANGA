@@ -243,6 +243,10 @@ model Organization {
   siretFetchedAt   DateTime?
   siretConfirmedBy String?
   siretConfirmedAt DateTime?
+  // "first_value_achieved" du parcours témoin (CDC PREUVIA 360 V2.2) : posé
+  // une seule fois, à la première confirmation complète d'un export DUERP
+  // réussi pour cette organisation — jamais sur un export partiel/échoué.
+  firstValueAchievedAt DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
   deletedAt        DateTime?
@@ -599,6 +603,12 @@ model DUERP {
   // app/api/duerp/[id]/revise/route.ts). Toute modification ultérieure crée
   // un nouveau DUERP pointant vers celui-ci via previousVersionId.
   previousVersionId String?
+  // Contrat de l'export (CDC PREUVIA 360 V2.2, "parcours témoin") : condensat
+  // SHA-256 du dernier export PDF généré, pour que le service puisse
+  // attester qu'un fichier donné correspond bien à un export réel — voir
+  // lib/duerp-export.ts et app/api/duerp/[id]/export/pdf/route.ts.
+  lastExportHash    String?
+  lastExportedAt    DateTime?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 

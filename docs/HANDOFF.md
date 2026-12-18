@@ -1,57 +1,84 @@
 # HANDOFF.md — reprise de session
 
-Dernière session : 2026-12-18 (CAPA formel + revue d'efficacité,
-PRE-F02). Lire `docs/ETAT_PROJET.md` d'abord (court), puis
-`docs/STATUS.md` (détail) et `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md`
-(écart cahier des charges).
+Dernière session : 2026-12-18 (contrat de l'export PDF DUERP, suite au
+choix "Vérifier l'export PDF DUERP" dans le gap-matrix). Lire
+`docs/ETAT_PROJET.md` d'abord (court), puis `docs/STATUS.md` (détail) et
+`docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` (écart cahier des charges).
 
 Dépôt de référence : `SURESELL/Preuvia-360`, branche `main`, Vercel
 `preuvia-360` → https://preuvia-360.vercel.app. Le dépôt `SURESELL/BMANGA`
 reste synchronisé en miroir sur `claude/preuvia-duerp-saas-build-3h6emb`.
 
-MFA (CORE-13, session précédente) confirmée fonctionnelle en production
+MFA (CORE-13) et CAPA (PRE-F02) confirmées fonctionnelles en production
 avec le compte réel de Bertrand — plus aucune action en attente à ce
-sujet.
+sujet, `DEC-08` est clos.
+
+## Ce chantier : "Contrat de l'export" du DUERP (CDC PREUVIA 360 V2.2)
+
+Le CDC V2.2 impose à l'export PDF du DUERP ("parcours témoin") : périmètre/
+date/sources-versions/limites explicites, maximum 5 actions distinctes et
+justifiées (jamais complétées artificiellement — dire ce qui manque si
+moins de 5), aucune mention de conformité acquise, relecture du fichier
+par le service avant de le confirmer, condensat SHA-256 enregistré,
+événement `first_value_achieved` émis une seule fois par organisation,
+jamais sur un export partiel/échoué.
+
+**Deux bugs pré-existants, sérieux, trouvés en vérifiant ce contrat — à
+signaler explicitement à Bertrand, pas de réduction silencieuse de
+périmètre :**
+
+1. **Aucun risque n'était jamais rattaché à un DUERP, nulle part dans le
+   code**, sauf lors d'une révision (copie des risques de la version
+   précédente). `POST /api/duerp` (création) et `POST /api/risks`
+   (création) ne touchaient jamais la relation. Conséquence réelle : la
+   section "Risques recensés" de tout export PDF d'un DUERP neuf affichait
+   toujours zéro risque, pour tous les clients. **Corrigé** dans cette
+   session : un risque nouvellement créé se rattache désormais
+   automatiquement au DUERP courant de l'organisation (le plus récent avec
+   `validatedAt: null` — un DUERP validé reste immuable).
+2. **Aucune façon de créer une "Unité de travail" n'existe nulle part**
+   (ni API, ni UI) — pourtant le formulaire de création de risque appelait
+   `/api/work-units`, route qui n'existe pas, pour remplir un menu
+   déroulant marqué obligatoire. Résultat réel : **le formulaire de
+   création de risque était totalement bloqué pour tout utilisateur réel**,
+   sans contournement possible. **Partiellement corrigé** en urgence
+   (champ rendu optionnel, chaîne vide traitée comme absente côté API) pour
+   débloquer le formulaire immédiatement. **Non résolu sur le fond** : il
+   n'existe toujours aucun moyen de créer une vraie unité de travail. Voir
+   `DEC-09` ci-dessous — décision à prendre par Bertrand, pas construite
+   silencieusement dans cette session (CRUD complet = chantier à part).
 
 ## Fichiers créés/modifiés cette session
 
 - `prisma/schema.prisma` + migration
-  `20261218141543_p1_capa_actions_and_effectiveness_review` — nouveau
-  modèle `CapaAction`, nouveaux champs `effectivenessVerdict`/
-  `effectivenessNotes`/`effectivenessReviewedAt`/`effectivenessReviewedBy`
-  sur `NonConformity`, nouveaux enums `CapaActionType`/
-  `EffectivenessVerdict`.
-- `lib/capa.ts` (nouveau) — règles pures et testables : `canSubmitEffectivenessReview`,
-  `canCloseNonConformity`, et `NC_DETAIL_INCLUDE` (include Prisma partagé
-  entre toutes les routes qui renvoient une `NonConformity`, pour éviter
-  qu'une réponse partielle fasse planter le client).
-- `app/api/non-conformities/[id]/capa-actions/route.ts` (nouveau) —
-  création d'une action CAPA ; invalide une revue d'efficacité déjà
-  soumise si une nouvelle action est ajoutée.
-- `app/api/non-conformities/[id]/capa-actions/[actionId]/route.ts`
-  (nouveau) — changement de statut d'une action CAPA.
-- `app/api/non-conformities/[id]/effectiveness-review/route.ts`
-  (nouveau) — soumission de la revue d'efficacité (`validate`,
-  ORG_ADMIN+), bloquée tant que les actions CAPA ne sont pas toutes
-  terminées/annulées.
-- `app/api/non-conformities/[id]/route.ts` — clôture (`status: "DONE"`)
-  bloquée sans revue d'efficacité favorable ; **bug pré-existant corrigé
-  au passage** : la route acceptait des champs `notes`/`ownerId` qui
-  n'existent pas dans le modèle Prisma (aurait provoqué une erreur 500
-  au premier usage réel de la fonctionnalité "Notes de suivi", qui a été
-  retirée avec son champ mort).
-- `app/(dashboard)/non-conformities/[id]/page.tsx` — section CAPA (liste
-  + ajout d'actions), section revue d'efficacité (formulaire, verdict
-  coloré), bouton "Marquer terminée" désormais désactivé sans revue
-  favorable.
-- `app/(dashboard)/non-conformities/page.tsx` — **bug pré-existant
-  corrigé** : aucun lien de la liste vers le détail d'une non-conformité
-  (colonne "Voir" ajoutée, même pattern que `risks/page.tsx`).
-- `tests/unit/capa.test.ts` (nouveau, 6 tests) — les deux fonctions de
-  garde de `lib/capa.ts`.
-- `tests/e2e/capa.spec.ts` (nouveau) — scénario complet navigateur réel :
-  clôture impossible sans action CAPA, puis sans revue, revue
-  défavorable ne débloque pas la clôture, revue favorable la débloque.
+  `20261218172458_p1_duerp_export_contract` — `DUERP.lastExportHash`
+  (String?), `DUERP.lastExportedAt` (DateTime?),
+  `Organization.firstValueAchievedAt` (DateTime?). Purement additif.
+- `lib/duerp-export.ts` (nouveau) — `selectActionsForExport()` (sélection
+  des actions justifiées, triées, plafonnées à 5, jamais complétées
+  artificiellement, retourne le nombre manquant) et `sha256Hex()`.
+- `app/api/duerp/[id]/export/pdf/route.ts` — ajout des sections "Sources
+  et versions", "Actions prioritaires" (bornées à 5, avec mention
+  explicite des données manquantes le cas échéant) et "Limites" (aucune
+  conformité acquise affirmée) ; relecture du fichier produit avant de
+  l'considérer confirmé (taille non nulle) ; enregistrement du condensat
+  SHA-256 et de la date d'export sur le DUERP ; `firstValueAchievedAt`
+  posé une seule fois par organisation, jamais sur un export vide/échoué.
+- `app/api/risks/route.ts` — rattachement automatique au DUERP courant
+  (bug n°1 ci-dessus) ; champs `workUnitId`/`siteId`/`hazardId` : chaîne
+  vide désormais traitée comme absente plutôt que transmise telle quelle
+  à Prisma (bug n°2 ci-dessus, exposé par le correctif UI).
+- `app/(dashboard)/risks/new/page.tsx` — champ "Unité de travail" rendu
+  optionnel (stop-gap du bug n°2).
+- `tests/e2e/helpers.ts` — `cleanupOrgByName` nettoie désormais aussi
+  `ActionPlan`/`Risk`/`DUERP` (aucun test précédent n'en créait).
+- `tests/unit/duerp-export.test.ts` (nouveau, 6 tests) — sélection/tri des
+  actions, plafond à 5 jamais complété, `sha256Hex`.
+- `tests/e2e/duerp-export-contract.spec.ts` (nouveau) — scénario complet
+  navigateur réel : création DUERP → création risque (sans unité de
+  travail, puisqu'aucune ne peut être créée) → vérifie le rattachement →
+  export PDF → condensat enregistré → `firstValueAchievedAt` posé une
+  fois, pas réécrasé à un second export.
 
 ## Tests réellement exécutés et résultats
 
@@ -59,13 +86,13 @@ sujet.
 - `npx eslint . --max-warnings=0` → 0 avertissement.
 - `npx audit-ci --config ./audit-ci.jsonc` → passé (seule exception :
   zod, déjà documentée et différée, voir DEC-03).
-- `npx vitest run` → **147/147 tests passants** (141 + 6 nouveaux).
+- `npx vitest run` → **153/153 tests passants** (147 + 6 nouveaux).
 - `npm run build` → build production vert.
 - `npx playwright test` (navigateur Chromium réel, pas simulé) →
-  **6/6 tests E2E passants**, y compris le nouveau scénario CAPA.
+  **7/7 tests E2E passants**, y compris le nouveau scénario export.
 - Migration testée au préalable sur une base Postgres jetable locale
-  rejouant toutes les migrations précédentes, puis le script SQL destiné
-  à Neon appliqué tel quel : `prisma migrate status` confirme « up to
+  rejouant les 16 migrations précédentes, puis le script SQL destiné à
+  Neon appliqué tel quel : `prisma migrate status` confirme « up to
   date » ensuite — aucune surprise attendue côté Bertrand.
 - Poussé sur `main` (BMANGA et Preuvia-360) ; Vercel redéploie
   automatiquement depuis Preuvia-360.
@@ -73,19 +100,18 @@ sujet.
 ## Anomalies et blocages
 
 - **Aucun blocage technique restant côté code.** Un seul blocage
-  opérationnel : le script `neon_migration_capa.sql` (envoyé à Bertrand)
-  doit être exécuté dans l'éditeur SQL de Neon avant que le CAPA
-  fonctionne réellement en production (les nouvelles colonnes/table
-  n'existent pas encore sur la base de production).
-- Un vrai bug a été trouvé puis corrigé pendant cette session, mais dans
-  le **test**, pas dans l'application : `getByText("Efficace")` en
-  correspondance texte par défaut (insensible à la casse, sous-chaîne)
-  matchait aussi "Non efficace" tant que le formulaire de revue restait
-  affiché, provoquant une violation "strict mode" que Playwright ne
-  retente pas (contrairement à un élément simplement introuvable).
-  Confirmé par inspection du trace réseau : le serveur répondait
-  correctement à chaque fois. Corrigé en attendant explicitement la
-  fermeture du formulaire avant de lire le verdict affiché.
+  opérationnel : le script `neon_migration_export_contract.sql` (à
+  envoyer à Bertrand) doit être exécuté dans l'éditeur SQL de Neon avant
+  que l'export PDF n'enregistre réellement condensat/date/
+  `firstValueAchievedAt` en production (sans ça, ces trois colonnes
+  n'existent pas encore sur la base de production — le reste de l'export,
+  lui, fonctionnera sans cette étape).
+- Le premier essai du nouveau test E2E a échoué (`risks` renvoyait `[]`)
+  — fausse alerte : `playwright.config.ts` démarre un serveur de
+  **production** (`next start`), pas un serveur de développement ; le
+  correctif de `app/api/risks/route.ts` n'était simplement pas encore
+  dans le build testé. Un `npm run build` a suffi à corriger — pas un bug
+  de logique.
 
 ## Coûts engagés et prévisionnels
 
@@ -96,14 +122,18 @@ sujet.
 
 | ID | Problème | Options | Recommandation | Coût | Risques | Retour arrière |
 |---|---|---|---|---|---|---|
-| DEC-08 | Script `neon_migration_capa.sql` pas encore exécuté par Bertrand | (a) L'exécuter maintenant dans Neon → SQL Editor ; (b) attendre | (a) | 0 € | Aucun (testé au préalable) | Oui, colonnes/table réversibles |
+| DEC-10 | Script `neon_migration_export_contract.sql` pas encore exécuté | (a) L'exécuter maintenant dans Neon → SQL Editor ; (b) attendre | (a) | 0 € | Aucun (testé au préalable) | Oui, colonnes réversibles |
+| DEC-09 | Aucune création d'"Unité de travail" possible nulle part (API ou UI) — seulement stop-gappé (champ rendu facultatif) cette session | (a) Construire un CRUD complet (API + UI de gestion) — chantier à part ; (b) laisser facultatif indéfiniment | (a), car le concept apparaît dans le cahier des charges et sert à structurer les risques par zone/poste | Quelques heures, 0 € | Si (b) : le DUERP restera incomplet sur cette dimension pour de vrais clients | Oui |
+| DEC-08 | ~~Script `neon_migration_capa.sql` pas encore exécuté~~ | — | — | — | — | **Clos** : exécuté et confirmé par Bertrand (captures d'écran, CAPA testé de bout en bout) |
 | DEC-03 | `zod` v3→v4 (vulnérabilité haute, migration cassante) | Différé, voir `audit-ci.jsonc` | Toujours différé | 0 € direct, plusieurs heures si migré | Dette de sécurité mineure | Oui |
 | DEC-05 | Produit IONOS (preuvia-qhse.com, React/Vite) vs version Next.js | Abandon implicite de l'IONOS déjà acté en pratique | Confirmer explicitement | Coût hébergement IONOS à vérifier | Confusion commerciale si coexistence publique | Oui |
 | DEC-06 | Décisions business du gap-matrix §5 (entité juridique, hébergement données, budget, SLA, archivage, support) | Voir `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` §5 | — | Variable | Bloque le travail international (INT-xx) | Variable |
 
 ## Prochain jalon
 
-1. Bertrand exécute `neon_migration_capa.sql` dans Neon, puis vérifie
-   avec une non-conformité réelle que la clôture est bien bloquée sans
-   revue d'efficacité favorable (étape vérifiable ensemble).
-2. Reprendre le gap-matrix pour choisir le prochain chantier.
+1. Bertrand exécute `neon_migration_export_contract.sql` dans Neon, puis
+   vérifie avec un DUERP réel que l'export PDF affiche bien les sections
+   "Sources et versions"/"Actions prioritaires"/"Limites", et que la
+   deuxième page du PDF ne prétend jamais une conformité acquise.
+2. Trancher DEC-09 (unité de travail) avant de considérer PRE-F01 "fait".
+3. Reprendre le gap-matrix pour choisir le prochain chantier.

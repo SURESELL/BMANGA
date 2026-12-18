@@ -181,6 +181,13 @@ export async function cleanupOrgByName(orgNamePrefix: string): Promise<void> {
     await e2eDb.jobRequirement.deleteMany({ where: { organizationId: org.id } });
     await e2eDb.skill.deleteMany({ where: { organizationId: org.id } });
     await e2eDb.subscription.deleteMany({ where: { organizationId: org.id } });
+    // ActionPlan référence Risk sans cascade ; Risk/DUERP sans cascade vers
+    // Organization : à supprimer explicitement avant l'organisation (la
+    // table de jointure implicite DUERP↔Risk est, elle, nettoyée
+    // automatiquement par Prisma dès que l'une des deux lignes disparaît).
+    await e2eDb.actionPlan.deleteMany({ where: { organizationId: org.id } });
+    await e2eDb.risk.deleteMany({ where: { organizationId: org.id } });
+    await e2eDb.dUERP.deleteMany({ where: { organizationId: org.id } });
     await e2eDb.user.deleteMany({ where: { organizationId: org.id } });
     await e2eDb.organization.delete({ where: { id: org.id } });
   }

@@ -83,15 +83,14 @@ export default function NewRiskPage() {
         )}
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Unité de travail *</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Unité de travail</label>
           <select
             name="workUnitId"
             value={form.workUnitId}
             onChange={handleChange}
-            required
             className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#145B8C] focus:border-transparent"
           >
-            <option value="">Sélectionner une unité de travail</option>
+            <option value="">Aucune unité de travail</option>
             {workUnits.map((wu) => (
               <option key={wu.id} value={wu.id}>{wu.name}</option>
             ))}
