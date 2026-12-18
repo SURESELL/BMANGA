@@ -1,9 +1,10 @@
 # HANDOFF.md — reprise de session
 
-Dernière session : 2026-12-18 (contrat de l'export PDF DUERP, suite au
-choix "Vérifier l'export PDF DUERP" dans le gap-matrix). Lire
-`docs/ETAT_PROJET.md` d'abord (court), puis `docs/STATUS.md` (détail) et
-`docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` (écart cahier des charges).
+Dernière session : 2026-12-18 (contrat de l'export PDF DUERP, puis
+gestion des unités de travail — DEC-09 clos à la demande explicite de
+Bertrand). Lire `docs/ETAT_PROJET.md` d'abord (court), puis
+`docs/STATUS.md` (détail) et `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md`
+(écart cahier des charges).
 
 Dépôt de référence : `SURESELL/Preuvia-360`, branche `main`, Vercel
 `preuvia-360` → https://preuvia-360.vercel.app. Le dépôt `SURESELL/BMANGA`
@@ -123,16 +124,44 @@ périmètre :**
 | ID | Problème | Options | Recommandation | Coût | Risques | Retour arrière |
 |---|---|---|---|---|---|---|
 | DEC-10 | ~~Script `neon_migration_export_contract.sql` pas encore exécuté~~ | — | — | — | — | **Clos** : exécuté par Bertrand, confirmé en production avec un vrai DUERP (risque rattaché, section "Actions prioritaires" affichant honnêtement "0 sur 5 recommandées" sans compléter artificiellement, section "Limites" sans conformité acquise affirmée) |
-| DEC-09 | Aucune création d'"Unité de travail" possible nulle part (API ou UI) — seulement stop-gappé (champ rendu facultatif) cette session | (a) Construire un CRUD complet (API + UI de gestion) — chantier à part ; (b) laisser facultatif indéfiniment | (a), car le concept apparaît dans le cahier des charges et sert à structurer les risques par zone/poste | Quelques heures, 0 € | Si (b) : le DUERP restera incomplet sur cette dimension pour de vrais clients | Oui |
+| DEC-09 | ~~Aucune création d'"Unité de travail" possible nulle part~~ | — | — | — | — | **Clos** : CRUD complet construit et vérifié (8/8 tests E2E navigateur réel), voir section dédiée ci-dessous |
 | DEC-08 | ~~Script `neon_migration_capa.sql` pas encore exécuté~~ | — | — | — | — | **Clos** : exécuté et confirmé par Bertrand (captures d'écran, CAPA testé de bout en bout) |
 | DEC-03 | `zod` v3→v4 (vulnérabilité haute, migration cassante) | Différé, voir `audit-ci.jsonc` | Toujours différé | 0 € direct, plusieurs heures si migré | Dette de sécurité mineure | Oui |
 | DEC-05 | Produit IONOS (preuvia-qhse.com, React/Vite) vs version Next.js | Abandon implicite de l'IONOS déjà acté en pratique | Confirmer explicitement | Coût hébergement IONOS à vérifier | Confusion commerciale si coexistence publique | Oui |
 | DEC-06 | Décisions business du gap-matrix §5 (entité juridique, hébergement données, budget, SLA, archivage, support) | Voir `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` §5 | — | Variable | Bloque le travail international (INT-xx) | Variable |
 
+## Suite : gestion des unités de travail (DEC-09, clos)
+
+Bertrand a choisi "Unités de travail" plutôt que d'enchaîner directement
+sur le gap-matrix. Construit dans la foulée :
+
+- API CRUD complète (`app/api/work-units/route.ts`,
+  `app/api/work-units/[id]/route.ts`) : création/liste/détail/modification/
+  suppression (bloquée si des risques y sont encore rattachés). RBAC dédié
+  dans `lib/rbac.ts` (module `work_units`, mêmes seuils que `sites`).
+  **Aucune migration nécessaire** : le modèle `WorkUnit` et sa table
+  `work_units` existaient déjà en base depuis la toute première migration
+  (`20260715154121_init`) — seul le code applicatif manquait.
+- UI de gestion sous `/work-units` (liste, création, détail/édition),
+  reliée depuis `/sites` (bouton "Unités de travail") et depuis le
+  formulaire de création de risque ("+ Créer une unité de travail").
+- `tests/e2e/helpers.ts` : `cleanupOrgByName` nettoie désormais aussi
+  `WorkUnit`/`Site`.
+- `tests/e2e/work-units.spec.ts` (nouveau) — navigateur réel : création
+  d'une unité via l'UI, visible dans la liste et dans le formulaire de
+  risque, rattachement confirmé après création du risque.
+
+Vérifié : `npx tsc --noEmit` (0 erreur), `npx eslint . --max-warnings=0`
+(0 avertissement), `npx audit-ci` (passé), `npx vitest run` (153/153,
+inchangé — pas de nouvelle règle pure à tester), `npm run build` (vert),
+`npx playwright test` (**8/8**, +1 nouveau scénario). Poussé sur `main`
+(BMANGA et Preuvia-360).
+
+**DEC-09 est clos.** PRE-F01 (DUERP/Risques) peut désormais être
+considéré complet de bout en bout : création de risque, rattachement au
+DUERP courant, export PDF conforme, et structuration par unité de
+travail — plus aucun blocage connu sur ce module.
+
 ## Prochain jalon
 
-**Contrat de l'export confirmé fonctionnel en production** (DEC-10 clos,
-export PDF réel vérifié par Bertrand le 18/12).
-
-1. Trancher DEC-09 (unité de travail) avant de considérer PRE-F01 "fait".
-2. Reprendre le gap-matrix pour choisir le prochain chantier.
+Reprendre le gap-matrix pour choisir le prochain chantier.

@@ -1,8 +1,35 @@
 # STATUS.md — PREUVIA DUERP
 
-Dernière mise à jour : 2026-12-18 (contrat de l'export PDF DUERP, voir
+Dernière mise à jour : 2026-12-18 (gestion des unités de travail, voir
 résumé ci-dessous ; les sections antérieures restent en dessous pour
 l'historique).
+
+## Résumé exécutif (2026-12-18, 4e passe) — Gestion des unités de travail (DEC-09)
+
+Bertrand a choisi de traiter cette décision en attente immédiatement
+après la confirmation en production du contrat de l'export (passe
+précédente). Aucune façon de créer une "Unité de travail" n'existait nulle
+part (ni API, ni UI) alors que le formulaire de création de risque en
+dépendait pour un menu marqué obligatoire — bloquant totalement ce
+formulaire pour tout utilisateur réel.
+
+Construit : CRUD complet (`app/api/work-units`, module RBAC `work_units`
+aux mêmes seuils que `sites`), UI de gestion (`/work-units` : liste,
+création, détail/édition), reliée depuis `/sites` et depuis le formulaire
+de création de risque. **Aucune migration nécessaire** : le modèle
+`WorkUnit`/table `work_units` existait déjà en base depuis la toute
+première migration (`20260715154121_init`) — seul le code applicatif
+manquait, une découverte qui a permis d'éviter un aller-retour Neon.
+
+Vérifié : `npx tsc --noEmit` (0 erreur), `npx eslint . --max-warnings=0`
+(0 avertissement), `npx audit-ci` (passé), `npx vitest run` (153/153,
+inchangé), `npm run build` (vert), `npx playwright test` (**8/8**, dont un
+nouveau scénario navigateur réel : création d'une unité via l'UI, visible
+dans la liste et dans le formulaire de risque, rattachement confirmé après
+création du risque). Poussé sur `main` (BMANGA et Preuvia-360).
+
+**DEC-09 est clos.** Plus aucune décision bloquante connue sur le module
+DUERP/Risques (PRE-F01).
 
 ## Résumé exécutif (2026-12-18, 3e passe) — Contrat de l'export PDF du DUERP (CDC V2.2)
 

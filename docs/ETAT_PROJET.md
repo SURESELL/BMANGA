@@ -43,10 +43,10 @@ vs cahier des charges PREUVIA 360).
   `docs/HANDOFF.md` pour le détail complet) :
   - aucun risque créé n'était jamais rattaché à un DUERP nulle part dans
     le code hors révision — corrigé (rattachement automatique) ;
-  - aucune façon de créer une "Unité de travail" n'existe (ni API, ni
+  - aucune façon de créer une "Unité de travail" n'existait (ni API, ni
     UI), ce qui bloquait totalement le formulaire de création de risque
-    pour tout utilisateur réel — seulement stop-gappé (champ rendu
-    optionnel), **pas résolu sur le fond : voir DEC-09**.
+    pour tout utilisateur réel — **DEC-09 clos** : CRUD complet construit
+    et vérifié dans la foulée (`/work-units`, voir `docs/HANDOFF.md`).
   Confirmé par Bertrand avec un DUERP réel : risque bien rattaché, "0 sur
   5 recommandées" affiché honnêtement sans compléter artificiellement,
   aucune conformité acquise affirmée.
@@ -77,9 +77,6 @@ plusieurs itérations successives (Skills, Analytics, socle sécurité).
 
 ## Décisions en attente de Bertrand
 
-- DEC-09 (unité de travail totalement absente — API et UI) : décider si
-  on construit un vrai CRUD ou si on laisse le champ facultatif
-  indéfiniment. Voir `docs/HANDOFF.md`.
 - DEC-03 (migration zod v3→v4) — différée, documentée et allowlistée
   dans `audit-ci.jsonc`, sans urgence.
 - DEC-05 (produit généré par l'IA IONOS, preuvia-qhse.com) — abandonné
@@ -91,5 +88,4 @@ plusieurs itérations successives (Skills, Analytics, socle sécurité).
 
 ## Prochain jalon
 
-1. Trancher DEC-09 (unité de travail).
-2. Reprendre le gap-matrix pour décider du prochain module ou chantier.
+Reprendre le gap-matrix pour décider du prochain module ou chantier.
