@@ -122,7 +122,7 @@ périmètre :**
 
 | ID | Problème | Options | Recommandation | Coût | Risques | Retour arrière |
 |---|---|---|---|---|---|---|
-| DEC-10 | Script `neon_migration_export_contract.sql` pas encore exécuté | (a) L'exécuter maintenant dans Neon → SQL Editor ; (b) attendre | (a) | 0 € | Aucun (testé au préalable) | Oui, colonnes réversibles |
+| DEC-10 | ~~Script `neon_migration_export_contract.sql` pas encore exécuté~~ | — | — | — | — | **Clos** : exécuté par Bertrand, confirmé en production avec un vrai DUERP (risque rattaché, section "Actions prioritaires" affichant honnêtement "0 sur 5 recommandées" sans compléter artificiellement, section "Limites" sans conformité acquise affirmée) |
 | DEC-09 | Aucune création d'"Unité de travail" possible nulle part (API ou UI) — seulement stop-gappé (champ rendu facultatif) cette session | (a) Construire un CRUD complet (API + UI de gestion) — chantier à part ; (b) laisser facultatif indéfiniment | (a), car le concept apparaît dans le cahier des charges et sert à structurer les risques par zone/poste | Quelques heures, 0 € | Si (b) : le DUERP restera incomplet sur cette dimension pour de vrais clients | Oui |
 | DEC-08 | ~~Script `neon_migration_capa.sql` pas encore exécuté~~ | — | — | — | — | **Clos** : exécuté et confirmé par Bertrand (captures d'écran, CAPA testé de bout en bout) |
 | DEC-03 | `zod` v3→v4 (vulnérabilité haute, migration cassante) | Différé, voir `audit-ci.jsonc` | Toujours différé | 0 € direct, plusieurs heures si migré | Dette de sécurité mineure | Oui |
@@ -131,9 +131,8 @@ périmètre :**
 
 ## Prochain jalon
 
-1. Bertrand exécute `neon_migration_export_contract.sql` dans Neon, puis
-   vérifie avec un DUERP réel que l'export PDF affiche bien les sections
-   "Sources et versions"/"Actions prioritaires"/"Limites", et que la
-   deuxième page du PDF ne prétend jamais une conformité acquise.
-2. Trancher DEC-09 (unité de travail) avant de considérer PRE-F01 "fait".
-3. Reprendre le gap-matrix pour choisir le prochain chantier.
+**Contrat de l'export confirmé fonctionnel en production** (DEC-10 clos,
+export PDF réel vérifié par Bertrand le 18/12).
+
+1. Trancher DEC-09 (unité de travail) avant de considérer PRE-F01 "fait".
+2. Reprendre le gap-matrix pour choisir le prochain chantier.

@@ -49,9 +49,12 @@ Migration testée sur base Postgres jetable rejouant les 16 migrations
 précédentes avant application du script `neon_migration_export_contract.sql`
 — `prisma migrate status` confirme "up to date" ensuite.
 
-**Reste bloquant pour la production** : Bertrand doit exécuter
-`neon_migration_export_contract.sql` dans l'éditeur SQL de Neon (sans
-risque de perte de données, purement additif).
+**Confirmé fonctionnel en production** : Bertrand a exécuté le script
+Neon puis vérifié avec un DUERP réel — risque "trop de câbles au sol"
+bien rattaché et visible dans l'export, section "Actions prioritaires"
+affichant honnêtement "0 sur 5 recommandées" avec le message "Données
+manquantes" (jamais complétée artificiellement), section "Limites" sans
+aucune conformité acquise affirmée.
 
 ## Résumé exécutif (2026-12-18, 2e passe) — CAPA formel + revue d'efficacité obligatoire (PRE-F02)
 

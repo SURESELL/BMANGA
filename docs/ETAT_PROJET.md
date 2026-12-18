@@ -35,8 +35,7 @@ vs cahier des charges PREUVIA 360).
   liées aux non-conformités, clôture bloquée sans revue d'efficacité
   favorable). Confirmé par Bertrand avec une non-conformité réelle.
 - **Contrat de l'export PDF du DUERP (CDC V2.2, "parcours témoin")
-  terminé et vérifié en local/CI, migration pas encore exécutée en
-  production** : périmètre/sources/limites explicites sur le PDF,
+  terminé et vérifié en production** : périmètre/sources/limites explicites sur le PDF,
   maximum 5 actions justifiées (jamais complétées artificiellement),
   aucune mention de conformité acquise, condensat SHA-256 enregistré,
   `firstValueAchievedAt` posé une seule fois par organisation. **Deux
@@ -48,9 +47,9 @@ vs cahier des charges PREUVIA 360).
     UI), ce qui bloquait totalement le formulaire de création de risque
     pour tout utilisateur réel — seulement stop-gappé (champ rendu
     optionnel), **pas résolu sur le fond : voir DEC-09**.
-  **Action restante avant que ça fonctionne pleinement en production :
-  exécuter le script `neon_migration_export_contract.sql` dans l'éditeur
-  SQL de Neon.**
+  Confirmé par Bertrand avec un DUERP réel : risque bien rattaché, "0 sur
+  5 recommandées" affiché honnêtement sans compléter artificiellement,
+  aucune conformité acquise affirmée.
 - Aucune des briques transverses internationales (INT-xx, AGT-xx, AUD-xx),
   aucun agent IA (PRE-F16 — volontairement désactivé, règle non
   négociable du projet), aucun des référentiels CHBIE/SEFGIE/USREF.
@@ -78,8 +77,6 @@ plusieurs itérations successives (Skills, Analytics, socle sécurité).
 
 ## Décisions en attente de Bertrand
 
-- Exécuter `neon_migration_export_contract.sql` dans Neon (bloquant pour
-  que le contrat de l'export fonctionne pleinement en production).
 - DEC-09 (unité de travail totalement absente — API et UI) : décider si
   on construit un vrai CRUD ou si on laisse le champ facultatif
   indéfiniment. Voir `docs/HANDOFF.md`.
@@ -94,8 +91,5 @@ plusieurs itérations successives (Skills, Analytics, socle sécurité).
 
 ## Prochain jalon
 
-1. Bertrand exécute `neon_migration_export_contract.sql` dans Neon, puis
-   vérifie un export PDF réel (sections "Sources et versions"/"Actions
-   prioritaires"/"Limites", aucune conformité acquise affirmée).
-2. Trancher DEC-09 (unité de travail).
-3. Reprendre le gap-matrix pour décider du prochain module ou chantier.
+1. Trancher DEC-09 (unité de travail).
+2. Reprendre le gap-matrix pour décider du prochain module ou chantier.
