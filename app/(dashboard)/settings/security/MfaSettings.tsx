@@ -28,7 +28,15 @@ export function MfaSettings({ initialMfaEnabled }: { initialMfaEnabled: boolean 
     try {
       const res = await fetch("/api/users/me/mfa/setup", { method: "POST" });
       const data = await res.json();
-      if (!res.ok) {
+      if (res.status === 409) {
+        // Le serveur dit que la MFA est déjà active, mais la session en
+        // cours (jeton émis avant l'activation) affiche encore "Désactivée" :
+        // même situation que pour mustChangePassword, seule une reconnexion
+        // rafraîchit le jeton. On corrige l'affichage local plutôt que de
+        // laisser un badge "Désactivée" contredire ce message.
+        setMfaEnabled(true);
+        setError("Déjà activée sur une connexion précédente : déconnectez-vous puis reconnectez-vous pour continuer.");
+      } else if (!res.ok) {
         setError(data.error ?? "Erreur lors du démarrage.");
       } else {
         setSetupData(data);
