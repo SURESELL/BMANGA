@@ -1,8 +1,33 @@
 # STATUS.md — PREUVIA DUERP
 
-Dernière mise à jour : 2026-12-16 (diagnostic et correction du pipeline
-GitHub/Vercel + vulnérabilités de dépendances, voir résumé ci-dessous ;
-les sections antérieures restent en dessous pour l'historique).
+Dernière mise à jour : 2026-12-18 (socle sécurité transversal + double
+authentification obligatoire, voir résumé ci-dessous ; les sections
+antérieures restent en dessous pour l'historique).
+
+## Résumé exécutif (2026-12-18) — Socle sécurité (SCA/SAST/E2E) + MFA obligatoire (CORE-13)
+
+Dépôt/déploiement de référence désormais `SURESELL/Preuvia-360` →
+https://preuvia-360.vercel.app (base Neon neuve, cf. historique
+ci-dessous pour la migration). Cette passe :
+
+- **SCA/SAST en continu** : `audit-ci` et `eslint-plugin-security`
+  tournent à chaque build et dans `.github/workflows/ci.yml` (nouveau).
+- **Suite E2E Playwright** (navigateur réel, pas de simulation) :
+  inscription/connexion, parcours DUERP, validation d'habilitation par
+  un tiers distinct, cycle MFA complet — **5/5 tests verts**.
+- **Double authentification (TOTP) obligatoire pour ORG_ADMIN/SUPER_ADMIN**
+  (`lib/mfa.ts`, 4 routes API, page `/settings/security`), avec codes de
+  secours à usage unique. Un vrai bug a été trouvé par le test E2E (pas
+  par relecture) et corrigé : le champ de code à la connexion avait
+  `maxLength={9}`, ce qui tronquait silencieusement les codes de secours
+  (11 caractères) avant envoi.
+- Vérifié : `tsc` propre, `eslint --max-warnings=0` propre, `audit-ci`
+  passé, **141/141 tests unitaires**, build production vert, **5/5 E2E**.
+  Poussé sur `main` (Preuvia-360 et BMANGA).
+- **Action restante côté Bertrand (bloquante pour que la MFA marche en
+  prod)** : exécuter `neon_migration_mfa.sql` (envoyé, testé au préalable
+  sur une base jetable reproduisant l'état actuel de Neon) dans l'éditeur
+  SQL de Neon. Détail complet dans `docs/HANDOFF.md`.
 
 ## Résumé exécutif (2026-12-16, 2e passe) — Pipeline GitHub/Vercel + sécurité dépendances
 
