@@ -1,10 +1,92 @@
 # STATUS.md — PREUVIA DUERP
 
-Dernière mise à jour : 2026-12-19 (registre RGPD des traitements
-construit et testé en autonomie pendant la nuit, 8e passe ; PRE-F03
-`Investigation` construit juste avant, 7e passe — voir résumés
-ci-dessous ; les sections antérieures restent en dessous pour
-l'historique).
+Dernière mise à jour : 2026-12-19 (`safety_observation` — remontées
+terrain sans incident formel — construit et testé en autonomie pendant
+la nuit, 9e passe ; registre RGPD juste avant, 8e passe ; PRE-F03
+`Investigation` encore avant, 7e passe — voir résumés ci-dessous ; les
+sections antérieures restent en dessous pour l'historique).
+
+## Résumé exécutif (nuit du 18 au 19/12/2026, 9e passe) — `safety_observation` : remontées terrain sans incident formel, travail autonome
+
+Troisième chantier de la même nuit autonome, après PRE-F03 (7e passe) et
+le registre RGPD (8e passe). Dernier manque identifié sur PRE-F03 dans
+le gap-matrix : "pas de `safety_observation` (remontées sans incident
+formel)" — un collaborateur doit pouvoir signaler une situation à
+risque sans déclarer un accident/presque-accident formel, y compris
+anonymement, avec la possibilité pour un responsable d'escalader
+ensuite vers un vrai `Incident` si la situation le justifie.
+
+**Ce qui a été construit** : nouveau modèle `SafetyObservation`
+(migration purement additive), les règles métier pures dans
+`lib/safety-observations.ts` (`canTransitionObservationStatus` — cycle
+`OPEN → REVIEWED → CLOSED` avec une branche `ESCALATED` accessible
+depuis `OPEN` ou `REVIEWED`, `CLOSED`/`ESCALATED` définitifs ;
+`canEscalateObservation` — un incident doit être désigné pour
+escalader), les routes API `/api/safety-observations` (liste/création)
+et `/api/safety-observations/[id]` (lecture/mise à jour/suppression),
+les pages `/safety-observations` (liste), `/safety-observations/new`
+(signalement, avec case "anonyme") et `/safety-observations/[id]`
+(traitement : revue, escalade, clôture sans suite), et l'entrée de
+navigation "Remontées terrain" sous HSE. Nouveau module RBAC
+`safety_observations` : création ouverte à tout `EMPLOYEE` (comme pour
+`incidents`), traitement réservé à `SITE_MANAGER`+.
+
+**Choix de conception assumés** :
+
+- **Anonymat irréversible** : quand `anonymous` est coché, `reportedById`
+  n'est jamais enregistré en base, même temporairement — l'API ne le
+  lit pas depuis la session dans ce cas. Ce n'est pas un simple masquage
+  à l'affichage : l'identité n'existe nulle part dans les données, pour
+  que l'anonymat soit réel et pas seulement apparent.
+- **Escalade = création d'un vrai `Incident`**, pas un simple changement
+  de statut : le bouton "Escalader en incident" crée d'abord un
+  `Incident` réel (type `NEAR_MISS`, sévérité `MINOR` par défaut, date
+  reprise de la remontée d'origine) via la même route API
+  `/api/incidents` que le parcours normal, puis lie l'observation à cet
+  incident. Pas de raccourci qui produirait un incident "allégé" ou
+  incomplet par rapport à un incident déclaré normalement.
+- **Pas de restriction de rôle sur la création** : volontairement aussi
+  ouvert que `incidents:create` (`EMPLOYEE`), pour ne pas décourager le
+  signalement — c'est tout l'intérêt d'une remontée "légère".
+
+**Vérification complète effectuée** (même discipline que les chantiers
+précédents) :
+
+- `npx tsc --noEmit` : 0 erreur.
+- `npx eslint . --max-warnings=0` : 0 warning, sur tout le dépôt.
+- `npx vitest run` : **209/209** (196 + 13 nouveaux : 8 tests unitaires
+  sur `lib/safety-observations.ts`, 5 tests d'intégration Prisma réels
+  — dont la confirmation qu'une remontée anonyme ne conserve aucun
+  identifiant d'auteur en base, que la suppression d'un incident lié
+  met le lien à `null` plutôt que de la bloquer, et le refus de
+  supprimer une organisation tant qu'une remontée lui est rattachée).
+- `npm run build` : vert, nouvelles routes `/safety-observations`,
+  `/safety-observations/new`, `/safety-observations/[id]` compilées
+  sans erreur.
+- `npx playwright test` : **13/13** (12 + 1 nouveau spec
+  `safety-observation.spec.ts`), suite complète rejouée sans
+  régression : signalement anonyme, revue avec commentaire, escalade
+  réelle créant un incident lié et vérifiable (titre, lien cliquable),
+  puis confirmation qu'une remontée escaladée ne propose plus aucune
+  action de traitement.
+- Migration `20261219004153_p1_safety_observation` validée par rejeu
+  complet des 20 migrations précédentes sur une base jetable, puis
+  application du script `neon_migration_safety_observation.sql` final
+  (avec l'enregistrement correct dans `_prisma_migrations`), confirmée
+  par `prisma migrate status` → "Database schema is up to date!" avant
+  suppression de la base jetable.
+
+**Honnêteté sur l'état réel de la fonctionnalité** : comme pour les deux
+chantiers précédents de cette même nuit, ce code est poussé
+**uniquement** sur la branche de développement
+(`claude/preuvia-duerp-saas-build-3h6emb`, dépôt BMANGA) et **pas** sur
+`main` de Preuvia-360, pour la même raison de sécurité. **Trois** scripts
+SQL sont maintenant en attente d'exécution dans Neon avant tout
+déploiement (`neon_migration_investigation.sql`,
+`neon_migration_gdpr.sql`, `neon_migration_safety_observation.sql`),
+tous les trois envoyés directement en fichiers dès leur validation. Rien
+de ce chantier n'est vérifié en navigateur réel ni en production — voir
+`docs/HANDOFF.md` pour les étapes exactes de mise en production.
 
 ## Résumé exécutif (nuit du 18 au 19/12/2026, 8e passe) — RGPD : registre des traitements (art. 30, CORE-16..21), travail autonome
 

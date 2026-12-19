@@ -4,7 +4,7 @@ Point d'entrée court. Pour le détail, voir `docs/STATUS.md` (historique
 complet des phases) et `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` (écart code
 vs cahier des charges PREUVIA 360).
 
-## Ce qui existe réellement aujourd'hui (mise à jour 2026-12-19, registre RGPD des traitements)
+## Ce qui existe réellement aujourd'hui (mise à jour 2026-12-19, `safety_observation`)
 
 - Un seul produit en code : **PREUVIA DUERP** (Next.js 15 / Prisma /
   PostgreSQL / NextAuth v5), déployé sur Vercel (projet `preuvia-360`,
@@ -107,6 +107,19 @@ vs cahier des charges PREUVIA 360).
   tests (dont 18 nouveaux) + 12/12 E2E + build verts ; migration testée
   par rejeu complet des 19 migrations précédentes sur une base jetable
   avant préparation du script Neon.
+- **`safety_observation` (remontées terrain sans incident formel)
+  construit, testé et poussé sur la branche de développement, non
+  encore déployé en production** (troisième chantier de la même nuit
+  autonome du 18 au 19/12, voir DEC-14 ci-dessous pour l'action
+  restante) : modèle `SafetyObservation`, signalement possible
+  anonymement (identité jamais enregistrée en base dans ce cas), cycle
+  `OPEN → REVIEWED → CLOSED` avec une branche `ESCALATED` (création d'un
+  vrai `Incident` lié, pas un simple changement de statut) accessible
+  depuis `OPEN` ou `REVIEWED`. UI dédiée `/safety-observations`,
+  création ouverte à tout `EMPLOYEE`, traitement réservé à
+  `SITE_MANAGER`+. 209 tests (dont 13 nouveaux) + 13/13 E2E + build
+  verts ; migration testée par rejeu complet des 20 migrations
+  précédentes sur une base jetable avant préparation du script Neon.
 - Aucune des briques transverses internationales (INT-xx, AGT-xx, AUD-xx),
   aucun agent IA (PRE-F16 — volontairement désactivé, règle non
   négociable du projet), aucun des référentiels CHBIE/SEFGIE/USREF.
@@ -162,13 +175,25 @@ plusieurs itérations successives (Skills, Analytics, socle sécurité).
   (DEC-12 et DEC-13) sont indépendants et peuvent s'exécuter dans
   n'importe quel ordre, mais **tant qu'ils n'ont pas tous les deux été
   exécutés, ne pas déployer la branche de développement en production**.
+- **DEC-14 (action, pas une décision)** : exécuter le script
+  `neon_migration_safety_observation.sql` (envoyé en fichier dans le
+  chat, déjà testé par rejeu complet sur une base jetable) dans Neon →
+  SQL Editor, dans le même lot que DEC-12 et DEC-13, avant de pousser la
+  branche de développement vers `main`. Il crée uniquement la table
+  `safety_observations` et deux types enum — aucune table existante
+  n'est touchée. Les trois scripts (DEC-12, DEC-13, DEC-14) sont
+  indépendants et peuvent s'exécuter dans n'importe quel ordre, mais
+  **tant qu'ils n'ont pas tous les trois été exécutés, ne pas déployer
+  la branche de développement en production**.
 
 ## Prochain jalon
 
-Exécuter les deux scripts Neon en attente (DEC-12 `investigations` et
-DEC-13 `processing_activities`), déployer la branche de développement
-vers `main` (Preuvia-360) et vérifier en navigateur réel : (1) qu'une
-enquête peut être ouverte/clôturée depuis `/incidents/[id]`, et (2)
-qu'un traitement peut être créé/publié/archivé depuis `/gdpr/register`,
-tous les deux en production. Puis reprendre le gap-matrix pour décider
-du chantier suivant.
+Exécuter les trois scripts Neon en attente (DEC-12 `investigations`,
+DEC-13 `processing_activities`, DEC-14 `safety_observations`), déployer
+la branche de développement vers `main` (Preuvia-360) et vérifier en
+navigateur réel : (1) qu'une enquête peut être ouverte/clôturée depuis
+`/incidents/[id]`, (2) qu'un traitement peut être créé/publié/archivé
+depuis `/gdpr/register`, et (3) qu'une remontée terrain peut être
+signalée anonymement puis escaladée vers un vrai incident depuis
+`/safety-observations`, tous les trois en production. Puis reprendre le
+gap-matrix pour décider du chantier suivant.

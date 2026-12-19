@@ -27,7 +27,7 @@ export type Module =
   | "epi" | "non_conformities"
   | "external_companies" | "work_permits"
   | "job_risk_sheets" | "safety_communications"
-  | "skills" | "analytics" | "gdpr";
+  | "skills" | "analytics" | "gdpr" | "safety_observations";
 
 export type Action = "view" | "create" | "update" | "delete" | "export" | "validate";
 
@@ -80,6 +80,11 @@ const PERMISSIONS: Record<Module, Record<Action, UserRole[]>> = {
   // l'organisation, réservé à l'administrateur comme les autres pages de
   // "settings" — pas de rôle intermédiaire habilité à le modifier.
   gdpr:                   { view: ["ORG_ADMIN"], create: ["ORG_ADMIN"], update: ["ORG_ADMIN"], delete: ["ORG_ADMIN"], export: ["ORG_ADMIN"], validate: ["ORG_ADMIN"] },
+  // Remontée de terrain sans incident formel : volontairement ouverte à
+  // tout collaborateur en création (même seuil que "incidents"), pour ne
+  // pas décourager le signalement ; traitement (revue/escalade) réservé
+  // au responsable de site comme pour un incident.
+  safety_observations:    { view: ["VIEWER"], create: ["EMPLOYEE"], update: ["SITE_MANAGER"], delete: ["ORG_ADMIN"], export: ["SITE_MANAGER"], validate: ["SITE_MANAGER"] },
 };
 
 export function canAccess(userRole: UserRole, module: Module, action: Action): boolean {

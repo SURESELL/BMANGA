@@ -261,6 +261,7 @@ model Organization {
   incidents        Incident[]
   investigations   Investigation[]
   processingActivities ProcessingActivity[]
+  safetyObservations SafetyObservation[]
   documents        Document[]
   trainings        TrainingCourse[]
   sessions         TrainingSession[]
@@ -321,6 +322,7 @@ model Site {
   workPermits     WorkPermit[]
   jobRiskSheets       JobRiskSheet[]
   safetyCommunications SafetyCommunication[]
+  safetyObservations SafetyObservation[]
 
   @@map("sites")
 }
@@ -439,6 +441,8 @@ model User {
   certificates         Certificate[]
   incidentsReported    Incident[]            @relation("IncidentReporter")
   investigationsLed    Investigation[]       @relation("InvestigationLead")
+  safetyObservationsReported SafetyObservation[] @relation("SafetyObservationReporter")
+  safetyObservationsReviewed SafetyObservation[] @relation("SafetyObservationReviewer")
   actionPlansOwned     ActionPlan[]          @relation("ActionPlanOwner")
   notifications        Notification[]
   passwordResetTokens  PasswordResetToken[]
@@ -687,6 +691,7 @@ model Incident {
   actionPlans    ActionPlan[]
   evidences      Evidence[]
   investigations Investigation[]
+  escalatedFromObservations SafetyObservation[]
 
   @@map("incidents")
 }
@@ -782,6 +787,53 @@ model ProcessingActivity {
   organization Organization @relation(fields: [organizationId], references: [id])
 
   @@map("processing_activities")
+}
+
+enum SafetyObservationCategory {
+  UNSAFE_CONDITION
+  UNSAFE_BEHAVIOR
+  NEAR_MISS
+  SUGGESTION
+  OTHER
+}
+
+enum SafetyObservationStatus {
+  OPEN
+  REVIEWED
+  ESCALATED
+  CLOSED
+}
+
+// Dernier manque de PRE-F03 (gap-matrix) : une remontée de terrain sans
+// incident formel ("je vois, je dis"), plus légère qu'un Incident — tout
+// collaborateur peut la soumettre, y compris anonymement, sans déclarer
+// d'accident/presque-accident. Un responsable peut l'escalader vers un
+// vrai Incident si la situation le justifie.
+model SafetyObservation {
+  id                  String                     @id @default(cuid())
+  organizationId      String
+  siteId              String?
+  reportedById        String?
+  anonymous           Boolean                    @default(false)
+  category            SafetyObservationCategory  @default(OTHER)
+  status              SafetyObservationStatus    @default(OPEN)
+  description         String
+  location            String?
+  reviewedById        String?
+  reviewedAt          DateTime?
+  reviewComment       String?
+  escalatedIncidentId String?
+  closedAt            DateTime?
+  createdAt           DateTime                   @default(now())
+  updatedAt           DateTime                   @updatedAt
+
+  organization      Organization @relation(fields: [organizationId], references: [id])
+  site              Site?        @relation(fields: [siteId], references: [id])
+  reportedBy        User?        @relation("SafetyObservationReporter", fields: [reportedById], references: [id])
+  reviewedBy        User?        @relation("SafetyObservationReviewer", fields: [reviewedById], references: [id])
+  escalatedIncident Incident?    @relation(fields: [escalatedIncidentId], references: [id])
+
+  @@map("safety_observations")
 }
 
 // ─────────────────────────────────────────────

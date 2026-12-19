@@ -70,7 +70,7 @@ servir de fondation aux modules P1 qui manquent, sans tout reconstruire.
 |---|---|---|---|---|---|
 | PRE-F01 | Risk — DUERP et évaluation des risques | P1 | 🟡 | `Risk`, `DUERP`, `WorkUnit` (CRUD complet et UI `/work-units` depuis le 2026-12-18), `ActionPlan` (prisma/schema.prisma) ; versionnement/immutabilité réels (`validatedAt` verrouille, `POST /api/duerp/[id]/revise`) ; **rattachement automatique d'un risque créé au DUERP courant** (corrigé le 2026-12-18 — ne fonctionnait auparavant que lors d'une révision) ; export PDF conforme au "contrat de l'export" du CDC V2.2 (périmètre/sources/limites explicites, max 5 actions jamais complétées artificiellement, condensat SHA-256, `firstValueAchievedAt`), vérifié en production ; UI `/duerp`, `/risks`, `/work-units` vérifiée en navigateur réel. | Matrice de risque **configurable et versionnée** (`risk_matrix` du CDC) — ici la grille S×P est codée en dur, décision délibérée documentée dans `PLANS.md` Phase 3 (risque de méthodologie légale simulée). Pas de mode hors ligne (IndexedDB). |
 | PRE-F02 | Quality — Management de la qualité | P2 | 🟡 | `NonConformity` ; **CAPA formel avec revue d'efficacité obligatoire terminé et vérifié en production** (2026-12-18) : `CapaAction` (corrective/préventive) liée à la non-conformité, clôture bloquée sans revue d'efficacité favorable. | Cartographie de processus, objectifs qualité — périmètre volontairement restreint, décision documentée dans `docs/STATUS.md`. |
-| PRE-F03 | Safety — Santé et sécurité au travail | P1 | 🟡 | `Incident` (type INCIDENT/ACCIDENT/NEAR_MISS, gravité, causes racines, actions immédiates) ; `ActionPlan` lié. UI `/incidents`. **2026-12-19** : entité `Investigation` dédiée (cycle de vie OPEN→IN_PROGRESS→COMPLETED→CLOSED, enquêteur responsable, causes racines/conclusions/facteurs contributifs obligatoires avant complétion) construite, testée (178 tests, 11/11 E2E) et poussée sur la branche de développement — **non encore déployée en production** (migration Neon en attente, voir §5ter). | Pas de déclaration hors ligne avec synchronisation sans doublon ; pas de canal d'alerte redondant ; `safety_observation` (remontées sans incident formel) toujours absent. |
+| PRE-F03 | Safety — Santé et sécurité au travail | P1 | 🟡 | `Incident` (type INCIDENT/ACCIDENT/NEAR_MISS, gravité, causes racines, actions immédiates) ; `ActionPlan` lié. UI `/incidents`. **2026-12-19** : entité `Investigation` dédiée (cycle de vie OPEN→IN_PROGRESS→COMPLETED→CLOSED, enquêteur responsable, causes racines/conclusions/facteurs contributifs obligatoires avant complétion) **et** `SafetyObservation` (remontées terrain sans incident formel, anonymat possible, escalade créant un vrai incident lié) construites, testées (209 tests, 13/13 E2E) et poussées sur la branche de développement — **aucune des deux encore déployée en production** (migrations Neon en attente, voir §5ter et §5quinquies). | Pas de déclaration hors ligne avec synchronisation sans doublon ; pas de canal d'alerte redondant. |
 | PRE-F04 | Environment — Management environnemental | P2 | 🟡 | `EnvironmentalAspect`, `ICPEItem`, `TMDItem`. UI `/environment`. | Pas de `waste_flow`/`monitoring_measure`/`permit` distincts, pas de conversion d'unités contrôlée, pas d'intégration Trackdéchets. |
 | PRE-F05 | Energy — Management énergétique | P3 | ⛔ | Rien. | Tout : compteurs, relevés, baseline, EnPI, projets d'économie. |
 | PRE-F06 | Compliance — Veille et conformité réglementaire | P1 | 🟡 | `Regulation`, `Obligation` (avec `disclaimer` légal obligatoire, `isValidatedByExpert`). UI `/regulation`. | Pas de pipeline de veille automatisé (ingestion sources officielles), pas de `legal_version`/`applicability` versionnés, pas de registre juridictions multi-pays. |
@@ -155,29 +155,28 @@ sécurité (MFA/SAST/SCA/E2E), contrat de l'export DUERP, unités de
 travail, PRE-F07 Audit (programme + séparation auditeur/audité) et
 PRE-F17 Analytics (envoi mensuel automatisé, `report_schedule`, clos le
 2026-12-18 — déploiement de données en attente, voir §5bis ci-dessous).
-PRE-F03 Safety (entité `Investigation`) et le registre des traitements
-RGPD (CORE-16..21) ont été construits et testés la nuit du 18 au 19/12
-en l'absence de Bertrand, mais **ni l'un ni l'autre n'est encore déployé
-en production** (voir §5ter et §5quater) — à ne pas compter comme clos
-tant que les deux migrations Neon n'ont pas été exécutées et les
-fonctionnalités vérifiées en navigateur réel. Pour la suite, dans
-l'esprit du lot **P1** du CDC (déjà la zone la plus avancée de ce
-dépôt), candidats réalistes par ordre d'effort croissant :
+PRE-F03 Safety (entités `Investigation` et `SafetyObservation`) et le
+registre des traitements RGPD (CORE-16..21) ont été construits et
+testés la nuit du 18 au 19/12 en l'absence de Bertrand, mais **aucun des
+trois n'est encore déployé en production** (voir §5ter, §5quater et
+§5quinquies) — à ne pas compter comme clos tant que les trois migrations
+Neon n'ont pas été exécutées et les fonctionnalités vérifiées en
+navigateur réel. Pour la suite, dans l'esprit du lot **P1** du CDC (déjà
+la zone la plus avancée de ce dépôt), candidats réalistes par ordre
+d'effort croissant :
 
-1. **`safety_observation` (remontées sans incident formel)** : seul
-   manque restant sur PRE-F03 une fois `Investigation` déployée.
-2. **AIPD et gestion de consentement versionnée** : seuls manques
+1. **AIPD et gestion de consentement versionnée** : seuls manques
    restants sur CORE-16..21 une fois le registre des traitements
    déployé — packs pays (CORE-21) à laisser de côté tant que
-   l'international n'est pas tranché (point 5 ci-dessous).
-3. **Ne pas toucher à PRE-F16/AI tant que la Phase 7 reste désactivée** —
+   l'international n'est pas tranché (point 4 ci-dessous).
+2. **Ne pas toucher à PRE-F16/AI tant que la Phase 7 reste désactivée** —
    règle absolue à ne jamais contourner, y compris sous la pression de ce
    nouveau cahier des charges.
-4. **Modules P2/P3 sans aucune base existante (Energy, Chemical, Crisis,
+3. **Modules P2/P3 sans aucune base existante (Energy, Chemical, Crisis,
    Marketplace, Partner avancé, Quality avancé)** : à traiter un par un,
    sur demande explicite, chacun comme un mini-projet avec son propre
    modèle de données — jamais en lot.
-5. **International (INT-xx, AGT-xx, AUD-xx, fiches pays)** : à ne pas
+4. **International (INT-xx, AGT-xx, AUD-xx, fiches pays)** : à ne pas
    entamer techniquement avant que le propriétaire ait tranché les
    décisions de la section 5 (pays visés, budget, entité juridique,
    fournisseurs) — construire avant cette clarification reviendrait à
@@ -220,4 +219,19 @@ complet des 19 migrations précédentes sur une base jetable — peut se
 faire dans le même lot que DEC-12/`neon_migration_investigation.sql`,
 les deux migrations sont indépendantes), puis pousser vers `main` et
 vérifier en navigateur réel depuis `/gdpr/register`.
+
+### 5quinquies. SafetyObservation (remontées terrain) — construit et testé, déploiement en attente (nuit du 18 au 19/12)
+
+Troisième chantier de la même nuit autonome, après PRE-F03 (§5ter) et le
+registre RGPD (§5quater) — dernier manque identifié sur PRE-F03 dans le
+gap-matrix. Même prudence délibérée : code poussé uniquement sur la
+branche de développement, pas sur `main` de Preuvia-360, pour la même
+raison (la table `safety_observations` n'existe pas encore en base de
+production). Reste à faire, par Bertrand ou à sa demande explicite :
+exécuter le script `neon_migration_safety_observation.sql` (déjà validé
+par rejeu complet des 20 migrations précédentes sur une base jetable —
+peut se faire dans le même lot que DEC-12/DEC-13, les trois migrations
+sont indépendantes), puis pousser vers `main` et vérifier en navigateur
+réel depuis `/safety-observations`.
+
 Détail dans `docs/HANDOFF.md`.
