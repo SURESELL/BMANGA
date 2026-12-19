@@ -175,61 +175,41 @@ plusieurs itérations successives (Skills, Analytics, socle sécurité).
 - DEC-06 (décisions business du gap-matrix §5 : entité juridique,
   hébergement des données, budget, SLA, politique d'archivage, support)
   — jamais tranchées, toujours en attente.
-- **DEC-12 (action, pas une décision)** : exécuter le script
-  `neon_migration_investigation.sql` (envoyé en fichier dans le chat,
-  déjà testé par rejeu complet sur une base jetable) dans Neon → SQL
-  Editor avant de pousser la branche de développement vers `main`
-  (Preuvia-360). Il crée uniquement la table `investigations` et deux
-  types enum — aucune table existante n'est touchée. **Tant que ce
-  script n'a pas été exécuté, ne pas déployer ce code en production** :
-  l'application lirait/écrirait sur une table qui n'existe pas encore.
-- **DEC-13 (action, pas une décision)** : exécuter le script
-  `neon_migration_gdpr.sql` (envoyé en fichier dans le chat, déjà testé
-  par rejeu complet sur une base jetable) dans Neon → SQL Editor, dans le
-  même lot que DEC-12, avant de pousser la branche de développement vers
-  `main`. Il crée uniquement la table `processing_activities` et deux
-  types enum — aucune table existante n'est touchée. Les deux scripts
-  (DEC-12 et DEC-13) sont indépendants et peuvent s'exécuter dans
-  n'importe quel ordre, mais **tant qu'ils n'ont pas tous les deux été
-  exécutés, ne pas déployer la branche de développement en production**.
-- **DEC-14 (action, pas une décision)** : exécuter le script
-  `neon_migration_safety_observation.sql` (envoyé en fichier dans le
-  chat, déjà testé par rejeu complet sur une base jetable) dans Neon →
-  SQL Editor, dans le même lot que DEC-12 et DEC-13, avant de pousser la
-  branche de développement vers `main`. Il crée uniquement la table
-  `safety_observations` et deux types enum — aucune table existante
-  n'est touchée. Les trois scripts (DEC-12, DEC-13, DEC-14) sont
-  indépendants et peuvent s'exécuter dans n'importe quel ordre, mais
-  **tant qu'ils n'ont pas tous les trois été exécutés, ne pas déployer
-  la branche de développement en production**.
-- **DEC-15 (action, pas une décision)** : exécuter le script
-  `neon_migration_aipd_consent.sql` (envoyé en fichier dans le chat,
-  déjà testé par rejeu complet sur une base jetable) dans Neon → SQL
-  Editor, dans le même lot que DEC-12/13/14, avant de pousser la branche
-  de développement vers `main`. Il ajoute une colonne par défaut
-  (`processing_activities.requiresAipd`, `false`) et crée trois
-  nouvelles tables (`data_protection_impact_assessments`,
-  `consent_versions`, `consent_records`) et deux types enum — aucune
-  table existante n'est supprimée ou modifiée en type. Les quatre
-  scripts (DEC-12 à DEC-15) sont indépendants et peuvent s'exécuter dans
-  n'importe quel ordre, mais **tant qu'ils n'ont pas tous les quatre été
-  exécutés, ne pas déployer la branche de développement en production**.
+- ~~DEC-12 à DEC-15 (exécuter les quatre scripts Neon et déployer vers
+  `main`)~~ — **clos le 2026-12-19** : les quatre scripts
+  (`neon_migration_investigation.sql`, `neon_migration_gdpr.sql`,
+  `neon_migration_safety_observation.sql`,
+  `neon_migration_aipd_consent.sql`) ont été exécutés avec succès par
+  Bertrand dans Neon → SQL Editor (confirmé par capture d'écran,
+  COMMIT sur chacun). La branche de développement a ensuite été
+  poussée vers `main` (Preuvia-360) avec l'autorisation explicite de
+  Bertrand ("Oui, déploie maintenant") — fast-forward
+  `c456235..bf51301`, confirmé sur GitHub. Vercel redéploie
+  automatiquement. **Reste une seule action, non bloquante pour la
+  suite du travail** : Bertrand doit encore vérifier en navigateur réel
+  les quatre fonctionnalités en production (voir « Prochain jalon »)
+  avant que ces quatre chantiers soient comptés comme définitivement
+  clos dans le gap-matrix.
 
 ## Prochain jalon
 
-Exécuter les quatre scripts Neon en attente (DEC-12 `investigations`,
-DEC-13 `processing_activities`, DEC-14 `safety_observations`, DEC-15
-`data_protection_impact_assessments`/`consent_versions`/`consent_records`),
-déployer la branche de développement vers `main` (Preuvia-360) et
-vérifier en navigateur réel : (1) qu'une enquête peut être
-ouverte/clôturée depuis `/incidents/[id]`, (2) qu'un traitement peut
-être créé/publié/archivé depuis `/gdpr/register`, (3) qu'une remontée
+Vérification en navigateur réel, en production
+(https://preuvia-360.vercel.app), par Bertrand, des quatre chantiers
+déployés le 2026-12-19 : (1) qu'une enquête peut être ouverte/clôturée
+depuis `/incidents/[id]`, (2) qu'un traitement peut être
+créé/publié/archivé depuis `/gdpr/register`, (3) qu'une remontée
 terrain peut être signalée anonymement puis escaladée vers un vrai
 incident depuis `/safety-observations`, et (4) qu'une AIPD requise
 bloque bien la publication jusqu'à sa validation et qu'une version de
 consentement se publie/se donne/se révoque depuis
-`/gdpr/register/[id]/aipd` et `/gdpr/register/[id]/consent`, tous les
-quatre en production. Puis reprendre le gap-matrix pour décider du
-chantier suivant (candidat restant : AIPD et consentement étant
-désormais traités, il ne reste plus de candidat évident sur CORE-16..21
-— le socle transversal international reste bloqué par DEC-06).
+`/gdpr/register/[id]/aipd` et `/gdpr/register/[id]/consent`. Une fois
+cette vérification faite, mettre à jour le gap-matrix pour clore
+définitivement §5ter à §5sexies.
+
+Après cette vérification, il n'y a plus de chantier autorisable sans
+nouvelle décision de Bertrand : pas de nouveau module P2/P3 sans
+demande explicite (règle du projet), international toujours bloqué
+par DEC-06, Phase 7/IA toujours désactivée. En attendant son retour,
+seules des tâches d'entretien sans risque (documentation, vérifications
+locales) sont poursuivies, par souci d'économie de budget pour finaliser
+le projet ce mois-ci.

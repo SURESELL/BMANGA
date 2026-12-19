@@ -160,11 +160,13 @@ PRE-F17 Analytics (envoi mensuel automatisé, `report_schedule`, clos le
 PRE-F03 Safety (entités `Investigation` et `SafetyObservation`), le
 registre des traitements RGPD (CORE-16..21) et l'AIPD + consentement
 versionné (CORE-16..21 également) ont été construits et testés la nuit
-du 18 au 19/12 en l'absence de Bertrand, mais **aucun des quatre
-chantiers n'est encore déployé en production** (voir §5ter, §5quater,
-§5quinquies et §5sexies) — à ne pas compter comme clos tant que les
-quatre migrations Neon n'ont pas été exécutées et les fonctionnalités
-vérifiées en navigateur réel. Pour la suite, dans l'esprit du lot **P1**
+du 18 au 19/12 en l'absence de Bertrand, puis **déployés en production
+le 2026-12-19** une fois les quatre migrations Neon exécutées par
+Bertrand et la branche de développement poussée vers `main` avec son
+autorisation explicite (voir §5ter, §5quater, §5quinquies et §5sexies)
+— **reste seulement la vérification en navigateur réel par Bertrand**
+avant de compter ces quatre chantiers comme définitivement clos. Pour
+la suite, dans l'esprit du lot **P1**
 du CDC (déjà la zone la plus avancée de ce dépôt), candidats réalistes
 par ordre d'effort croissant :
 
@@ -198,64 +200,63 @@ planifiée a été déclenchée manuellement une première fois et a réellement
 délivré un e-mail (`"sent":1,"simulated":0,"failed":0`), reçu et
 confirmé par Bertrand. Plus aucune action en attente sur ce chantier.
 
-### 5ter. PRE-F03 Investigation — construit et testé, déploiement en attente (nuit du 18 au 19/12)
+### 5ter. PRE-F03 Investigation — construit, testé et déployé, vérification navigateur en attente
 
 Travail réalisé en autonomie pendant que Bertrand dormait, à sa demande
 explicite ("fais tout ce que tu peux en transversale sans ma présence").
-Par prudence délibérée, le code a été poussé sur la branche de
-développement (`claude/preuvia-duerp-saas-build-3h6emb`, dépôt BMANGA)
-**mais pas sur `main` de Preuvia-360**, qui déploie automatiquement en
-production : pousser un schéma Prisma qui suppose une table
-`investigations` inexistante en base casserait les routes concernées
-tant que la migration Neon n'est pas appliquée, sans que Bertrand soit
-disponible pour vérifier ou corriger. Reste à faire, par Bertrand ou à sa
-demande explicite : exécuter le script `neon_migration_investigation.sql`
-(déjà validé par rejeu complet des 18 migrations précédentes sur une
-base jetable), puis pousser vers `main` et vérifier en navigateur réel.
+Par prudence délibérée, le code a d'abord été poussé uniquement sur la
+branche de développement (`claude/preuvia-duerp-saas-build-3h6emb`,
+dépôt BMANGA), pas sur `main` de Preuvia-360, tant que la migration Neon
+n'avait pas été appliquée. Depuis, Bertrand a exécuté le script
+`neon_migration_investigation.sql` (confirmé par capture d'écran, COMMIT
+réussi) et autorisé explicitement le déploiement : la branche a été
+poussée vers `main` le 2026-12-19 (fast-forward `c456235..bf51301`).
+Reste à faire, par Bertrand : vérifier en navigateur réel, en
+production, qu'une enquête peut être ouverte/clôturée depuis
+`/incidents/[id]`.
 
-### 5quater. Registre RGPD des traitements — construit et testé, déploiement en attente (nuit du 18 au 19/12)
+### 5quater. Registre RGPD des traitements — construit, testé et déployé, vérification navigateur en attente
 
 Deuxième chantier de la même nuit autonome, après PRE-F03 (§5ter). Même
-prudence délibérée : code poussé uniquement sur la branche de
-développement, pas sur `main` de Preuvia-360, pour la même raison (la
-table `processing_activities` n'existe pas encore en base de
-production). Reste à faire, par Bertrand ou à sa demande explicite :
-exécuter le script `neon_migration_gdpr.sql` (déjà validé par rejeu
-complet des 19 migrations précédentes sur une base jetable — peut se
-faire dans le même lot que DEC-12/`neon_migration_investigation.sql`,
-les deux migrations sont indépendantes), puis pousser vers `main` et
-vérifier en navigateur réel depuis `/gdpr/register`.
+prudence délibérée à l'origine : code poussé uniquement sur la branche
+de développement tant que la table `processing_activities` n'existait
+pas en base de production. Bertrand a depuis exécuté le script
+`neon_migration_gdpr.sql` (confirmé par capture d'écran) et autorisé le
+déploiement, inclus dans le même push vers `main` que §5ter. Reste à
+faire, par Bertrand : vérifier en navigateur réel, en production,
+qu'un traitement peut être créé/publié/archivé depuis
+`/gdpr/register`.
 
-### 5quinquies. SafetyObservation (remontées terrain) — construit et testé, déploiement en attente (nuit du 18 au 19/12)
+### 5quinquies. SafetyObservation (remontées terrain) — construit, testé et déployé, vérification navigateur en attente
 
 Troisième chantier de la même nuit autonome, après PRE-F03 (§5ter) et le
 registre RGPD (§5quater) — dernier manque identifié sur PRE-F03 dans le
-gap-matrix. Même prudence délibérée : code poussé uniquement sur la
-branche de développement, pas sur `main` de Preuvia-360, pour la même
-raison (la table `safety_observations` n'existe pas encore en base de
-production). Reste à faire, par Bertrand ou à sa demande explicite :
-exécuter le script `neon_migration_safety_observation.sql` (déjà validé
-par rejeu complet des 20 migrations précédentes sur une base jetable —
-peut se faire dans le même lot que DEC-12/DEC-13, les trois migrations
-sont indépendantes), puis pousser vers `main` et vérifier en navigateur
-réel depuis `/safety-observations`.
+gap-matrix. Même prudence délibérée à l'origine : code poussé
+uniquement sur la branche de développement tant que la table
+`safety_observations` n'existait pas en base de production. Bertrand a
+depuis exécuté le script `neon_migration_safety_observation.sql`
+(confirmé par capture d'écran) et autorisé le déploiement, inclus dans
+le même push vers `main` que §5ter et §5quater. Reste à faire, par
+Bertrand : vérifier en navigateur réel, en production, qu'une remontée
+terrain peut être signalée anonymement puis escaladée vers un vrai
+incident depuis `/safety-observations`.
 
-### 5sexies. AIPD + consentement versionné — construits et testés, déploiement en attente (nuit du 18 au 19/12)
+### 5sexies. AIPD + consentement versionné — construits, testés et déployés, vérification navigateur en attente
 
 Quatrième et dernier chantier de la même nuit autonome, après PRE-F03
 (§5ter), le registre RGPD (§5quater) et `SafetyObservation` (§5quinquies)
 — seul manque restant identifié sur CORE-16..21 une fois le registre
-des traitements déployé. Même prudence délibérée : code poussé
-uniquement sur la branche de développement, pas sur `main` de
-Preuvia-360, pour la même raison (les tables
+des traitements déployé. Même prudence délibérée à l'origine : code
+poussé uniquement sur la branche de développement tant que les tables
 `data_protection_impact_assessments`, `consent_versions` et
-`consent_records` n'existent pas encore en base de production, et la
-colonne `processing_activities.requiresAipd` non plus). Reste à faire,
-par Bertrand ou à sa demande explicite : exécuter le script
-`neon_migration_aipd_consent.sql` (déjà validé par rejeu complet des 21
-migrations précédentes sur une base jetable — peut se faire dans le
-même lot que DEC-12/13/14, les quatre migrations sont indépendantes),
-puis pousser vers `main` et vérifier en navigateur réel depuis
-`/gdpr/register/[id]/aipd` et `/gdpr/register/[id]/consent`.
+`consent_records`, et la colonne `processing_activities.requiresAipd`,
+n'existaient pas en base de production. Bertrand a depuis exécuté le
+script `neon_migration_aipd_consent.sql` (confirmé par capture d'écran)
+et autorisé le déploiement, inclus dans le même push vers `main` que
+§5ter à §5quinquies. Reste à faire, par Bertrand : vérifier en
+navigateur réel, en production, qu'une AIPD requise bloque bien la
+publication jusqu'à sa validation et qu'une version de consentement se
+publie/se donne/se révoque depuis `/gdpr/register/[id]/aipd` et
+`/gdpr/register/[id]/consent`.
 
 Détail dans `docs/HANDOFF.md`.

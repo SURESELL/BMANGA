@@ -6,13 +6,16 @@ sans ma présence pendant 8 heures"). Quatre chantiers réalisés dans la
 même nuit : PRE-F03 Safety (entité `Investigation`), le registre des
 traitements RGPD (CORE-16..21), `SafetyObservation` (remontées terrain,
 dernier manque de PRE-F03), puis AIPD + consentement versionné (derniers
-manques sur CORE-16..21). **Les quatre sont codés et testés, mais AUCUN
-n'est déployé en production** — lire en premier la section "⚠️ ACTION
-REQUISE AU RÉVEIL" ci-dessous avant toute autre chose. Lire ensuite
-`docs/ETAT_PROJET.md` (court, voir DEC-12/13/14/15), puis
-`docs/STATUS.md` (détail, 7e/8e/9e/10e passes) et
-`docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` (écart cahier des charges,
-sections "5ter", "5quater", "5quinquies" et "5sexies").
+manques sur CORE-16..21). **Mise à jour du 2026-12-19, après le réveil
+de Bertrand** : les quatre scripts Neon ont été exécutés avec succès par
+Bertrand (confirmé par capture d'écran) et le déploiement vers `main` a
+été fait avec son autorisation explicite ("Oui, déploie maintenant") —
+fast-forward `c456235..bf51301` sur `SURESELL/Preuvia-360`, confirmé sur
+GitHub. **Seule action restante : la vérification en navigateur réel,
+en production, des quatre fonctionnalités** — voir "⚠️ ACTION REQUISE"
+ci-dessous, désormais réduite à cette seule étape. Lire ensuite
+`docs/ETAT_PROJET.md` (court) puis `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md`
+(sections "5ter", "5quater", "5quinquies" et "5sexies") pour le détail.
 
 Dépôt de référence : `SURESELL/Preuvia-360`, branche `main`, Vercel
 `preuvia-360` → https://preuvia-360.vercel.app. Le dépôt `SURESELL/BMANGA`
@@ -22,14 +25,17 @@ MFA (CORE-13), CAPA (PRE-F02), contrat de l'export (CDC V2.2), unités de
 travail (DEC-09), PRE-F07 Audit et PRE-F17 `report_schedule` sont
 confirmées fonctionnelles en production — plus aucune action en attente à
 ces sujets. PRE-F03, `SafetyObservation`, le registre RGPD et l'AIPD +
-consentement versionné (voir ci-dessous) sont la seule exception : codés
-et testés, pas encore en production.
+consentement versionné sont codés, testés **et déployés** en production
+depuis le 2026-12-19 ; reste uniquement leur vérification en navigateur
+réel (voir ci-dessous) avant de les compter comme définitivement clos.
 
-## ⚠️ ACTION REQUISE AU RÉVEIL — PRE-F03 Investigation (DEC-12) + Registre RGPD (DEC-13) + SafetyObservation (DEC-14) + AIPD/consentement (DEC-15)
+## ⚠️ ACTION REQUISE — vérification navigateur des quatre chantiers déployés le 2026-12-19
 
 Pendant que Bertrand dormait, quatre chantiers ont été construits,
 testés et poussés **uniquement sur la branche de développement**
-`claude/preuvia-duerp-saas-build-3h6emb` du dépôt `SURESELL/BMANGA` :
+`claude/preuvia-duerp-saas-build-3h6emb` du dépôt `SURESELL/BMANGA` par
+prudence (schéma Prisma nécessitant des migrations Neon non encore
+appliquées) :
 
 1. **PRE-F03** : l'entité `Investigation` (enquête formelle sur un
    incident, cycle de vie `OPEN → IN_PROGRESS → COMPLETED → CLOSED`) —
@@ -56,36 +62,24 @@ testés et poussés **uniquement sur la branche de développement**
    `/gdpr/register/[id]/aipd` et `/gdpr/register/[id]/consent` — 237/237
    tests, build vert, 14/14 E2E Playwright.
 
-**Aucun des quatre n'a été poussé sur `SURESELL/Preuvia-360` / `main`**,
-qui se déploie automatiquement sur Vercel en production : chaque
-changement de schéma Prisma nécessite un script SQL Neon que seul
-Bertrand peut exécuter, et déployer sans les avoir exécutés casserait
-des routes de production (incidents pour le premier, les tables
-nouvelles pour les trois autres), avec personne pour réagir pendant la
-nuit. C'est un choix de sécurité délibéré, pas un oubli.
+**Mise à jour du 2026-12-19** : les deux premières étapes prévues ici
+sont désormais faites.
 
-Les quatre scripts SQL (`neon_migration_investigation.sql`,
-`neon_migration_gdpr.sql`, `neon_migration_safety_observation.sql` et
-`neon_migration_aipd_consent.sql`), chacun déjà validé par rejeu complet
-des migrations précédentes sur une base jetable, ont été **envoyés
-directement en fichiers dans le chat** dès leur validation — ils sont
-prêts à être exécutés, pas besoin de les redemander.
-
-Étapes pour terminer ces quatre chantiers, dans l'ordre :
-
-1. Exécuter les quatre scripts dans l'éditeur SQL de Neon (ordre
-   indifférent, les quatre migrations sont indépendantes) :
-   `neon_migration_investigation.sql` (table `investigations` + 2 enums),
-   `neon_migration_gdpr.sql` (table `processing_activities` + 2 enums),
-   `neon_migration_safety_observation.sql` (table `safety_observations`
-   + 2 enums) et `neon_migration_aipd_consent.sql` (colonne
-   `processing_activities.requiresAipd` + tables
-   `data_protection_impact_assessments`/`consent_versions`/
-   `consent_records` + 2 enums). Aucune table existante n'est supprimée
-   ou modifiée en type par aucun des quatre.
-2. Fusionner/déployer la branche `claude/preuvia-duerp-saas-build-3h6emb`
-   vers `SURESELL/Preuvia-360` / `main`.
-3. Vérifier dans le navigateur, en production :
+1. ~~Exécuter les quatre scripts dans l'éditeur SQL de Neon~~ — **fait**.
+   Bertrand a exécuté `neon_migration_investigation.sql`,
+   `neon_migration_gdpr.sql`, `neon_migration_safety_observation.sql`
+   et `neon_migration_aipd_consent.sql` dans Neon → SQL Editor ; les
+   quatre ont affiché "Statement executed successfully" avec COMMIT
+   (confirmé par capture d'écran). Aucune table existante n'a été
+   supprimée ou modifiée en type.
+2. ~~Fusionner/déployer la branche vers `main`~~ — **fait**. Avec
+   l'autorisation explicite de Bertrand ("Oui, déploie maintenant"), la
+   branche `claude/preuvia-duerp-saas-build-3h6emb` a été poussée en
+   fast-forward vers `SURESELL/Preuvia-360` / `main`
+   (`c456235..bf51301`), confirmé sur GitHub. Vercel redéploie
+   automatiquement.
+3. **Reste à faire, par Bertrand** — vérifier dans le navigateur, en
+   production (https://preuvia-360.vercel.app) :
    - Incidents : ouvrir un incident, démarrer une enquête, tenter de la
      terminer sans causes racines/conclusions (doit être refusé), les
      renseigner, terminer puis clôturer. Confirmer que l'incident passe
@@ -106,12 +100,13 @@ prêts à être exécutés, pas besoin de les redemander.
      `/gdpr/register/[id]/consent` publier une version de consentement,
      donner son consentement, le révoquer, puis publier une seconde
      version et confirmer que la première passe bien en "Remplacée".
-4. Une fois vérifié, mettre à jour `docs/ETAT_PROJET.md` (DEC-12/13/14/15)
-   et `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` pour marquer les quatre
-   chantiers comme réellement clos (pas seulement codés), puis reprendre
-   le gap-matrix pour décider du chantier suivant — avec AIPD et
-   consentement traités, il ne reste plus de candidat évident sur
-   CORE-16..21 hors international (bloqué par DEC-06, non tranché).
+4. Une fois vérifié, mettre à jour `docs/ETAT_PROJET.md` et
+   `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` pour marquer les quatre
+   chantiers comme réellement clos (pas seulement déployés), puis
+   reprendre le gap-matrix pour décider du chantier suivant — avec AIPD
+   et consentement traités, il ne reste plus de candidat évident sur
+   CORE-16..21 hors international (bloqué par DEC-06, non tranché), ni
+   de nouveau module P2/P3 sans demande explicite de Bertrand.
 
 ## PRE-F17 `report_schedule` : clos, y compris côté exploitation (2026-12-18)
 
