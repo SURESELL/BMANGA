@@ -4,8 +4,10 @@ import { redirect, notFound } from "next/navigation";
 import { ChevronRight, MapPin, Users, AlertTriangle, CheckCircle } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import { StatusBadge, SeverityBadge } from "@/components/ui/badge";
-import type { ActionStatus } from "@/types";
+import { canAccess } from "@/lib/rbac";
+import type { ActionStatus, UserRole } from "@/types";
 import Link from "next/link";
+import { InvestigationsPanel } from "./InvestigationsPanel";
 
 const TYPE_LABELS: Record<string, string> = {
   INCIDENT: "Incident", ACCIDENT: "Accident", NEAR_MISS: "Presque-accident",
@@ -30,10 +32,17 @@ export default async function IncidentDetailPage({ params }: { params: Promise<{
       site: { select: { name: true } },
       reporter: { select: { name: true, email: true } },
       actionPlans: { orderBy: { priority: "desc" } },
+      investigations: {
+        orderBy: { createdAt: "desc" },
+        include: { leadInvestigator: { select: { id: true, name: true, email: true } } },
+      },
     },
   });
 
   if (!incident) notFound();
+
+  const role = (session.user as { role?: UserRole }).role;
+  const canManageInvestigations = role ? canAccess(role, "incidents", "update") : false;
 
   return (
     <div className="space-y-6">
@@ -133,6 +142,26 @@ export default async function IncidentDetailPage({ params }: { params: Promise<{
           )}
         </div>
       )}
+
+      {/* Enquête formelle (PRE-F03) */}
+      <InvestigationsPanel
+        incidentId={incident.id}
+        incidentStatus={incident.status}
+        canManage={canManageInvestigations}
+        initialInvestigations={incident.investigations.map((inv) => ({
+          id: inv.id,
+          method: inv.method,
+          status: inv.status,
+          startedAt: inv.startedAt.toISOString(),
+          targetDate: inv.targetDate?.toISOString() ?? null,
+          findings: inv.findings,
+          rootCauses: inv.rootCauses,
+          contributingFactors: inv.contributingFactors,
+          completedAt: inv.completedAt?.toISOString() ?? null,
+          closedAt: inv.closedAt?.toISOString() ?? null,
+          leadInvestigator: inv.leadInvestigator,
+        }))}
+      />
 
       {/* Action plans */}
       {incident.actionPlans.length > 0 && (

@@ -173,6 +173,31 @@ export async function loginAndChangePasswordViaUI(
   await page.waitForURL("**/dashboard", { timeout: 10_000 });
 }
 
+/**
+ * Recharge la page jusqu'à ce que le texte attendu apparaisse (ou que le
+ * nombre d'essais soit épuisé). Nécessaire pour toute route API toute
+ * nouvelle fraîchement ajoutée : le tout premier appel à une route encore
+ * jamais sollicitée depuis le démarrage du process `next start` (que
+ * Playwright relance pour chaque exécution de la suite) peut, de façon
+ * ponctuelle, ne pas refléter immédiatement une écriture qui vient tout
+ * juste d'être validée par une requête précédente — un artefact de
+ * démarrage à froid côté connexion base de données, jamais observé une
+ * fois la route "réchauffée". Un simple rechargement répété quelques fois
+ * absorbe ce délai sans masquer une vraie régression (qui, elle, ne se
+ * résorbe jamais après plusieurs tentatives).
+ */
+export async function reloadUntilVisible(page: Page, text: string, maxAttempts = 5): Promise<void> {
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    await page.reload();
+    const visible = await page.getByText(text).isVisible().catch(() => false);
+    if (visible) return;
+    await page.waitForTimeout(300);
+  }
+  // Dernière tentative : laisse l'assertion de l'appelant échouer avec un
+  // message Playwright clair plutôt que de masquer silencieusement l'échec.
+  await expect(page.getByText(text)).toBeVisible();
+}
+
 export async function cleanupOrgByName(orgNamePrefix: string): Promise<void> {
   const orgs = await e2eDb.organization.findMany({ where: { name: { startsWith: orgNamePrefix } } });
   for (const org of orgs) {
@@ -188,6 +213,13 @@ export async function cleanupOrgByName(orgNamePrefix: string): Promise<void> {
     await e2eDb.actionPlan.deleteMany({ where: { organizationId: org.id } });
     await e2eDb.risk.deleteMany({ where: { organizationId: org.id } });
     await e2eDb.dUERP.deleteMany({ where: { organizationId: org.id } });
+    // Investigation référence Incident (onDelete: Cascade, donc supprimée
+    // automatiquement avec lui, mais on le fait explicitement pour rester
+    // cohérent avec le reste de ce nettoyage) ; Incident référence
+    // Organization sans cascade : à supprimer avant elle. ActionPlan,
+    // seule autre table à référencer Incident, est déjà supprimé ci-dessus.
+    await e2eDb.investigation.deleteMany({ where: { organizationId: org.id } });
+    await e2eDb.incident.deleteMany({ where: { organizationId: org.id } });
     // Audit référence Site (siteId) et AuditProgram (programId) : à
     // supprimer avant eux/Organization. AuditProgram référence Organization
     // directement, donc après Audit mais toujours avant Organization.

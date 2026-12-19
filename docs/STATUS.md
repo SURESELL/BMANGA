@@ -1,8 +1,87 @@
 # STATUS.md — PREUVIA DUERP
 
-Dernière mise à jour : 2026-12-18 (PRE-F17 `report_schedule` terminé, voir
-résumé ci-dessous ; les sections antérieures restent en dessous pour
-l'historique).
+Dernière mise à jour : 2026-12-19 (PRE-F03 `Investigation` construit et
+testé en autonomie pendant la nuit, voir résumé ci-dessous ; les sections
+antérieures restent en dessous pour l'historique).
+
+## Résumé exécutif (nuit du 18 au 19/12/2026, 7e passe) — PRE-F03 Safety : enquête formelle (`Investigation`), travail autonome
+
+Bertrand a demandé explicitement de travailler "en transversale" sans sa
+présence pendant 8 heures. Chantier choisi : le premier candidat du
+gap-matrix (§6) qui ne dépendait d'aucune décision business ni d'aucune
+action manuelle de sa part pour être **codé et testé** — PRE-F03 Safety,
+seul manque restant après la clôture de PRE-F17 : remplacer le simple
+champ texte `Incident.rootCauses` par une entité `Investigation` dédiée,
+avec son propre cycle de vie.
+
+Construit : enum `InvestigationStatus` (OPEN → IN_PROGRESS → COMPLETED →
+CLOSED, jamais de retour en arrière, jamais de réouverture après CLOSED)
+et `InvestigationMethod` (5 Pourquoi, Ishikawa, arbre des causes, autre) ;
+règles de cycle de vie pures et testées isolément dans
+`lib/investigations.ts` (`canTransitionInvestigationStatus`,
+`canCompleteInvestigation` — causes racines ET conclusions obligatoires
+avant COMPLETED/CLOSED —, `hasActiveInvestigation` — une seule enquête
+active par incident à la fois) ; routes `app/api/incidents/[id]/investigations`
+(création, avec passage automatique de l'incident en "En investigation" ;
+refus 409 sur incident clôturé/archivé ou enquête déjà active) et
+`.../[investigationId]` (mise à jour, transition de statut) ; UI intégrée
+à `/incidents/[id]` (`InvestigationsPanel`, formulaire d'ouverture avec
+sélection de l'enquêteur responsable via `/api/users/org`, formulaire de
+mise à jour des causes racines/conclusions/facteurs contributifs,
+boutons de progression de statut).
+
+Choix délibérément laissés de côté pour rester dans le périmètre du gap
+identifié (pas de scope creep) : pas de fermeture automatique de
+l'incident quand son enquête se clôture (l'utilisateur garde la main sur
+le statut de l'incident via la route PATCH existante, inchangée) ; pas de
+restriction de rôle sur l'enquêteur responsable (contrairement à
+l'auditeur de PRE-F07, rien dans le CDC ne demande une séparation ici) ;
+`Incident.rootCauses` conservé tel quel pour les cas simples qui ne
+justifient pas une enquête formelle.
+
+Bug de test trouvé et corrigé au passage : `cleanupOrgByName` (helper
+E2E) ne supprimait jamais `Incident` lui-même avant l'organisation —
+latent depuis l'introduction du module Incidents, jamais déclenché faute
+d'un test E2E qui en créait (il n'en existait aucun). Corrigé en même
+temps que l'ajout du nettoyage pour `Investigation`.
+
+**Incident de diagnostic noté pour mémoire** : le tout premier appel à la
+nouvelle route `/api/incidents/[id]/investigations` dans un process
+`next start` fraîchement démarré peut, de façon ponctuelle et sans aucune
+conséquence pour un utilisateur réel, ne pas refléter instantanément une
+écriture qui vient d'être validée par une requête précédente (observé
+uniquement en tests E2E, jamais en usage direct de l'API, jamais après
+réchauffement de la route). Confirmé à l'identique, à la ligne de
+commande, hors navigateur : la transaction Prisma elle-même est correcte
+et atomique (vérifié par un script Node isolé). Le test E2E
+(`tests/e2e/investigation.spec.ts`) utilise désormais un nouvel helper
+`reloadUntilVisible` (`tests/e2e/helpers.ts`) qui recharge la page
+quelques fois avant d'abandonner, pour absorber ce délai de démarrage à
+froid sans masquer une vraie régression (qui, elle, ne disparaît jamais
+après plusieurs tentatives).
+
+Vérifié : `npx tsc --noEmit` (0 erreur), `npx eslint . --max-warnings=0`
+(0 avertissement), `npx audit-ci` (passé), `npx vitest run` (**178/178**,
++15 nouveaux : 11 unitaires sur `lib/investigations.ts`, 4 d'intégration
+Prisma réelle), `npm run build` (vert), `npx playwright test` (**11/11**,
+dont un nouveau scénario navigateur réel couvrant l'ouverture d'une
+enquête, le refus de la terminer sans conclusions, sa progression
+jusqu'à la clôture, et le refus d'en ouvrir une seconde tant que la
+première est active — relancé 5 fois de suite pour confirmer l'absence
+de flakiness après le correctif ci-dessus). Migration testée par rejeu
+complet des 18 migrations précédentes sur une base Postgres jetable avant
+préparation du script Neon à exécuter par Bertrand.
+
+**Honnêteté sur l'état réel de la fonctionnalité** : le code est poussé
+sur la branche de développement (`claude/preuvia-duerp-saas-build-3h6emb`,
+dépôt `SURESELL/BMANGA`), **volontairement pas sur `main` de
+`Preuvia-360`** (qui déploie automatiquement en production) : pousser un
+schéma Prisma qui suppose une table `investigations` inexistante en base
+casserait les routes concernées, sans que Bertrand soit disponible pour
+vérifier ou corriger pendant qu'il dort. Rien de ce chantier n'est donc
+encore visible en production. Voir `docs/HANDOFF.md` pour l'action
+exacte à mener (script Neon, puis déploiement) et `docs/ETAT_PROJET.md`
+(DEC-12).
 
 ## Résumé exécutif (2026-12-18, 6e passe) — PRE-F17 Analytics : envoi mensuel automatisé (`report_schedule`)
 

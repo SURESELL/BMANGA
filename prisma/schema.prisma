@@ -259,6 +259,7 @@ model Organization {
   duerps           DUERP[]
   actionPlans      ActionPlan[]
   incidents        Incident[]
+  investigations   Investigation[]
   documents        Document[]
   trainings        TrainingCourse[]
   sessions         TrainingSession[]
@@ -436,6 +437,7 @@ model User {
   trainingSessionsLed  TrainingSession[]     @relation("SessionTrainer")
   certificates         Certificate[]
   incidentsReported    Incident[]            @relation("IncidentReporter")
+  investigationsLed    Investigation[]       @relation("InvestigationLead")
   actionPlansOwned     ActionPlan[]          @relation("ActionPlanOwner")
   notifications        Notification[]
   passwordResetTokens  PasswordResetToken[]
@@ -678,13 +680,59 @@ model Incident {
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id])
-  site         Site?        @relation(fields: [siteId], references: [id])
-  reporter     User?        @relation("IncidentReporter", fields: [reporterId], references: [id])
-  actionPlans  ActionPlan[]
-  evidences    Evidence[]
+  organization   Organization     @relation(fields: [organizationId], references: [id])
+  site           Site?            @relation(fields: [siteId], references: [id])
+  reporter       User?            @relation("IncidentReporter", fields: [reporterId], references: [id])
+  actionPlans    ActionPlan[]
+  evidences      Evidence[]
+  investigations Investigation[]
 
   @@map("incidents")
+}
+
+// PRE-F03 (gap-matrix) : auparavant les causes racines n'étaient qu'un
+// champ texte sur Incident (toujours conservé pour les cas simples). Une
+// enquête formelle a son propre cycle de vie (OPEN → IN_PROGRESS →
+// COMPLETED → CLOSED), un enquêteur responsable et des champs dédiés —
+// nécessaire dès qu'un incident grave justifie une investigation
+// structurée plutôt qu'une simple note.
+enum InvestigationStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  CLOSED
+}
+
+enum InvestigationMethod {
+  FIVE_WHYS
+  ISHIKAWA
+  FAULT_TREE
+  OTHER
+}
+
+model Investigation {
+  id                  String               @id @default(cuid())
+  incidentId          String
+  organizationId      String
+  method              InvestigationMethod  @default(OTHER)
+  status              InvestigationStatus  @default(OPEN)
+  leadInvestigatorId  String?
+  startedAt           DateTime             @default(now())
+  targetDate          DateTime?
+  findings            String?
+  rootCauses          String?
+  contributingFactors String?
+  completedAt         DateTime?
+  closedAt            DateTime?
+  createdBy           String?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  incident         Incident     @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  organization     Organization @relation(fields: [organizationId], references: [id])
+  leadInvestigator User?        @relation("InvestigationLead", fields: [leadInvestigatorId], references: [id])
+
+  @@map("investigations")
 }
 
 // ─────────────────────────────────────────────

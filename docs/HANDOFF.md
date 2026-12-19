@@ -1,10 +1,14 @@
 # HANDOFF.md — reprise de session
 
-Dernière session : 2026-12-18 (PRE-F07 Audit clos, puis PRE-F17 Analytics
-— envoi mensuel automatisé `report_schedule` — à la demande explicite de
-Bertrand après avoir repris le gap-matrix). Lire `docs/ETAT_PROJET.md`
-d'abord (court), puis `docs/STATUS.md` (détail) et
-`docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` (écart cahier des charges).
+Dernière session : nuit du 18 au 19/12/2026 — travail **autonome**
+pendant que Bertrand dormait ("fais tout ce que tu peux en transversale
+sans ma présence pendant 8 heures"). Chantier choisi : PRE-F03 Safety,
+entité `Investigation` formelle. **Code et tests terminés, mais PAS
+déployé en production** — lire en premier la section "⚠️ ACTION REQUISE
+AU RÉVEIL" ci-dessous avant toute autre chose. Lire ensuite
+`docs/ETAT_PROJET.md` (court, voir DEC-12), puis `docs/STATUS.md`
+(détail, 7e passe) et `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` (écart
+cahier des charges, section "5ter").
 
 Dépôt de référence : `SURESELL/Preuvia-360`, branche `main`, Vercel
 `preuvia-360` → https://preuvia-360.vercel.app. Le dépôt `SURESELL/BMANGA`
@@ -13,7 +17,43 @@ reste synchronisé en miroir sur `claude/preuvia-duerp-saas-build-3h6emb`.
 MFA (CORE-13), CAPA (PRE-F02), contrat de l'export (CDC V2.2), unités de
 travail (DEC-09), PRE-F07 Audit et PRE-F17 `report_schedule` sont
 confirmées fonctionnelles en production — plus aucune action en attente à
-ces sujets.
+ces sujets. PRE-F03 (voir ci-dessous) est la seule exception : codé et
+testé, pas encore en production.
+
+## ⚠️ ACTION REQUISE AU RÉVEIL — PRE-F03 Investigation (DEC-12)
+
+Pendant que Bertrand dormait, l'entité `Investigation` (enquête formelle
+sur un incident, cycle de vie `OPEN → IN_PROGRESS → COMPLETED → CLOSED`)
+a été construite, testée (178/178 tests, build vert, 11/11 E2E Playwright)
+et poussée **uniquement sur la branche de développement**
+`claude/preuvia-duerp-saas-build-3h6emb` du dépôt `SURESELL/BMANGA`.
+
+**Elle n'a volontairement PAS été poussée sur `SURESELL/Preuvia-360` /
+`main`**, qui se déploie automatiquement sur Vercel en production : le
+changement de schéma Prisma nécessite un script SQL Neon que seul
+Bertrand peut exécuter, et déployer sans l'avoir fait casserait les
+routes de production touchant les incidents, avec personne pour réagir
+pendant la nuit. C'est un choix de sécurité délibéré, pas un oubli.
+
+Étapes pour terminer ce chantier, dans l'ordre :
+
+1. Exécuter le script `neon_migration_investigation.sql` (préparé et
+   validé sur une base jetable, voir `docs/STATUS.md` section "7e passe"
+   pour le détail de la validation) dans l'éditeur SQL de Neon. Il n'a
+   pas encore été envoyé à Bertrand via fichier (il dormait) — le
+   redemander à cette session, ou le retrouver dans le scratchpad si la
+   session est toujours active.
+2. Fusionner/déployer la branche `claude/preuvia-duerp-saas-build-3h6emb`
+   vers `SURESELL/Preuvia-360` / `main`.
+3. Vérifier dans le navigateur, en production : ouvrir un incident,
+   démarrer une enquête, tenter de la terminer sans causes
+   racines/conclusions (doit être refusé), les renseigner, terminer puis
+   clôturer. Confirmer que l'incident passe bien en "En investigation".
+4. Une fois vérifié, mettre à jour `docs/ETAT_PROJET.md` (DEC-12) et
+   `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` pour marquer PRE-F03 comme
+   réellement clos (pas seulement codé), puis reprendre le gap-matrix
+   (le candidat suivant identifié est le registre RGPD des traitements,
+   CORE-16..21).
 
 ## PRE-F17 `report_schedule` : clos, y compris côté exploitation (2026-12-18)
 

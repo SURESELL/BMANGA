@@ -4,7 +4,7 @@ Point d'entrée court. Pour le détail, voir `docs/STATUS.md` (historique
 complet des phases) et `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` (écart code
 vs cahier des charges PREUVIA 360).
 
-## Ce qui existe réellement aujourd'hui (mise à jour 2026-12-18, PRE-F17 report_schedule)
+## Ce qui existe réellement aujourd'hui (mise à jour 2026-12-18/19, PRE-F03 Safety — enquête formelle)
 
 - Un seul produit en code : **PREUVIA DUERP** (Next.js 15 / Prisma /
   PostgreSQL / NextAuth v5), déployé sur Vercel (projet `preuvia-360`,
@@ -76,6 +76,22 @@ vs cahier des charges PREUVIA 360).
   adresse `@preuvia360.com` plutôt que le domaine de test Resend ; la
   tâche déclenchée manuellement a réellement délivré un e-mail, reçu et
   confirmé.
+- **PRE-F03 Safety — enquête formelle (`Investigation`) construite,
+  testée et poussée sur la branche de développement, non encore
+  déployée en production** (travail réalisé en autonomie pendant la nuit
+  du 18 au 19/12, voir DEC-12 ci-dessous pour l'action restante) :
+  entité dédiée avec son propre cycle de vie (OPEN → IN_PROGRESS →
+  COMPLETED → CLOSED, jamais de retour en arrière), remplaçant pour les
+  cas qui le justifient le simple champ texte `Incident.rootCauses` ;
+  une seule enquête active à la fois par incident ; enquêteur responsable
+  optionnel (tout membre actif de l'organisation) ; impossible de passer
+  en COMPLETED/CLOSED sans causes racines ni conclusions renseignées ;
+  ouvrir une enquête fait automatiquement passer l'incident de "Déclaré"
+  à "En investigation". UI intégrée à `/incidents/[id]`
+  (`InvestigationsPanel`). 178 tests (dont 15 nouveaux) + 11/11 E2E +
+  build + `audit-ci` verts ; migration testée par rejeu complet des 18
+  migrations précédentes sur une base jetable avant préparation du
+  script Neon.
 - Aucune des briques transverses internationales (INT-xx, AGT-xx, AUD-xx),
   aucun agent IA (PRE-F16 — volontairement désactivé, règle non
   négociable du projet), aucun des référentiels CHBIE/SEFGIE/USREF.
@@ -114,10 +130,20 @@ plusieurs itérations successives (Skills, Analytics, socle sécurité).
 - DEC-06 (décisions business du gap-matrix §5 : entité juridique,
   hébergement des données, budget, SLA, politique d'archivage, support)
   — jamais tranchées, toujours en attente.
+- **DEC-12 (action, pas une décision)** : exécuter le script
+  `neon_migration_investigation.sql` (envoyé séparément dans le chat,
+  déjà testé par rejeu complet sur une base jetable) dans Neon → SQL
+  Editor avant de pousser la branche de développement vers `main`
+  (Preuvia-360). Il crée uniquement la table `investigations` et deux
+  types enum — aucune table existante n'est touchée. **Tant que ce
+  script n'a pas été exécuté, ne pas déployer ce code en production** :
+  l'application lirait/écrirait sur une table qui n'existe pas encore.
 
 ## Prochain jalon
 
-Exécuter le script Neon pour `report_schedule`, configurer les deux
-variables Vercel ci-dessus, puis reprendre le gap-matrix pour décider du
-prochain module ou chantier (candidats proposés : PRE-F03 Safety entité
-d'enquête, registre RGPD formel).
+Exécuter le script Neon pour `investigations` (DEC-12 ci-dessus), déployer
+la branche de développement vers `main` (Preuvia-360) et vérifier en
+navigateur réel qu'une enquête peut être ouverte/clôturée depuis
+`/incidents/[id]` en production. Puis reprendre le gap-matrix pour décider
+du prochain chantier (candidat déjà identifié : registre RGPD formel,
+CORE-16..21).

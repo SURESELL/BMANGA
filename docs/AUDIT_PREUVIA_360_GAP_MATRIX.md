@@ -1,11 +1,12 @@
 # Audit PREUVIA 360 — matrice d'écarts (lecture seule)
 
-Date : 2026-12-16, mise à jour de forme le 2026-12-18 (les lignes
-PRE-F09/F17/F02/F07 et les lignes socle CORE-13/15/40 ont été corrigées
-pour refléter le travail livré depuis, y compris `report_schedule`
-(PRE-F17) le même jour — voir `docs/ETAT_PROJET.md` et `docs/HANDOFF.md`
-pour le détail vérifié de chaque chantier ; aucune nouvelle relecture
-complète du cahier des charges n'a eu lieu). Méthode
+Date : 2026-12-16, mise à jour de forme les 2026-12-18 et 19 (les lignes
+PRE-F09/F17/F02/F07/F03 et les lignes socle CORE-13/15/40 ont été
+corrigées pour refléter le travail livré depuis, y compris
+`report_schedule` (PRE-F17) le 18/12 et l'entité `Investigation`
+(PRE-F03) la nuit du 18 au 19/12 — voir `docs/ETAT_PROJET.md` et
+`docs/HANDOFF.md` pour le détail vérifié de chaque chantier ; aucune
+nouvelle relecture complète du cahier des charges n'a eu lieu). Méthode
 d'origine : audit en lecture seule demandé par `CLAUDE_INTEGRATION.md` et
 la section CORE-43 de `SHARED_DIGITAL_CORE.md` (étapes 1 à 3 : audit,
 matrice ID → composant → fichier, liste des écarts). **Aucun code n'a été
@@ -68,7 +69,7 @@ servir de fondation aux modules P1 qui manquent, sans tout reconstruire.
 |---|---|---|---|---|---|
 | PRE-F01 | Risk — DUERP et évaluation des risques | P1 | 🟡 | `Risk`, `DUERP`, `WorkUnit` (CRUD complet et UI `/work-units` depuis le 2026-12-18), `ActionPlan` (prisma/schema.prisma) ; versionnement/immutabilité réels (`validatedAt` verrouille, `POST /api/duerp/[id]/revise`) ; **rattachement automatique d'un risque créé au DUERP courant** (corrigé le 2026-12-18 — ne fonctionnait auparavant que lors d'une révision) ; export PDF conforme au "contrat de l'export" du CDC V2.2 (périmètre/sources/limites explicites, max 5 actions jamais complétées artificiellement, condensat SHA-256, `firstValueAchievedAt`), vérifié en production ; UI `/duerp`, `/risks`, `/work-units` vérifiée en navigateur réel. | Matrice de risque **configurable et versionnée** (`risk_matrix` du CDC) — ici la grille S×P est codée en dur, décision délibérée documentée dans `PLANS.md` Phase 3 (risque de méthodologie légale simulée). Pas de mode hors ligne (IndexedDB). |
 | PRE-F02 | Quality — Management de la qualité | P2 | 🟡 | `NonConformity` ; **CAPA formel avec revue d'efficacité obligatoire terminé et vérifié en production** (2026-12-18) : `CapaAction` (corrective/préventive) liée à la non-conformité, clôture bloquée sans revue d'efficacité favorable. | Cartographie de processus, objectifs qualité — périmètre volontairement restreint, décision documentée dans `docs/STATUS.md`. |
-| PRE-F03 | Safety — Santé et sécurité au travail | P1 | 🟡 | `Incident` (type INCIDENT/ACCIDENT/NEAR_MISS, gravité, causes racines, actions immédiates) ; `ActionPlan` lié. UI `/incidents`. | Pas d'entité `investigation`/`safety_observation` séparée ; pas de déclaration hors ligne avec synchronisation sans doublon ; pas de canal d'alerte redondant. |
+| PRE-F03 | Safety — Santé et sécurité au travail | P1 | 🟡 | `Incident` (type INCIDENT/ACCIDENT/NEAR_MISS, gravité, causes racines, actions immédiates) ; `ActionPlan` lié. UI `/incidents`. **2026-12-19** : entité `Investigation` dédiée (cycle de vie OPEN→IN_PROGRESS→COMPLETED→CLOSED, enquêteur responsable, causes racines/conclusions/facteurs contributifs obligatoires avant complétion) construite, testée (178 tests, 11/11 E2E) et poussée sur la branche de développement — **non encore déployée en production** (migration Neon en attente, voir §5ter). | Pas de déclaration hors ligne avec synchronisation sans doublon ; pas de canal d'alerte redondant ; `safety_observation` (remontées sans incident formel) toujours absent. |
 | PRE-F04 | Environment — Management environnemental | P2 | 🟡 | `EnvironmentalAspect`, `ICPEItem`, `TMDItem`. UI `/environment`. | Pas de `waste_flow`/`monitoring_measure`/`permit` distincts, pas de conversion d'unités contrôlée, pas d'intégration Trackdéchets. |
 | PRE-F05 | Energy — Management énergétique | P3 | ⛔ | Rien. | Tout : compteurs, relevés, baseline, EnPI, projets d'économie. |
 | PRE-F06 | Compliance — Veille et conformité réglementaire | P1 | 🟡 | `Regulation`, `Obligation` (avec `disclaimer` légal obligatoire, `isValidatedByExpert`). UI `/regulation`. | Pas de pipeline de veille automatisé (ingestion sources officielles), pas de `legal_version`/`applicability` versionnés, pas de registre juridictions multi-pays. |
@@ -153,18 +154,20 @@ sécurité (MFA/SAST/SCA/E2E), contrat de l'export DUERP, unités de
 travail, PRE-F07 Audit (programme + séparation auditeur/audité) et
 PRE-F17 Analytics (envoi mensuel automatisé, `report_schedule`, clos le
 2026-12-18 — déploiement de données en attente, voir §5bis ci-dessous).
-Pour la suite, dans l'esprit du lot **P1** du CDC (déjà la zone la plus
-avancée de ce dépôt), candidats réalistes par ordre d'effort croissant :
+PRE-F03 Safety (entité `Investigation`) a été construit et testé la nuit
+du 18 au 19/12 en l'absence de Bertrand, mais **pas encore déployé en
+production** (voir §5ter) — à ne pas compter comme clos tant que la
+migration Neon n'a pas été exécutée et la fonctionnalité vérifiée en
+navigateur réel. Pour la suite, dans l'esprit du lot **P1** du CDC (déjà
+la zone la plus avancée de ce dépôt), candidats réalistes par ordre
+d'effort croissant :
 
-1. **PRE-F03 Safety — entité `investigation`/`safety_observation`
-   distincte** : aujourd'hui les causes racines sont un champ texte sur
-   `Incident` ; une entité dédiée avec son propre cycle de vie serait plus
-   proche du CDC, sans être un mini-projet aussi lourd qu'un nouveau
-   module P2/P3.
-2. **Socle transversal — RGPD formel (CORE-16..21)** : un registre des
+1. **Socle transversal — RGPD formel (CORE-16..21)** : un registre des
    traitements structuré est la pièce la plus concrète et la plus
    indépendante des décisions business en attente (section 5) ; utile
    avant toute commercialisation sérieuse, contrairement à l'international.
+2. **`safety_observation` (remontées sans incident formel)** : seul
+   manque restant sur PRE-F03 une fois `Investigation` déployée.
 3. **Ne pas toucher à PRE-F16/AI tant que la Phase 7 reste désactivée** —
    règle absolue à ne jamais contourner, y compris sous la pression de ce
    nouveau cahier des charges.
@@ -187,3 +190,19 @@ géré directement par Vercel) pour pouvoir envoyer depuis une adresse
 planifiée a été déclenchée manuellement une première fois et a réellement
 délivré un e-mail (`"sent":1,"simulated":0,"failed":0`), reçu et
 confirmé par Bertrand. Plus aucune action en attente sur ce chantier.
+
+### 5ter. PRE-F03 Investigation — construit et testé, déploiement en attente (nuit du 18 au 19/12)
+
+Travail réalisé en autonomie pendant que Bertrand dormait, à sa demande
+explicite ("fais tout ce que tu peux en transversale sans ma présence").
+Par prudence délibérée, le code a été poussé sur la branche de
+développement (`claude/preuvia-duerp-saas-build-3h6emb`, dépôt BMANGA)
+**mais pas sur `main` de Preuvia-360**, qui déploie automatiquement en
+production : pousser un schéma Prisma qui suppose une table
+`investigations` inexistante en base casserait les routes concernées
+tant que la migration Neon n'est pas appliquée, sans que Bertrand soit
+disponible pour vérifier ou corriger. Reste à faire, par Bertrand ou à sa
+demande explicite : exécuter le script `neon_migration_investigation.sql`
+(déjà validé par rejeu complet des 18 migrations précédentes sur une
+base jetable), puis pousser vers `main` et vérifier en navigateur réel.
+Détail dans `docs/HANDOFF.md`.
