@@ -1,10 +1,74 @@
 # STATUS.md — PREUVIA DUERP
 
-Dernière mise à jour : 2026-12-19 (`safety_observation` — remontées
-terrain sans incident formel — construit et testé en autonomie pendant
-la nuit, 9e passe ; registre RGPD juste avant, 8e passe ; PRE-F03
-`Investigation` encore avant, 7e passe — voir résumés ci-dessous ; les
-sections antérieures restent en dessous pour l'historique).
+Dernière mise à jour : 2026-12-19 (AIPD + consentement versionné —
+derniers manques sur CORE-16..21 — construits et testés en autonomie
+pendant la nuit, 10e passe ; `safety_observation` juste avant, 9e passe ;
+registre RGPD encore avant, 8e passe ; PRE-F03 `Investigation` encore
+avant, 7e passe — voir résumés ci-dessous ; les sections antérieures
+restent en dessous pour l'historique).
+
+## Résumé exécutif (nuit du 18 au 19/12/2026, 10e passe) — AIPD + consentement versionné (CORE-16..21), travail autonome
+
+Quatrième et dernier chantier de la même nuit autonome ("fais tout ce
+que tu peux en transversale sans ma présence pendant 8 heures"), après
+PRE-F03 Investigation (7e passe), le registre RGPD (8e passe) et
+`safety_observation` (9e passe). Candidat identifié dans le gap-matrix
+comme seul manque restant sur CORE-16..21 une fois le registre des
+traitements déployé : AIPD (analyse d'impact relative à la protection
+des données, art. 35 RGPD) et gestion de consentement versionnée.
+
+Construit :
+- `ProcessingActivity.requiresAipd` : indicateur manuel (décision
+  juridique du client, l'outil ne détermine jamais lui-même qu'une AIPD
+  est nécessaire) qui, une fois coché, bloque la publication du
+  traitement tant qu'une AIPD validée n'existe pas.
+- `DataProtectionImpactAssessment` (1 par traitement, unique) : les
+  quatre sections obligatoires de l'analyse (nécessité/proportionnalité,
+  risques pour les personnes concernées, mesures de réduction) plus un
+  niveau de risque résiduel, cycle `DRAFT → VALIDATED` (définitif —
+  si le traitement évolue significativement, refaire l'analyse est une
+  décision du client, pas une automatisation).
+- `ConsentVersion` / `ConsentRecord` : chaque publication d'une nouvelle
+  version de notice de consentement pour un traitement supersède
+  automatiquement la précédente (transaction), sans effacer les
+  consentements déjà donnés à l'ancienne version (preuve historique
+  conservée). Donner ou révoquer son propre consentement est un acte en
+  libre-service de toute personne authentifiée de l'organisation pour
+  elle-même (pas une permission RBAC de module, comme pour les
+  paramètres MFA) ; seule la publication d'une nouvelle version reste
+  réservée à ORG_ADMIN (module `gdpr` existant).
+- Pages `/gdpr/register/[id]/aipd` et `/gdpr/register/[id]/consent`,
+  liées depuis la fiche du traitement.
+
+Testé : 237/237 tests unitaires+intégration (28 nouveaux : 22 règles
+pures + 6 intégration Prisma sur contraintes d'unicité, cascade de
+suppression et clé étrangère RESTRICT vers `users`), 0 erreur tsc, 0
+avertissement eslint, build vert (routes API et pages confirmées
+compilées), 14/14 E2E Playwright (13+1 nouveau, suite complète relancée
+pour confirmer l'absence de régression — y compris la vérification
+réelle via `/api/cron/analytics-reports` protégée par `CRON_SECRET`).
+
+Migration Prisma purement additive (2 enums, 1 colonne par défaut false
+sur une table existante, 3 nouvelles tables), validée par rejeu complet
+des 21 migrations précédentes sur une base jetable puis application
+manuelle du script avant restauration. Script Neon
+(`neon_migration_aipd_consent.sql`) déjà envoyé à Bertrand en fichier.
+Poussé uniquement sur la branche de développement, jamais sur `main` :
+même raison de prudence que pour les trois chantiers précédents de cette
+nuit — un changement de schéma Prisma nécessite un script Neon que seul
+Bertrand peut exécuter, et personne n'est disponible pour réagir en cas
+de problème en production pendant la nuit.
+
+### Honnêteté sur l'état réel de la fonctionnalité
+
+Quatre scripts SQL Neon sont maintenant en attente d'exécution :
+`neon_migration_investigation.sql`, `neon_migration_gdpr.sql`,
+`neon_migration_safety_observation.sql` et
+`neon_migration_aipd_consent.sql` — tous les quatre déjà envoyés à
+Bertrand en fichiers, tous les quatre validés par rejeu de migration sur
+base jetable, aucun des quatre encore exécuté en production à la
+connaissance de cette session. Rien de cette nuit n'est déployé. Voir
+`docs/HANDOFF.md` pour la liste exacte des étapes à la reprise.
 
 ## Résumé exécutif (nuit du 18 au 19/12/2026, 9e passe) — `safety_observation` : remontées terrain sans incident formel, travail autonome
 

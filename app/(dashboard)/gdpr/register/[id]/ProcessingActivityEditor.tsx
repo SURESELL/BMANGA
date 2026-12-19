@@ -36,6 +36,7 @@ interface ProcessingActivityDTO {
   crossBorderTransfer: boolean;
   transferCountries: string[];
   transferSafeguards: string | null;
+  requiresAipd: boolean;
   status: Status;
   activatedAt: string | null;
   archivedAt: string | null;
@@ -71,6 +72,7 @@ export function ProcessingActivityEditor({
     crossBorderTransfer: activity.crossBorderTransfer,
     transferCountries: joinList(activity.transferCountries),
     transferSafeguards: activity.transferSafeguards ?? "",
+    requiresAipd: activity.requiresAipd,
   });
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -88,6 +90,7 @@ export function ProcessingActivityEditor({
       crossBorderTransfer: draft.crossBorderTransfer,
       transferCountries: draft.crossBorderTransfer ? splitList(draft.transferCountries) : [],
       transferSafeguards: draft.crossBorderTransfer ? draft.transferSafeguards : undefined,
+      requiresAipd: draft.requiresAipd,
     };
   }
 
@@ -227,6 +230,25 @@ export function ProcessingActivityEditor({
             rows={2}
             className="w-full text-sm border border-gray-300 rounded-md px-2 py-1.5 disabled:bg-gray-50 disabled:text-gray-500"
           />
+        </div>
+
+        <div className="border-t border-gray-100 pt-3">
+          <label className="flex items-center gap-2 text-xs font-medium text-gray-500">
+            <input
+              name="requiresAipd"
+              type="checkbox"
+              checked={draft.requiresAipd}
+              disabled={!editable}
+              onChange={(e) => setDraft((d) => ({ ...d, requiresAipd: e.target.checked }))}
+              className="rounded border-gray-300"
+            />
+            Ce traitement nécessite une analyse d&apos;impact (AIPD)
+          </label>
+          <p className="text-xs text-gray-400 pl-6 mt-1">
+            Décision juridique du client — cochez si le traitement présente un risque élevé pour les
+            personnes concernées (art. 35 RGPD). La publication sera bloquée tant que l&apos;AIPD
+            n&apos;est pas validée.
+          </p>
         </div>
 
         <div className="border-t border-gray-100 pt-3">

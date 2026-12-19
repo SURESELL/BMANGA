@@ -452,6 +452,7 @@ model User {
   capaActionsOwned      CapaAction[]  @relation("CapaActionOwner")
   ncEffectivenessReviews NonConformity[] @relation("NCEffectivenessReviewer")
   metricSnapshotsComputed MetricSnapshot[] @relation("MetricSnapshotComputedBy")
+  consentRecords          ConsentRecord[]
 
   @@map("users")
 }
@@ -776,6 +777,7 @@ model ProcessingActivity {
   transferCountries      String[]                  @default([])
   transferSafeguards     String?
   status                 ProcessingActivityStatus  @default(DRAFT)
+  requiresAipd           Boolean                   @default(false)
   activatedAt            DateTime?
   archivedAt             DateTime?
   reviewedAt             DateTime?
@@ -784,9 +786,83 @@ model ProcessingActivity {
   createdAt              DateTime                  @default(now())
   updatedAt              DateTime                  @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id])
+  organization    Organization                     @relation(fields: [organizationId], references: [id])
+  aipd            DataProtectionImpactAssessment?
+  consentVersions ConsentVersion[]
 
   @@map("processing_activities")
+}
+
+enum AipdStatus {
+  DRAFT
+  VALIDATED
+}
+
+enum AipdResidualRisk {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+// Analyse d'impact relative à la protection des données (AIPD) — art. 35
+// RGPD. `requiresAipd` sur ProcessingActivity est un indicateur manuel
+// (décision juridique du client) ; ce modèle structure l'analyse une fois
+// que le client a déterminé qu'elle est nécessaire, il ne détermine pas
+// lui-même cette nécessité.
+model DataProtectionImpactAssessment {
+  id                   String            @id @default(cuid())
+  processingActivityId String            @unique
+  status               AipdStatus        @default(DRAFT)
+  necessity            String?
+  proportionality      String?
+  risksDescription     String?
+  mitigationMeasures   String?
+  residualRisk         AipdResidualRisk?
+  validatedBy          String?
+  validatedAt          DateTime?
+  createdBy            String?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  processingActivity ProcessingActivity @relation(fields: [processingActivityId], references: [id], onDelete: Cascade)
+
+  @@map("data_protection_impact_assessments")
+}
+
+// Gestion de consentement versionnée : chaque publication d'un nouveau
+// texte de consentement pour un traitement crée une nouvelle version et
+// clôture (supersededAt) la précédente. Les enregistrements de consentement
+// passés restent attachés à la version qu'ils concernaient, pour la preuve.
+model ConsentVersion {
+  id                    String    @id @default(cuid())
+  processingActivityId  String
+  version               Int
+  title                 String
+  content               String
+  publishedAt           DateTime  @default(now())
+  supersededAt          DateTime?
+  createdBy             String?
+  createdAt             DateTime  @default(now())
+
+  processingActivity ProcessingActivity @relation(fields: [processingActivityId], references: [id], onDelete: Cascade)
+  consentRecords      ConsentRecord[]
+
+  @@unique([processingActivityId, version])
+  @@map("consent_versions")
+}
+
+model ConsentRecord {
+  id               String    @id @default(cuid())
+  consentVersionId String
+  userId           String
+  givenAt          DateTime  @default(now())
+  revokedAt        DateTime?
+
+  consentVersion ConsentVersion @relation(fields: [consentVersionId], references: [id], onDelete: Cascade)
+  user           User           @relation(fields: [userId], references: [id])
+
+  @@unique([consentVersionId, userId])
+  @@map("consent_records")
 }
 
 enum SafetyObservationCategory {

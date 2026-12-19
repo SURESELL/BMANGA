@@ -4,7 +4,7 @@ Point d'entrée court. Pour le détail, voir `docs/STATUS.md` (historique
 complet des phases) et `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` (écart code
 vs cahier des charges PREUVIA 360).
 
-## Ce qui existe réellement aujourd'hui (mise à jour 2026-12-19, `safety_observation`)
+## Ce qui existe réellement aujourd'hui (mise à jour 2026-12-19, AIPD + consentement versionné)
 
 - Un seul produit en code : **PREUVIA DUERP** (Next.js 15 / Prisma /
   PostgreSQL / NextAuth v5), déployé sur Vercel (projet `preuvia-360`,
@@ -120,6 +120,23 @@ vs cahier des charges PREUVIA 360).
   `SITE_MANAGER`+. 209 tests (dont 13 nouveaux) + 13/13 E2E + build
   verts ; migration testée par rejeu complet des 20 migrations
   précédentes sur une base jetable avant préparation du script Neon.
+- **AIPD (art. 35 RGPD) + consentement versionné construits, testés et
+  poussés sur la branche de développement, non encore déployés en
+  production** (quatrième et dernier chantier de la même nuit autonome
+  du 18 au 19/12, voir DEC-15 ci-dessous pour l'action restante) :
+  `ProcessingActivity.requiresAipd` (indicateur manuel, décision
+  juridique du client — jamais déduit automatiquement) bloque la
+  publication tant qu'une `DataProtectionImpactAssessment` validée
+  n'existe pas pour ce traitement (cycle `DRAFT → VALIDATED`, définitif) ;
+  `ConsentVersion`/`ConsentRecord` : chaque nouvelle version de notice de
+  consentement supersède automatiquement la précédente sans effacer les
+  consentements déjà donnés (preuve historique conservée), don/révocation
+  de son propre consentement en libre-service pour tout utilisateur
+  authentifié. UI dédiée `/gdpr/register/[id]/aipd` et
+  `/gdpr/register/[id]/consent`. 237 tests (dont 28 nouveaux) + 14/14
+  E2E + build verts ; migration testée par rejeu complet des 21
+  migrations précédentes sur une base jetable avant préparation du
+  script Neon.
 - Aucune des briques transverses internationales (INT-xx, AGT-xx, AUD-xx),
   aucun agent IA (PRE-F16 — volontairement désactivé, règle non
   négociable du projet), aucun des référentiels CHBIE/SEFGIE/USREF.
@@ -185,15 +202,34 @@ plusieurs itérations successives (Skills, Analytics, socle sécurité).
   indépendants et peuvent s'exécuter dans n'importe quel ordre, mais
   **tant qu'ils n'ont pas tous les trois été exécutés, ne pas déployer
   la branche de développement en production**.
+- **DEC-15 (action, pas une décision)** : exécuter le script
+  `neon_migration_aipd_consent.sql` (envoyé en fichier dans le chat,
+  déjà testé par rejeu complet sur une base jetable) dans Neon → SQL
+  Editor, dans le même lot que DEC-12/13/14, avant de pousser la branche
+  de développement vers `main`. Il ajoute une colonne par défaut
+  (`processing_activities.requiresAipd`, `false`) et crée trois
+  nouvelles tables (`data_protection_impact_assessments`,
+  `consent_versions`, `consent_records`) et deux types enum — aucune
+  table existante n'est supprimée ou modifiée en type. Les quatre
+  scripts (DEC-12 à DEC-15) sont indépendants et peuvent s'exécuter dans
+  n'importe quel ordre, mais **tant qu'ils n'ont pas tous les quatre été
+  exécutés, ne pas déployer la branche de développement en production**.
 
 ## Prochain jalon
 
-Exécuter les trois scripts Neon en attente (DEC-12 `investigations`,
-DEC-13 `processing_activities`, DEC-14 `safety_observations`), déployer
-la branche de développement vers `main` (Preuvia-360) et vérifier en
-navigateur réel : (1) qu'une enquête peut être ouverte/clôturée depuis
-`/incidents/[id]`, (2) qu'un traitement peut être créé/publié/archivé
-depuis `/gdpr/register`, et (3) qu'une remontée terrain peut être
-signalée anonymement puis escaladée vers un vrai incident depuis
-`/safety-observations`, tous les trois en production. Puis reprendre le
-gap-matrix pour décider du chantier suivant.
+Exécuter les quatre scripts Neon en attente (DEC-12 `investigations`,
+DEC-13 `processing_activities`, DEC-14 `safety_observations`, DEC-15
+`data_protection_impact_assessments`/`consent_versions`/`consent_records`),
+déployer la branche de développement vers `main` (Preuvia-360) et
+vérifier en navigateur réel : (1) qu'une enquête peut être
+ouverte/clôturée depuis `/incidents/[id]`, (2) qu'un traitement peut
+être créé/publié/archivé depuis `/gdpr/register`, (3) qu'une remontée
+terrain peut être signalée anonymement puis escaladée vers un vrai
+incident depuis `/safety-observations`, et (4) qu'une AIPD requise
+bloque bien la publication jusqu'à sa validation et qu'une version de
+consentement se publie/se donne/se révoque depuis
+`/gdpr/register/[id]/aipd` et `/gdpr/register/[id]/consent`, tous les
+quatre en production. Puis reprendre le gap-matrix pour décider du
+chantier suivant (candidat restant : AIPD et consentement étant
+désormais traités, il ne reste plus de candidat évident sur CORE-16..21
+— le socle transversal international reste bloqué par DEC-06).

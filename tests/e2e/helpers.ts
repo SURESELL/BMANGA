@@ -231,7 +231,12 @@ export async function cleanupOrgByName(orgNamePrefix: string): Promise<void> {
     await e2eDb.metricDefinition.deleteMany({ where: { organizationId: org.id } });
     await e2eDb.reportSchedule.deleteMany({ where: { organizationId: org.id } });
     // ProcessingActivity référence Organization directement : à supprimer
-    // avant elle (pas de cascade déclarée sur cette relation).
+    // avant elle (pas de cascade déclarée sur cette relation). Son AIPD et
+    // ses versions de consentement sont en cascade depuis ProcessingActivity
+    // (et les enregistrements de consentement en cascade depuis leur
+    // version), donc ils disparaissent automatiquement ici, avant la
+    // suppression des utilisateurs plus bas (ConsentRecord→User est en
+    // RESTRICT : l'ordre importe).
     await e2eDb.processingActivity.deleteMany({ where: { organizationId: org.id } });
     // SafetyObservation référence Organization directement (RESTRICT) : à
     // supprimer avant elle. Ses autres relations (Site, User, Incident)

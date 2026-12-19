@@ -3,11 +3,13 @@
 Date : 2026-12-16, mise à jour de forme les 2026-12-18 et 19 (les lignes
 PRE-F09/F17/F02/F07/F03 et les lignes socle CORE-13/15/40/16..21 ont été
 corrigées pour refléter le travail livré depuis, y compris
-`report_schedule` (PRE-F17) le 18/12, l'entité `Investigation` (PRE-F03)
-et le registre des traitements RGPD (CORE-16..21) la nuit du 18 au
-19/12 — voir `docs/ETAT_PROJET.md` et `docs/HANDOFF.md` pour le détail
-vérifié de chaque chantier ; aucune nouvelle relecture complète du
-cahier des charges n'a eu lieu). Méthode d'origine : audit en lecture
+`report_schedule` (PRE-F17) le 18/12, puis quatre chantiers la nuit du
+18 au 19/12 : l'entité `Investigation` (PRE-F03), le registre des
+traitements RGPD (CORE-16..21), `SafetyObservation` (PRE-F03) et l'AIPD
++ consentement versionné (CORE-16..21) — voir `docs/ETAT_PROJET.md` et
+`docs/HANDOFF.md` pour le détail vérifié de chaque chantier ; aucune
+nouvelle relecture complète du cahier des charges n'a eu lieu). Méthode
+d'origine : audit en lecture
 seule demandé par `CLAUDE_INTEGRATION.md` et
 la section CORE-43 de `SHARED_DIGITAL_CORE.md` (étapes 1 à 3 : audit,
 matrice ID → composant → fichier, liste des écarts). **Aucun code n'a été
@@ -97,7 +99,7 @@ servir de fondation aux modules P1 qui manquent, sans tout reconstruire.
 | Gouvernance/stack | CORE-01..07 | 🟡 | Stack déjà choisie et en production partielle : Next.js 15, Prisma 5, PostgreSQL (Neon), NextAuth v5, déploiement Vercel — CORE-02/CORE-06 sont donc **déjà tranchés en pratique**, pas à re-décider. Monolithe modulaire (CORE-07) respecté. | Pas de registre formel des exigences (CORE-01), pas d'ADR-STACK écrit, pas de RACI (CORE-04) nommé. |
 | Multi-tenant et contrats de données | CORE-08..12 | 🟡 | Isolation par `organizationId` sur (quasi) tous les modèles, testée contre IDOR (`tests/integration/*`). | Pas de clé FK composite `(tenant_id, id)` ni de RLS PostgreSQL (CORE-08 le propose en défense supplémentaire) ; pas d'`Idempotency-Key` formalisée sur les mutations sensibles (CORE-10) ; pas d'enveloppe d'événements versionnée (CORE-11, aucun outbox/event bus dans ce dépôt). |
 | Identité, autorisations, sécurité applicative | CORE-13..15 | 🟡 | Auth par mot de passe Argon2id + verrouillage (5 tentatives/15 min), RBAC serveur (`lib/rbac.ts`, `requirePermission`), CSP à nonce + HSTS vérifiés en navigateur réel. **MFA/TOTP obligatoire pour ORG_ADMIN/SUPER_ADMIN avec codes de secours à usage unique, confirmée en production avec un compte réel** ; SAST (`eslint-plugin-security`) et SCA (`audit-ci`) actifs à chaque build/CI. | Pas d'OIDC/PKCE, pas de DAST en CI, pas de pentest externe, pas d'audit ASVS formel. |
-| RGPD, AI Act, i18n juridique | CORE-16..21 | 🟡 | `User.gdprDeletedAt`, disclaimers légaux systématiques (`PREUVIA_DISCLAIMER`, `Obligation.disclaimer`). **Registre des traitements formel construit et testé la nuit du 18 au 19/12** (`/gdpr/register`, modèle `ProcessingActivity`, cycle `DRAFT → ACTIVE → ARCHIVED`, publication bloquée tant que les mentions obligatoires de l'art. 30 manquent) — **pas encore déployé en production**, voir §5quater. | Pas d'AIPD, pas de gestion de consentement versionné, pas de packs pays (CORE-21) — produit mono-pays (France) aujourd'hui. |
+| RGPD, AI Act, i18n juridique | CORE-16..21 | 🟡 | `User.gdprDeletedAt`, disclaimers légaux systématiques (`PREUVIA_DISCLAIMER`, `Obligation.disclaimer`). **Registre des traitements formel, AIPD (art. 35) et consentement versionné construits et testés la nuit du 18 au 19/12** (`/gdpr/register`, modèle `ProcessingActivity`, cycle `DRAFT → ACTIVE → ARCHIVED`, publication bloquée tant que les mentions obligatoires de l'art. 30 manquent, et bloquée en plus tant qu'une AIPD requise n'est pas validée ; `ConsentVersion`/`ConsentRecord` avec supersession automatique) — **aucun des deux encore déployé en production**, voir §5quater et §5sexies. | Pas de packs pays (CORE-21) — produit mono-pays (France) aujourd'hui. |
 | Passerelle IA, agents, CHBIE/SEFGIE/USREF | CORE-22..28 | ⛔ | Rien — cohérent avec la Phase 7 désactivée. | Tout : passerelle IA, évaluation, cadres CHBIE (comportemental) et SEFGIE (financier). |
 | UX premium, i18n | CORE-29..30 | 🟡 | Design cohérent, responsive de base. Interface 100% français. | Pas de système i18n (30 langues cibles du CDC), pas d'audit WCAG 2.2 AA formel, pas de tokens de design documentés. |
 | Hébergement, résilience | CORE-31..32 | 🟡 | Déploiement Vercel + Neon en cours de finalisation (cette session) ; HTTPS/TLS automatique. | Pas de test de charge, pas de SLO mesuré, pas de cellule multi-région, pas de plan de sauvegarde automatisé documenté en production (seul un test manuel `pg_dump`/`pg_restore` a été fait en Phase 8). |
@@ -155,32 +157,36 @@ sécurité (MFA/SAST/SCA/E2E), contrat de l'export DUERP, unités de
 travail, PRE-F07 Audit (programme + séparation auditeur/audité) et
 PRE-F17 Analytics (envoi mensuel automatisé, `report_schedule`, clos le
 2026-12-18 — déploiement de données en attente, voir §5bis ci-dessous).
-PRE-F03 Safety (entités `Investigation` et `SafetyObservation`) et le
-registre des traitements RGPD (CORE-16..21) ont été construits et
-testés la nuit du 18 au 19/12 en l'absence de Bertrand, mais **aucun des
-trois n'est encore déployé en production** (voir §5ter, §5quater et
-§5quinquies) — à ne pas compter comme clos tant que les trois migrations
-Neon n'ont pas été exécutées et les fonctionnalités vérifiées en
-navigateur réel. Pour la suite, dans l'esprit du lot **P1** du CDC (déjà
-la zone la plus avancée de ce dépôt), candidats réalistes par ordre
-d'effort croissant :
+PRE-F03 Safety (entités `Investigation` et `SafetyObservation`), le
+registre des traitements RGPD (CORE-16..21) et l'AIPD + consentement
+versionné (CORE-16..21 également) ont été construits et testés la nuit
+du 18 au 19/12 en l'absence de Bertrand, mais **aucun des quatre
+chantiers n'est encore déployé en production** (voir §5ter, §5quater,
+§5quinquies et §5sexies) — à ne pas compter comme clos tant que les
+quatre migrations Neon n'ont pas été exécutées et les fonctionnalités
+vérifiées en navigateur réel. Pour la suite, dans l'esprit du lot **P1**
+du CDC (déjà la zone la plus avancée de ce dépôt), candidats réalistes
+par ordre d'effort croissant :
 
-1. **AIPD et gestion de consentement versionnée** : seuls manques
-   restants sur CORE-16..21 une fois le registre des traitements
-   déployé — packs pays (CORE-21) à laisser de côté tant que
-   l'international n'est pas tranché (point 4 ci-dessous).
-2. **Ne pas toucher à PRE-F16/AI tant que la Phase 7 reste désactivée** —
+1. **Ne pas toucher à PRE-F16/AI tant que la Phase 7 reste désactivée** —
    règle absolue à ne jamais contourner, y compris sous la pression de ce
    nouveau cahier des charges.
-3. **Modules P2/P3 sans aucune base existante (Energy, Chemical, Crisis,
+2. **Modules P2/P3 sans aucune base existante (Energy, Chemical, Crisis,
    Marketplace, Partner avancé, Quality avancé)** : à traiter un par un,
    sur demande explicite, chacun comme un mini-projet avec son propre
    modèle de données — jamais en lot.
-4. **International (INT-xx, AGT-xx, AUD-xx, fiches pays)** : à ne pas
-   entamer techniquement avant que le propriétaire ait tranché les
-   décisions de la section 5 (pays visés, budget, entité juridique,
-   fournisseurs) — construire avant cette clarification reviendrait à
-   deviner une stratégie commerciale.
+3. **International (INT-xx, AGT-xx, AUD-xx, fiches pays)**, y compris
+   les packs pays RGPD (CORE-21) : à ne pas entamer techniquement avant
+   que le propriétaire ait tranché les décisions de la section 5 (pays
+   visés, budget, entité juridique, fournisseurs) — construire avant
+   cette clarification reviendrait à deviner une stratégie commerciale.
+
+Avec l'AIPD et le consentement versionné traités cette nuit, il ne reste
+plus de candidat évident sur CORE-16..21 hors international (point 3).
+Les priorités P1 identifiées le 2026-12-16/18 et les quatre chantiers
+autonomes de cette nuit couvrent l'essentiel du périmètre atteignable
+sans nouvelle décision business de Bertrand (DEC-06) ou nouvelle demande
+explicite de module P2/P3.
 
 ### 5bis. PRE-F17 report_schedule — clos y compris côté exploitation (2026-12-18)
 
@@ -233,5 +239,23 @@ par rejeu complet des 20 migrations précédentes sur une base jetable —
 peut se faire dans le même lot que DEC-12/DEC-13, les trois migrations
 sont indépendantes), puis pousser vers `main` et vérifier en navigateur
 réel depuis `/safety-observations`.
+
+### 5sexies. AIPD + consentement versionné — construits et testés, déploiement en attente (nuit du 18 au 19/12)
+
+Quatrième et dernier chantier de la même nuit autonome, après PRE-F03
+(§5ter), le registre RGPD (§5quater) et `SafetyObservation` (§5quinquies)
+— seul manque restant identifié sur CORE-16..21 une fois le registre
+des traitements déployé. Même prudence délibérée : code poussé
+uniquement sur la branche de développement, pas sur `main` de
+Preuvia-360, pour la même raison (les tables
+`data_protection_impact_assessments`, `consent_versions` et
+`consent_records` n'existent pas encore en base de production, et la
+colonne `processing_activities.requiresAipd` non plus). Reste à faire,
+par Bertrand ou à sa demande explicite : exécuter le script
+`neon_migration_aipd_consent.sql` (déjà validé par rejeu complet des 21
+migrations précédentes sur une base jetable — peut se faire dans le
+même lot que DEC-12/13/14, les quatre migrations sont indépendantes),
+puis pousser vers `main` et vérifier en navigateur réel depuis
+`/gdpr/register/[id]/aipd` et `/gdpr/register/[id]/consent`.
 
 Détail dans `docs/HANDOFF.md`.

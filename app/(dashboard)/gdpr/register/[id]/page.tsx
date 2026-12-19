@@ -47,6 +47,7 @@ export default async function ProcessingActivityDetailPage({ params }: { params:
           crossBorderTransfer: activity.crossBorderTransfer,
           transferCountries: activity.transferCountries,
           transferSafeguards: activity.transferSafeguards,
+          requiresAipd: activity.requiresAipd,
           status: activity.status,
           activatedAt: activity.activatedAt?.toISOString() ?? null,
           archivedAt: activity.archivedAt?.toISOString() ?? null,
@@ -54,6 +55,15 @@ export default async function ProcessingActivityDetailPage({ params }: { params:
         }}
         canManage={canManage}
       />
+
+      <div className="flex gap-3 text-sm">
+        <Link href={`/gdpr/register/${activity.id}/aipd`} className="text-blue-600 hover:underline font-medium">
+          Analyse d&apos;impact (AIPD) →
+        </Link>
+        <Link href={`/gdpr/register/${activity.id}/consent`} className="text-blue-600 hover:underline font-medium">
+          Consentement versionné →
+        </Link>
+      </div>
     </div>
   );
 }

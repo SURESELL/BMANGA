@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { z } from "zod";
 import { requirePermission } from "@/lib/rbac";
 import { canActivateProcessingActivity, canTransitionProcessingActivityStatus } from "@/lib/gdpr";
+import { canActivateWithAipd } from "@/lib/aipd";
 import type { UserRole } from "@/types";
 
 const UpdateProcessingActivitySchema = z.object({
@@ -18,6 +19,7 @@ const UpdateProcessingActivitySchema = z.object({
   crossBorderTransfer: z.boolean().optional(),
   transferCountries: z.array(z.string().min(1).max(100)).max(50).optional(),
   transferSafeguards: z.string().max(2000).optional(),
+  requiresAipd: z.boolean().optional(),
   status: z.enum(["DRAFT", "ACTIVE", "ARCHIVED"]).optional(),
 });
 
@@ -31,7 +33,10 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const forbidden = requirePermission((session.user as { role?: UserRole }).role, "gdpr", "view");
   if (forbidden) return forbidden;
 
-  const activity = await db.processingActivity.findFirst({ where: { id, organizationId: orgId ?? undefined } });
+  const activity = await db.processingActivity.findFirst({
+    where: { id, organizationId: orgId ?? undefined },
+    include: { aipd: true },
+  });
   if (!activity) return NextResponse.json({ error: "Introuvable" }, { status: 404 });
   return NextResponse.json(activity);
 }
@@ -46,7 +51,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const forbidden = requirePermission((session.user as { role?: UserRole }).role, "gdpr", "update");
   if (forbidden) return forbidden;
 
-  const activity = await db.processingActivity.findFirst({ where: { id, organizationId: orgId ?? undefined } });
+  const activity = await db.processingActivity.findFirst({
+    where: { id, organizationId: orgId ?? undefined },
+    include: { aipd: true },
+  });
   if (!activity) return NextResponse.json({ error: "Introuvable" }, { status: 404 });
 
   const body = await req.json().catch(() => null);
@@ -72,6 +80,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       });
       if (!completenessCheck.allowed) {
         return NextResponse.json({ error: completenessCheck.reason }, { status: 409 });
+      }
+      const aipdCheck = canActivateWithAipd(rest.requiresAipd ?? activity.requiresAipd, activity.aipd);
+      if (!aipdCheck.allowed) {
+        return NextResponse.json({ error: aipdCheck.reason }, { status: 409 });
       }
     }
   }
