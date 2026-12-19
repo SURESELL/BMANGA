@@ -27,7 +27,7 @@ export type Module =
   | "epi" | "non_conformities"
   | "external_companies" | "work_permits"
   | "job_risk_sheets" | "safety_communications"
-  | "skills" | "analytics";
+  | "skills" | "analytics" | "gdpr";
 
 export type Action = "view" | "create" | "update" | "delete" | "export" | "validate";
 
@@ -76,6 +76,10 @@ const PERMISSIONS: Record<Module, Record<Action, UserRole[]>> = {
   // ORG_ADMIN car ces instantanés nourrissent les tableaux de bord utilisés
   // en preuve lors d'un audit externe.
   analytics:              { view: ["VIEWER"], create: ["ORG_ADMIN"], update: ["ORG_ADMIN"], delete: ["SUPER_ADMIN"], export: ["ORG_ADMIN"], validate: ["ORG_ADMIN"] },
+  // Registre des traitements (RGPD art. 30) : document juridique engageant
+  // l'organisation, réservé à l'administrateur comme les autres pages de
+  // "settings" — pas de rôle intermédiaire habilité à le modifier.
+  gdpr:                   { view: ["ORG_ADMIN"], create: ["ORG_ADMIN"], update: ["ORG_ADMIN"], delete: ["ORG_ADMIN"], export: ["ORG_ADMIN"], validate: ["ORG_ADMIN"] },
 };
 
 export function canAccess(userRole: UserRole, module: Module, action: Action): boolean {

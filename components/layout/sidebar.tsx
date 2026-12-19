@@ -7,7 +7,7 @@ import {
   BookOpen, CheckSquare, FileText, BarChart3, Settings,
   Building2, Users, HardHat, Leaf, Award, CreditCard,
   ChevronDown, ChevronRight, Menu, X, FlaskConical, TrendingUp, Briefcase,
-  GraduationCap
+  GraduationCap, Lock
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
@@ -101,6 +101,7 @@ const NAV_GROUPS: NavGroup[] = [
         children: [
           { label: "Profil", href: "/settings/profile", icon: Settings },
           { label: "Organisation", href: "/settings/organization", icon: Building2 },
+          { label: "Registre RGPD", href: "/gdpr/register", icon: Lock },
           { label: "Utilisateurs", href: "/settings/users", icon: Users },
           { label: "Notifications", href: "/settings/notifications", icon: Settings },
           { label: "Intégrations", href: "/settings/integrations", icon: Settings },

@@ -230,6 +230,9 @@ export async function cleanupOrgByName(orgNamePrefix: string): Promise<void> {
     await e2eDb.metricSnapshot.deleteMany({ where: { organizationId: org.id } });
     await e2eDb.metricDefinition.deleteMany({ where: { organizationId: org.id } });
     await e2eDb.reportSchedule.deleteMany({ where: { organizationId: org.id } });
+    // ProcessingActivity référence Organization directement : à supprimer
+    // avant elle (pas de cascade déclarée sur cette relation).
+    await e2eDb.processingActivity.deleteMany({ where: { organizationId: org.id } });
     // WorkUnit référencé par Risk (déjà supprimé ci-dessus) et par Site :
     // à supprimer avant Site/Organization.
     await e2eDb.workUnit.deleteMany({ where: { organizationId: org.id } });

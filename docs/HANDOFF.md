@@ -2,13 +2,15 @@
 
 Dernière session : nuit du 18 au 19/12/2026 — travail **autonome**
 pendant que Bertrand dormait ("fais tout ce que tu peux en transversale
-sans ma présence pendant 8 heures"). Chantier choisi : PRE-F03 Safety,
-entité `Investigation` formelle. **Code et tests terminés, mais PAS
-déployé en production** — lire en premier la section "⚠️ ACTION REQUISE
-AU RÉVEIL" ci-dessous avant toute autre chose. Lire ensuite
-`docs/ETAT_PROJET.md` (court, voir DEC-12), puis `docs/STATUS.md`
-(détail, 7e passe) et `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` (écart
-cahier des charges, section "5ter").
+sans ma présence pendant 8 heures"). Deux chantiers réalisés dans la même
+nuit : PRE-F03 Safety (entité `Investigation`), puis le registre des
+traitements RGPD (CORE-16..21). **Les deux sont codés et testés, mais
+AUCUN des deux n'est déployé en production** — lire en premier la
+section "⚠️ ACTION REQUISE AU RÉVEIL" ci-dessous avant toute autre chose.
+Lire ensuite `docs/ETAT_PROJET.md` (court, voir DEC-12 et DEC-13), puis
+`docs/STATUS.md` (détail, 7e et 8e passes) et
+`docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` (écart cahier des charges,
+sections "5ter" et "5quater").
 
 Dépôt de référence : `SURESELL/Preuvia-360`, branche `main`, Vercel
 `preuvia-360` → https://preuvia-360.vercel.app. Le dépôt `SURESELL/BMANGA`
@@ -17,43 +19,63 @@ reste synchronisé en miroir sur `claude/preuvia-duerp-saas-build-3h6emb`.
 MFA (CORE-13), CAPA (PRE-F02), contrat de l'export (CDC V2.2), unités de
 travail (DEC-09), PRE-F07 Audit et PRE-F17 `report_schedule` sont
 confirmées fonctionnelles en production — plus aucune action en attente à
-ces sujets. PRE-F03 (voir ci-dessous) est la seule exception : codé et
-testé, pas encore en production.
+ces sujets. PRE-F03 et le registre RGPD (voir ci-dessous) sont la seule
+exception : codés et testés, pas encore en production.
 
-## ⚠️ ACTION REQUISE AU RÉVEIL — PRE-F03 Investigation (DEC-12)
+## ⚠️ ACTION REQUISE AU RÉVEIL — PRE-F03 Investigation (DEC-12) + Registre RGPD (DEC-13)
 
-Pendant que Bertrand dormait, l'entité `Investigation` (enquête formelle
-sur un incident, cycle de vie `OPEN → IN_PROGRESS → COMPLETED → CLOSED`)
-a été construite, testée (178/178 tests, build vert, 11/11 E2E Playwright)
-et poussée **uniquement sur la branche de développement**
-`claude/preuvia-duerp-saas-build-3h6emb` du dépôt `SURESELL/BMANGA`.
+Pendant que Bertrand dormait, deux chantiers ont été construits, testés
+et poussés **uniquement sur la branche de développement**
+`claude/preuvia-duerp-saas-build-3h6emb` du dépôt `SURESELL/BMANGA` :
 
-**Elle n'a volontairement PAS été poussée sur `SURESELL/Preuvia-360` /
-`main`**, qui se déploie automatiquement sur Vercel en production : le
-changement de schéma Prisma nécessite un script SQL Neon que seul
-Bertrand peut exécuter, et déployer sans l'avoir fait casserait les
-routes de production touchant les incidents, avec personne pour réagir
-pendant la nuit. C'est un choix de sécurité délibéré, pas un oubli.
+1. **PRE-F03** : l'entité `Investigation` (enquête formelle sur un
+   incident, cycle de vie `OPEN → IN_PROGRESS → COMPLETED → CLOSED`) —
+   178/178 tests, build vert, 11/11 E2E Playwright.
+2. **Registre RGPD** (CORE-16..21) : le modèle `ProcessingActivity`
+   (registre des traitements art. 30, cycle `DRAFT → ACTIVE → ARCHIVED`,
+   publication bloquée tant que les mentions obligatoires manquent),
+   page `/gdpr/register` — 196/196 tests, build vert, 12/12 E2E
+   Playwright.
 
-Étapes pour terminer ce chantier, dans l'ordre :
+**Ni l'un ni l'autre n'a été poussé sur `SURESELL/Preuvia-360` /
+`main`**, qui se déploie automatiquement sur Vercel en production :
+chaque changement de schéma Prisma nécessite un script SQL Neon que seul
+Bertrand peut exécuter, et déployer sans les avoir exécutés casserait
+des routes de production (incidents pour le premier, le futur registre
+pour le second), avec personne pour réagir pendant la nuit. C'est un
+choix de sécurité délibéré, pas un oubli.
 
-1. Exécuter le script `neon_migration_investigation.sql` (préparé et
-   validé sur une base jetable, voir `docs/STATUS.md` section "7e passe"
-   pour le détail de la validation) dans l'éditeur SQL de Neon. Il n'a
-   pas encore été envoyé à Bertrand via fichier (il dormait) — le
-   redemander à cette session, ou le retrouver dans le scratchpad si la
-   session est toujours active.
+Les deux scripts SQL (`neon_migration_investigation.sql` et
+`neon_migration_gdpr.sql`), chacun déjà validé par rejeu complet des
+migrations précédentes sur une base jetable, ont été **envoyés
+directement en fichiers dans le chat** dès leur validation — ils sont
+prêts à être exécutés, pas besoin de les redemander.
+
+Étapes pour terminer ces deux chantiers, dans l'ordre :
+
+1. Exécuter les deux scripts dans l'éditeur SQL de Neon (ordre
+   indifférent, migrations indépendantes l'une de l'autre) :
+   `neon_migration_investigation.sql` (table `investigations` + 2 enums)
+   et `neon_migration_gdpr.sql` (table `processing_activities` + 2
+   enums). Aucune table existante n'est touchée par l'un ou l'autre.
 2. Fusionner/déployer la branche `claude/preuvia-duerp-saas-build-3h6emb`
    vers `SURESELL/Preuvia-360` / `main`.
-3. Vérifier dans le navigateur, en production : ouvrir un incident,
-   démarrer une enquête, tenter de la terminer sans causes
-   racines/conclusions (doit être refusé), les renseigner, terminer puis
-   clôturer. Confirmer que l'incident passe bien en "En investigation".
-4. Une fois vérifié, mettre à jour `docs/ETAT_PROJET.md` (DEC-12) et
-   `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` pour marquer PRE-F03 comme
-   réellement clos (pas seulement codé), puis reprendre le gap-matrix
-   (le candidat suivant identifié est le registre RGPD des traitements,
-   CORE-16..21).
+3. Vérifier dans le navigateur, en production :
+   - Incidents : ouvrir un incident, démarrer une enquête, tenter de la
+     terminer sans causes racines/conclusions (doit être refusé), les
+     renseigner, terminer puis clôturer. Confirmer que l'incident passe
+     bien en "En investigation".
+   - RGPD : depuis `/gdpr/register`, créer un traitement, tenter de le
+     publier incomplet (doit être refusé avec le message exact
+     manquant), compléter les mentions obligatoires, publier, puis
+     archiver. Confirmer qu'un traitement archivé ne propose plus aucune
+     action de modification.
+4. Une fois vérifié, mettre à jour `docs/ETAT_PROJET.md` (DEC-12 et
+   DEC-13) et `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` pour marquer PRE-F03
+   et le registre RGPD comme réellement clos (pas seulement codés), puis
+   reprendre le gap-matrix pour décider du chantier suivant (candidats :
+   `safety_observation` pour PRE-F03, ou AIPD/consentement versionné
+   pour compléter CORE-16..21).
 
 ## PRE-F17 `report_schedule` : clos, y compris côté exploitation (2026-12-18)
 

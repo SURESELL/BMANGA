@@ -260,6 +260,7 @@ model Organization {
   actionPlans      ActionPlan[]
   incidents        Incident[]
   investigations   Investigation[]
+  processingActivities ProcessingActivity[]
   documents        Document[]
   trainings        TrainingCourse[]
   sessions         TrainingSession[]
@@ -733,6 +734,54 @@ model Investigation {
   leadInvestigator User?        @relation("InvestigationLead", fields: [leadInvestigatorId], references: [id])
 
   @@map("investigations")
+}
+
+enum ProcessingLegalBasis {
+  CONSENT
+  CONTRACT
+  LEGAL_OBLIGATION
+  VITAL_INTEREST
+  PUBLIC_INTEREST
+  LEGITIMATE_INTEREST
+}
+
+enum ProcessingActivityStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+// Registre des activités de traitement (RGPD art. 30) — CORE-16..21 du
+// cahier des charges. Le contenu juridique (finalité, bases légales,
+// durées de conservation...) reste de la responsabilité du client ; ce
+// modèle ne fait que structurer et tracer ce registre, pas en garantir
+// la conformité.
+model ProcessingActivity {
+  id                     String                    @id @default(cuid())
+  organizationId         String
+  name                   String
+  purpose                String?
+  legalBasis             ProcessingLegalBasis?
+  dataSubjectCategories  String?
+  dataCategories         String[]                  @default([])
+  recipients             String[]                  @default([])
+  retentionPeriod        String?
+  securityMeasures       String?
+  crossBorderTransfer    Boolean                   @default(false)
+  transferCountries      String[]                  @default([])
+  transferSafeguards     String?
+  status                 ProcessingActivityStatus  @default(DRAFT)
+  activatedAt            DateTime?
+  archivedAt             DateTime?
+  reviewedAt             DateTime?
+  reviewedBy             String?
+  createdBy              String?
+  createdAt              DateTime                  @default(now())
+  updatedAt              DateTime                  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+
+  @@map("processing_activities")
 }
 
 // ─────────────────────────────────────────────

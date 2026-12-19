@@ -1,8 +1,89 @@
 # STATUS.md — PREUVIA DUERP
 
-Dernière mise à jour : 2026-12-19 (PRE-F03 `Investigation` construit et
-testé en autonomie pendant la nuit, voir résumé ci-dessous ; les sections
-antérieures restent en dessous pour l'historique).
+Dernière mise à jour : 2026-12-19 (registre RGPD des traitements
+construit et testé en autonomie pendant la nuit, 8e passe ; PRE-F03
+`Investigation` construit juste avant, 7e passe — voir résumés
+ci-dessous ; les sections antérieures restent en dessous pour
+l'historique).
+
+## Résumé exécutif (nuit du 18 au 19/12/2026, 8e passe) — RGPD : registre des traitements (art. 30, CORE-16..21), travail autonome
+
+Deuxième chantier de la même nuit autonome ("fais tout ce que tu peux en
+transversale sans ma présence pendant 8 heures"), après la clôture
+code/tests de PRE-F03 (voir 7e passe ci-dessous). Candidat suivant du
+gap-matrix §6 : le registre des traitements RGPD, identifié comme "la
+pièce la plus concrète et la plus indépendante des décisions business en
+attente".
+
+**Ce qui a été construit** : un nouveau modèle `ProcessingActivity`
+(migration purement additive), les règles métier pures dans `lib/gdpr.ts`
+(`canActivateProcessingActivity` — mentions obligatoires de l'art. 30
+avant publication, garanties exigées pour tout transfert hors UE ;
+`canTransitionProcessingActivityStatus` — cycle `DRAFT → ACTIVE →
+ARCHIVED`, `ARCHIVED` définitif, retour `ACTIVE → DRAFT` interdit), les
+routes API `/api/gdpr/processing-activities` (liste/création) et
+`/api/gdpr/processing-activities/[id]` (lecture/mise à jour/suppression,
+suppression limitée aux brouillons jamais publiés), les pages
+`/gdpr/register` (liste), `/gdpr/register/new` (création) et
+`/gdpr/register/[id]` (édition + transitions), et l'entrée de navigation
+"Registre RGPD" sous Paramètres. Nouveau module RBAC `gdpr`, réservé à
+`ORG_ADMIN` pour toute action (document juridique engageant
+l'organisation, même logique que les autres pages de `settings`).
+
+**Choix de conception assumés** :
+
+- Le contenu juridique (finalités, bases légales, durées de
+  conservation...) reste entièrement de la responsabilité de
+  l'organisation — PREUVIA structure et trace le registre, ne garantit
+  pas sa conformité. Rappel explicite affiché sur la page `/gdpr/register`
+  elle-même, cohérent avec la règle déjà posée pour MFA/CSP/`gdprDeletedAt`
+  dans le gap-matrix (§ "Conformité RGPD/AI Act/accessibilité 'prouvée'").
+- Pas d'AIPD (analyse d'impact), pas de gestion de consentement
+  versionnée, pas de packs pays : volontairement hors scope de cette
+  passe, cohérent avec le gap-matrix qui les distingue du registre
+  lui-même (CORE-16..21 regroupe plusieurs chantiers distincts).
+- Suppression autorisée uniquement en `DRAFT` : un traitement déjà publié
+  ou archivé fait partie de la trace de conformité et ne doit plus
+  pouvoir disparaître — seule l'archive (définitive) permet de
+  "retirer" un traitement actif.
+
+**Vérification complète effectuée** (même discipline que les chantiers
+précédents) :
+
+- `npx tsc --noEmit` : 0 erreur.
+- `npx eslint . --max-warnings=0` : 0 warning, sur tout le dépôt.
+- `npx vitest run` : **196/196** (178 + 18 nouveaux : 11 tests unitaires
+  sur `lib/gdpr.ts`, 4 tests d'intégration Prisma réels — dont le refus
+  de supprimer une organisation tant qu'un traitement lui est rattaché
+  (contrainte de clé étrangère), confirmant au passage pourquoi
+  `cleanupOrgByName` doit nettoyer cette table avant `organization.delete()`
+  — et 3 tests supplémentaires migrés sans changement).
+- `npm run build` : vert, nouvelles routes `/gdpr/register`,
+  `/gdpr/register/new`, `/gdpr/register/[id]` compilées sans erreur.
+- `npx playwright test` : **12/12** (11 + 1 nouveau spec
+  `gdpr-register.spec.ts`), suite complète rejouée sans régression :
+  création d'un traitement en brouillon, refus de publication tant que
+  les mentions obligatoires manquent (message exact vérifié), publication
+  une fois complet, archivage, puis vérification API directe (409) que
+  réactiver un traitement archivé est refusé même en contournant l'UI.
+- Migration `20261219002750_p1_gdpr_processing_activity` validée par
+  rejeu complet des 19 migrations précédentes sur une base jetable, puis
+  application du script `neon_migration_gdpr.sql` final (avec
+  l'enregistrement correct dans `_prisma_migrations`), confirmée par
+  `prisma migrate status` → "Database schema is up to date!" avant
+  suppression de la base jetable.
+
+**Honnêteté sur l'état réel de la fonctionnalité** : comme pour PRE-F03,
+ce code est poussé **uniquement** sur la branche de développement
+(`claude/preuvia-duerp-saas-build-3h6emb`, dépôt BMANGA) et **pas** sur
+`main` de Preuvia-360, pour la même raison de sécurité (changement de
+schéma nécessitant une migration Neon que seul Bertrand peut exécuter,
+pendant qu'il n'est pas disponible pour réagir en cas de problème). Les
+deux scripts SQL en attente (`neon_migration_investigation.sql` et
+`neon_migration_gdpr.sql`) lui ont été envoyés directement en fichiers
+dès leur validation, pour qu'ils soient prêts à son réveil. Rien de ce
+chantier n'est vérifié en navigateur réel ni en production — voir
+`docs/HANDOFF.md` pour les étapes exactes de mise en production.
 
 ## Résumé exécutif (nuit du 18 au 19/12/2026, 7e passe) — PRE-F03 Safety : enquête formelle (`Investigation`), travail autonome
 

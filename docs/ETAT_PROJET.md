@@ -4,7 +4,7 @@ Point d'entrée court. Pour le détail, voir `docs/STATUS.md` (historique
 complet des phases) et `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` (écart code
 vs cahier des charges PREUVIA 360).
 
-## Ce qui existe réellement aujourd'hui (mise à jour 2026-12-18/19, PRE-F03 Safety — enquête formelle)
+## Ce qui existe réellement aujourd'hui (mise à jour 2026-12-19, registre RGPD des traitements)
 
 - Un seul produit en code : **PREUVIA DUERP** (Next.js 15 / Prisma /
   PostgreSQL / NextAuth v5), déployé sur Vercel (projet `preuvia-360`,
@@ -92,6 +92,21 @@ vs cahier des charges PREUVIA 360).
   build + `audit-ci` verts ; migration testée par rejeu complet des 18
   migrations précédentes sur une base jetable avant préparation du
   script Neon.
+- **Registre des traitements RGPD (art. 30, CORE-16..21) construit,
+  testé et poussé sur la branche de développement, non encore déployé en
+  production** (deuxième chantier de la même nuit autonome du 18 au
+  19/12, voir DEC-13 ci-dessous pour l'action restante) : modèle
+  `ProcessingActivity`, cycle `DRAFT → ACTIVE → ARCHIVED` (archivage
+  définitif, retour à brouillon interdit une fois publié), publication
+  refusée tant que les mentions obligatoires de l'art. 30 ne sont pas
+  renseignées (finalité, personnes concernées, catégories de données,
+  durée de conservation, garanties pour tout transfert hors UE). UI
+  dédiée `/gdpr/register`, réservée à ORG_ADMIN. Le contenu juridique
+  reste entièrement sous la responsabilité de l'organisation — PREUVIA
+  structure et trace le registre, ne garantit pas sa conformité. 196
+  tests (dont 18 nouveaux) + 12/12 E2E + build verts ; migration testée
+  par rejeu complet des 19 migrations précédentes sur une base jetable
+  avant préparation du script Neon.
 - Aucune des briques transverses internationales (INT-xx, AGT-xx, AUD-xx),
   aucun agent IA (PRE-F16 — volontairement désactivé, règle non
   négociable du projet), aucun des référentiels CHBIE/SEFGIE/USREF.
@@ -131,19 +146,29 @@ plusieurs itérations successives (Skills, Analytics, socle sécurité).
   hébergement des données, budget, SLA, politique d'archivage, support)
   — jamais tranchées, toujours en attente.
 - **DEC-12 (action, pas une décision)** : exécuter le script
-  `neon_migration_investigation.sql` (envoyé séparément dans le chat,
+  `neon_migration_investigation.sql` (envoyé en fichier dans le chat,
   déjà testé par rejeu complet sur une base jetable) dans Neon → SQL
   Editor avant de pousser la branche de développement vers `main`
   (Preuvia-360). Il crée uniquement la table `investigations` et deux
   types enum — aucune table existante n'est touchée. **Tant que ce
   script n'a pas été exécuté, ne pas déployer ce code en production** :
   l'application lirait/écrirait sur une table qui n'existe pas encore.
+- **DEC-13 (action, pas une décision)** : exécuter le script
+  `neon_migration_gdpr.sql` (envoyé en fichier dans le chat, déjà testé
+  par rejeu complet sur une base jetable) dans Neon → SQL Editor, dans le
+  même lot que DEC-12, avant de pousser la branche de développement vers
+  `main`. Il crée uniquement la table `processing_activities` et deux
+  types enum — aucune table existante n'est touchée. Les deux scripts
+  (DEC-12 et DEC-13) sont indépendants et peuvent s'exécuter dans
+  n'importe quel ordre, mais **tant qu'ils n'ont pas tous les deux été
+  exécutés, ne pas déployer la branche de développement en production**.
 
 ## Prochain jalon
 
-Exécuter le script Neon pour `investigations` (DEC-12 ci-dessus), déployer
-la branche de développement vers `main` (Preuvia-360) et vérifier en
-navigateur réel qu'une enquête peut être ouverte/clôturée depuis
-`/incidents/[id]` en production. Puis reprendre le gap-matrix pour décider
-du prochain chantier (candidat déjà identifié : registre RGPD formel,
-CORE-16..21).
+Exécuter les deux scripts Neon en attente (DEC-12 `investigations` et
+DEC-13 `processing_activities`), déployer la branche de développement
+vers `main` (Preuvia-360) et vérifier en navigateur réel : (1) qu'une
+enquête peut être ouverte/clôturée depuis `/incidents/[id]`, et (2)
+qu'un traitement peut être créé/publié/archivé depuis `/gdpr/register`,
+tous les deux en production. Puis reprendre le gap-matrix pour décider
+du chantier suivant.
