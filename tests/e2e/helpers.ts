@@ -243,6 +243,11 @@ export async function cleanupOrgByName(orgNamePrefix: string): Promise<void> {
     // sont en SET NULL, donc leur ordre de suppression respectif importe
     // peu ici.
     await e2eDb.safetyObservation.deleteMany({ where: { organizationId: org.id } });
+    // ChemicalProduct référence Organization directement : à supprimer
+    // avant elle. Ses enfants (SafetyDataSheet, ExposureAssessment,
+    // SubstitutionReview) sont en cascade depuis ChemicalProduct, donc ils
+    // disparaissent automatiquement ici.
+    await e2eDb.chemicalProduct.deleteMany({ where: { organizationId: org.id } });
     // WorkUnit référencé par Risk (déjà supprimé ci-dessus) et par Site :
     // à supprimer avant Site/Organization.
     await e2eDb.workUnit.deleteMany({ where: { organizationId: org.id } });

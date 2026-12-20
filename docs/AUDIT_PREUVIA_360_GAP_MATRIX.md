@@ -81,7 +81,7 @@ servir de fondation aux modules P1 qui manquent, sans tout reconstruire.
 | PRE-F09 | Skills — Compétences et habilitations | P2 | ✅ | `Skill`/`JobRequirement`/`WorkerSkill` (modèle de données structuré), workflow de validation par un validateur distinct du déclarant (testé E2E navigateur réel : auto-validation techniquement impossible même avec les droits suffisants), UI `/skills`. | Alertes d'expiration automatisées (champ de date présent, pas de notification planifiée). |
 | PRE-F10 | ESG — Performance ESG, RSE et carbone | P3 | 🟡 | `ESGIndicator` (catégorie/cible/réel/année). UI `/esg`. | Pas de moteur de calcul carbone (`emission_factor`, `carbon_inventory`), pas de facteurs versionnés par source/année/géographie, pas de gestion de la matérialité. |
 | PRE-F11 | Evidence — Documentation et preuves | P1 | 🟡 | `Document`, `Evidence` (liens polymorphes vers DUERP/action/incident/audit/EPI/vérification/obligation). **2026-12-16** : verrouillage réel d'une version approuvée — `PATCH` refuse (409) toute modification de contenu ou transition de statut hors ARCHIVED/OBSOLETE dès que `status === "APPROVED"` ; seule évolution possible via `POST /api/documents/[id]/revise` (nouvelle version DRAFT liée par `previousVersionId`, même schéma que DUERP) — testé et vérifié en navigateur réel. UI `/documents`. | Pas d'empreinte SHA-256 (pas de stockage objet réel aujourd'hui — `fileUrl` est une URL externe non hébergée, calculer un hash obligerait à télécharger une URL fournie par le client : risque SSRF non souhaité sans architecture de stockage dédiée), pas de stockage objet privé avec accès signé court, pas de règle de rétention par classe. |
-| PRE-F12 | Chemical — Risques chimiques et FDS | P2 | ⛔ | Rien. | Tout : inventaire produits, FDS versionnées, évaluation d'exposition, recherche de substitution. |
+| PRE-F12 | Chemical — Risques chimiques et FDS | P2 | 🟡 | Inventaire produits, FDS versionnées avec supersession, évaluation d'exposition, revue de substitution avec verrou de passage à SUBSTITUTED. Construit, testé, **non encore déployé en production** (voir §5septies). | Déploiement (script Neon prêt, en attente de Bertrand). |
 | PRE-F13 | Assets — Équipements, maintenance et contrôles | P2 | 🟡 | `EPIItem`, `PeriodicVerification` couvrent un sous-ensemble (EPI/vérifications périodiques). UI `/epi`. | Pas de gestion d'actifs généraliste (`asset`/`inspection_rule`/`maintenance_order`), pas de QR code terrain, pas de mise hors service tracée. |
 | PRE-F14 | Contractors — Sous-traitants et permis de travail | P2 | ✅ | `ExternalCompany`, `PreventionPlan`, `WorkPermit` avec cycle de vie complet (DRAFT→ISSUED→SUSPENDED→ISSUED→CLOSED), testé, vérifié en navigateur réel (Phase 5). UI `/external-companies`. | Protocoles de chargement/déchargement (aucun modèle), signature électronique réelle (attestation déclarative uniquement). |
 | PRE-F15 | Crisis — Urgences et continuité | P3 | ⛔ | Rien. | Tout : plans d'urgence, annuaire de crise, exercices, journal d'activation, alertes redondantes. |
@@ -168,18 +168,25 @@ Les quatre chantiers (§5ter à §5sexies) sont désormais **tous vérifiés
 en production et définitivement clos** le 2026-12-20 — le registre
 RGPD et l'AIPD + consentement versionné après correction d'un incident
 (migration AIPD/consentement non réellement appliquée malgré un
-historique Neon trompeur — voir détail en §5quater). Pour la suite,
-dans l'esprit du lot **P1**
-du CDC (déjà la zone la plus avancée de ce dépôt), candidats réalistes
-par ordre d'effort croissant :
+historique Neon trompeur — voir détail en §5quater).
+
+Sur demande explicite de Bertrand le 2026-12-20 ("Module P2 et la
+suite... sans mon intervention"), le premier module P2 (**PRE-F12
+Chemical**, §5septies) a été construit, testé et poussé sur la branche
+de développement — **non encore déployé en production**, migration
+Neon prête et envoyée, en attente de Bertrand. Pour la suite, dans
+l'esprit du lot **P1** du CDC (déjà la zone la plus avancée de ce
+dépôt), candidats réalistes par ordre d'effort croissant :
 
 1. **Ne pas toucher à PRE-F16/AI tant que la Phase 7 reste désactivée** —
    règle absolue à ne jamais contourner, y compris sous la pression de ce
    nouveau cahier des charges.
-2. **Modules P2/P3 sans aucune base existante (Energy, Chemical, Crisis,
-   Marketplace, Partner avancé, Quality avancé)** : à traiter un par un,
-   sur demande explicite, chacun comme un mini-projet avec son propre
-   modèle de données — jamais en lot.
+2. **Autres modules P2/P3 sans aucune base existante (Energy, Crisis,
+   Marketplace, Partner avancé, Quality avancé — Chemical traité le
+   2026-12-20, voir §5septies)** : à traiter un par un, sur demande
+   explicite, chacun comme un mini-projet avec son propre modèle de
+   données — jamais en lot, et jamais un second en même temps que
+   Chemical tant qu'il n'est pas déployé et vérifié.
 3. **International (INT-xx, AGT-xx, AUD-xx, fiches pays)**, y compris
    les packs pays RGPD (CORE-21) : à ne pas entamer techniquement avant
    que le propriétaire ait tranché les décisions de la section 5 (pays
@@ -282,3 +289,49 @@ seconde version et confirmation que la première passe bien en
 "Remplacée". **Chantier définitivement clos.**
 
 Détail dans `docs/HANDOFF.md`.
+
+### 5septies. PRE-F12 Chemical — risques chimiques et FDS — construit, non encore déployé (2026-12-20)
+
+Premier module P2, sur demande explicite de Bertrand ("Module P2 et la
+suite. sans mon intervention car je vais m'absenter", puis choix
+explicite de "Chemical — Risques chimiques" parmi 4 candidats proposés).
+Même prudence délibérée que les quatre chantiers précédents : code
+poussé uniquement sur la branche de développement, jamais sur `main` de
+Preuvia-360, tant que la migration Neon correspondante n'a pas été
+appliquée par Bertrand lui-même.
+
+Construit : `ChemicalProduct` (inventaire par organisation/site, cycle
+`ACTIVE → SUBSTITUTED | WITHDRAWN` volontairement simple et définitif
+une fois sorti — même principe que `ProcessingActivity.ARCHIVED`),
+`SafetyDataSheet` (FDS versionnée par produit, supersession automatique
+de la version précédente à chaque dépôt — même principe que
+`ConsentVersion`), `ExposureAssessment` (évaluations d'exposition par
+voie : inhalation, contact cutané, ingestion, contact oculaire, autre),
+`SubstitutionReview` (revues de substitution, principe de l'art.
+R4412-66 du code du travail — alternatives envisagées, conclusion,
+justification). Règle métier centrale : un produit ne peut être marqué
+`SUBSTITUTED` que si au moins une revue de substitution a conclu
+explicitement à une substitution effective (`canMarkProductSubstituted`
+dans `lib/chemical.ts`) — une simple intention ("PLANNED") ou une
+impossibilité ne suffisent pas, exactement sur le modèle de
+`canActivateWithAipd` pour l'AIPD. Module RBAC `chemical` (mêmes seuils
+que `epi`/`environment` ; `validate` réservé à `ORG_ADMIN`). UI dédiée
+`/chemical`, `/chemical/new`, `/chemical/[id]`.
+
+256 tests (dont 19 nouveaux : 12 unitaires + 7 d'intégration Prisma) +
+1 scénario E2E Playwright couvrant le cycle complet (création, dépôt de
+deux versions de FDS avec supersession confirmée, ajout d'une évaluation
+d'exposition, verrou de passage à SUBSTITUTED testé explicitement avec
+une revue PLANNED insuffisante puis une revue SUBSTITUTED suffisante) +
+`tsc`/`eslint --max-warnings=0`/`npm run build` verts. Migration testée
+par rejeu complet des 22 migrations précédentes sur une base jetable,
+puis script `neon_migration_chemical.sql` construit à la main (mêmes
+contraintes, mêmes clés étrangères) et validé lui aussi sur une base
+jetable séparée (`prisma migrate status` confirme "Database schema is
+up to date!" après application manuelle) avant d'être envoyé à
+Bertrand.
+
+**Reste à faire, par Bertrand** : exécuter `neon_migration_chemical.sql`
+dans Neon → SQL Editor, vérifier le résultat réel (pas seulement
+l'historique — leçon tirée de l'incident du §5quater), puis autoriser
+explicitement la fusion de la branche de développement vers `main`.

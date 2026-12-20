@@ -1,6 +1,36 @@
 # HANDOFF.md — reprise de session
 
-Dernière session : nuit du 18 au 19/12/2026 — travail **autonome**
+## ⚠️ ACTION REQUISE À TON RETOUR
+
+Module **PRE-F12 Chemical — Risques chimiques et FDS** construit, testé
+et poussé sur la branche de développement (`SURESELL/BMANGA`,
+`claude/preuvia-duerp-saas-build-3h6emb`) pendant ton absence, sur ta
+demande explicite ("Module P2 et la suite. sans mon intervention car je
+vais m'absenter" → choix "Chemical — Risques chimiques"). **Pas encore
+déployé en production** — même procédure que les quatre chantiers
+précédents (DEC-12 à DEC-15) :
+
+1. Le script `neon_migration_chemical.sql` t'a déjà été envoyé (fichier
+   joint). Colle-le intégralement dans Neon → SQL Editor et vérifie
+   qu'il affiche bien "Statement executed successfully" jusqu'au COMMIT
+   final — **leçon de l'incident du 2026-12-20** : l'historique de
+   l'éditeur SQL peut laisser croire qu'un script a été exécuté alors
+   qu'il ne l'a pas été, vérifie toujours le résultat réel (ou demande à
+   Claude de vérifier par lecture directe) plutôt que l'historique seul.
+2. Dis-moi explicitement si je peux fusionner la branche de développement
+   vers `main` (Preuvia-360) pour déclencher le déploiement Vercel.
+3. Une fois déployé, teste en navigateur réel `/chemical` : créer un
+   produit, déposer une FDS (v1 puis v2 — la v1 doit passer en
+   "Remplacée"), ajouter une évaluation d'exposition, ajouter une revue
+   de substitution concluant à "Substitution planifiée" (le bouton
+   "Marquer substitué" doit rester désactivé), puis une revue concluant
+   à "Substitué" (le bouton doit alors se débloquer) et cliquer dessus.
+
+Détail complet dans `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` (§5septies).
+
+---
+
+Dernière session avant celle-ci : nuit du 18 au 19/12/2026 — travail **autonome**
 pendant que Bertrand dormait ("fais tout ce que tu peux en transversale
 sans ma présence pendant 8 heures"). Quatre chantiers réalisés dans la
 même nuit : PRE-F03 Safety (entité `Investigation`), le registre des
@@ -43,11 +73,12 @@ travail (DEC-09), PRE-F07 Audit, PRE-F17 `report_schedule`, PRE-F03
 consentement versionné sont tous **confirmés fonctionnels en
 production** — plus aucune action en attente sur ces sujets.
 
-**Prochaine étape** : aucun chantier n'est autorisable sans une
-nouvelle décision de Bertrand — pas de nouveau module P2/P3 sans sa
-demande explicite, international toujours bloqué par DEC-06 (non
-tranché), Phase 7/IA toujours désactivée. Attendre sa prochaine
-instruction.
+**Prochaine étape** : voir le bloc "⚠️ ACTION REQUISE À TON RETOUR"
+tout en haut de ce fichier (module Chemical en attente de déploiement).
+Une fois Chemical déployé et vérifié, aucun autre chantier n'est
+autorisable sans une nouvelle décision de Bertrand — pas de second
+module P2/P3 sans sa demande explicite, international toujours bloqué
+par DEC-06 (non tranché), Phase 7/IA toujours désactivée.
 
 ## PRE-F17 `report_schedule` : clos, y compris côté exploitation (2026-12-18)
 

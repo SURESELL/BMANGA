@@ -4,7 +4,7 @@ Point d'entrée court. Pour le détail, voir `docs/STATUS.md` (historique
 complet des phases) et `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` (écart code
 vs cahier des charges PREUVIA 360).
 
-## Ce qui existe réellement aujourd'hui (mise à jour 2026-12-19, AIPD + consentement versionné)
+## Ce qui existe réellement aujourd'hui (mise à jour 2026-12-20, module Chemical en cours)
 
 - Un seul produit en code : **PREUVIA DUERP** (Next.js 15 / Prisma /
   PostgreSQL / NextAuth v5), déployé sur Vercel (projet `preuvia-360`,
@@ -77,9 +77,8 @@ vs cahier des charges PREUVIA 360).
   tâche déclenchée manuellement a réellement délivré un e-mail, reçu et
   confirmé.
 - **PRE-F03 Safety — enquête formelle (`Investigation`) construite,
-  testée et poussée sur la branche de développement, non encore
-  déployée en production** (travail réalisé en autonomie pendant la nuit
-  du 18 au 19/12, voir DEC-12 ci-dessous pour l'action restante) :
+  déployée et vérifiée en navigateur réel en production par Bertrand**
+  (travail réalisé en autonomie pendant la nuit du 18 au 19/12) :
   entité dédiée avec son propre cycle de vie (OPEN → IN_PROGRESS →
   COMPLETED → CLOSED, jamais de retour en arrière), remplaçant pour les
   cas qui le justifient le simple champ texte `Incident.rootCauses` ;
@@ -93,9 +92,8 @@ vs cahier des charges PREUVIA 360).
   migrations précédentes sur une base jetable avant préparation du
   script Neon.
 - **Registre des traitements RGPD (art. 30, CORE-16..21) construit,
-  testé et poussé sur la branche de développement, non encore déployé en
-  production** (deuxième chantier de la même nuit autonome du 18 au
-  19/12, voir DEC-13 ci-dessous pour l'action restante) : modèle
+  déployé et vérifié en navigateur réel en production par Bertrand**
+  (deuxième chantier de la même nuit autonome du 18 au 19/12) : modèle
   `ProcessingActivity`, cycle `DRAFT → ACTIVE → ARCHIVED` (archivage
   définitif, retour à brouillon interdit une fois publié), publication
   refusée tant que les mentions obligatoires de l'art. 30 ne sont pas
@@ -108,10 +106,9 @@ vs cahier des charges PREUVIA 360).
   par rejeu complet des 19 migrations précédentes sur une base jetable
   avant préparation du script Neon.
 - **`safety_observation` (remontées terrain sans incident formel)
-  construit, testé et poussé sur la branche de développement, non
-  encore déployé en production** (troisième chantier de la même nuit
-  autonome du 18 au 19/12, voir DEC-14 ci-dessous pour l'action
-  restante) : modèle `SafetyObservation`, signalement possible
+  construit, déployé et vérifié en navigateur réel en production par
+  Bertrand** (troisième chantier de la même nuit autonome du 18 au
+  19/12) : modèle `SafetyObservation`, signalement possible
   anonymement (identité jamais enregistrée en base dans ce cas), cycle
   `OPEN → REVIEWED → CLOSED` avec une branche `ESCALATED` (création d'un
   vrai `Incident` lié, pas un simple changement de statut) accessible
@@ -120,11 +117,11 @@ vs cahier des charges PREUVIA 360).
   `SITE_MANAGER`+. 209 tests (dont 13 nouveaux) + 13/13 E2E + build
   verts ; migration testée par rejeu complet des 20 migrations
   précédentes sur une base jetable avant préparation du script Neon.
-- **AIPD (art. 35 RGPD) + consentement versionné construits, testés et
-  poussés sur la branche de développement, non encore déployés en
-  production** (quatrième et dernier chantier de la même nuit autonome
-  du 18 au 19/12, voir DEC-15 ci-dessous pour l'action restante) :
-  `ProcessingActivity.requiresAipd` (indicateur manuel, décision
+- **AIPD (art. 35 RGPD) + consentement versionné construits, déployés et
+  vérifiés en navigateur réel en production par Bertrand** (quatrième et
+  dernier chantier de la même nuit autonome du 18 au 19/12 — avec un
+  incident de migration manquante en cours de route, résolu le
+  2026-12-20, voir plus bas) : `ProcessingActivity.requiresAipd` (indicateur manuel, décision
   juridique du client — jamais déduit automatiquement) bloque la
   publication tant qu'une `DataProtectionImpactAssessment` validée
   n'existe pas pour ce traitement (cycle `DRAFT → VALIDATED`, définitif) ;
@@ -137,6 +134,21 @@ vs cahier des charges PREUVIA 360).
   E2E + build verts ; migration testée par rejeu complet des 21
   migrations précédentes sur une base jetable avant préparation du
   script Neon.
+- **PRE-F12 Chemical — risques chimiques et FDS construit, testé et
+  poussé sur la branche de développement, non encore déployé en
+  production** (premier module P2, demande explicite de Bertrand le
+  2026-12-20 : "Module P2 et la suite... sans mon intervention") :
+  `ChemicalProduct` (inventaire, cycle `ACTIVE → SUBSTITUTED | WITHDRAWN`,
+  définitif une fois sorti), `SafetyDataSheet` (FDS versionnée, même
+  principe de supersession que `ConsentVersion`), `ExposureAssessment`
+  (évaluations d'exposition par voie), `SubstitutionReview` (revues de
+  substitution, art. R4412-66 du code du travail). Passage au statut
+  SUBSTITUTED bloqué tant qu'aucune revue n'a conclu à une substitution
+  effective (`canMarkProductSubstituted`). UI dédiée `/chemical`,
+  `/chemical/new`, `/chemical/[id]`. 256 tests (dont 19 nouveaux) + E2E
+  + build verts ; migration testée par rejeu complet des 22 migrations
+  précédentes sur une base jetable avant préparation du script Neon
+  (déjà envoyé à Bertrand, en attente de son feu vert pour l'exécuter).
 - Aucune des briques transverses internationales (INT-xx, AGT-xx, AUD-xx),
   aucun agent IA (PRE-F16 — volontairement désactivé, règle non
   négociable du projet), aucun des référentiels CHBIE/SEFGIE/USREF.
@@ -202,27 +214,37 @@ plusieurs itérations successives (Skills, Analytics, socle sécurité).
   n'est pas validée, AIPD validée puis publication réussie, versions
   de consentement publiées/données/révoquées avec supersession
   confirmée.
-- **Reste à vérifier en navigateur, par Bertrand** : PRE-F03
-  Investigation (§5ter, `/incidents/[id]`) et SafetyObservation
-  (§5quinquies, `/safety-observations`).
+- ~~Reste à vérifier en navigateur, par Bertrand : PRE-F03 Investigation
+  (§5ter) et SafetyObservation (§5quinquies)~~ — **clos le 2026-12-20** :
+  Bertrand a confirmé en navigateur réel, en production, le cycle complet
+  d'une enquête (refus de clôture sans causes racines/conclusions, incident
+  passant en "En investigation") et le cycle complet d'une remontée
+  terrain (signalement anonyme, revue, escalade créant un vrai incident
+  lié). Les six chantiers ouverts les 18-19/12 (MFA, CAPA, contrat
+  d'export, unités de travail, audit, analytics) et les quatre chantiers
+  RGPD/sécurité/safety de la même nuit sont désormais **tous vérifiés en
+  production et définitivement clos**.
+- **DEC-16 (nouveau, 2026-12-20)** : script Neon du module Chemical
+  (`neon_migration_chemical.sql`) préparé, validé sur base jetable, et
+  déjà envoyé à Bertrand — en attente de son exécution dans Neon puis de
+  son autorisation explicite pour fusionner la branche de développement
+  vers `main` (même procédure que DEC-12 à DEC-15).
 
 ## Prochain jalon
 
-Vérification en navigateur réel, en production
-(https://preuvia-360.vercel.app), par Bertrand, des deux chantiers
-restants : (1) qu'une enquête peut être ouverte/clôturée depuis
-`/incidents/[id]` (refus de clôture sans causes racines/conclusions,
-puis incident passant en "En investigation"), et (2) qu'une remontée
-terrain peut être signalée anonymement puis escaladée vers un vrai
-incident depuis `/safety-observations`. Une fois cette vérification
-faite, mettre à jour le gap-matrix pour clore définitivement §5ter et
-§5quinquies — les quatre chantiers de la nuit du 18 au 19/12 seront
-alors tous définitivement clos.
+Exécution par Bertrand du script `neon_migration_chemical.sql` dans
+Neon → SQL Editor, puis vérification en navigateur réel du module
+Chemical (`/chemical`) en local ou après déploiement, puis autorisation
+explicite pour fusionner la branche de développement vers `main`
+(Preuvia-360) — même procédure déjà suivie pour les quatre chantiers
+précédents.
 
-Après cette vérification, il n'y a plus de chantier autorisable sans
-nouvelle décision de Bertrand : pas de nouveau module P2/P3 sans
-demande explicite (règle du projet), international toujours bloqué
-par DEC-06, Phase 7/IA toujours désactivée. En attendant son retour,
+En l'absence de nouvelle instruction de Bertrand après Chemical, il n'y
+a plus de chantier autorisable sans nouvelle décision de sa part : pas
+de second module P2/P3 sans demande explicite (règle du projet,
+rappelée dans la directive donnée pour ce module), international
+toujours bloqué par DEC-06, Phase 7/IA toujours désactivée. En attendant
+son retour,
 seules des tâches d'entretien sans risque (documentation, vérifications
 locales) sont poursuivies, par souci d'économie de budget pour finaliser
 le projet ce mois-ci.

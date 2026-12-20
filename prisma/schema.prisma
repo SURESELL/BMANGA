@@ -222,76 +222,77 @@ enum WorkerSkillStatus {
 // ─────────────────────────────────────────────
 
 model Organization {
-  id               String    @id @default(cuid())
-  name             String
-  slug             String    @unique
-  siret            String?
-  naf              String?
-  address          String?
-  city             String?
-  postalCode       String?
-  country          String    @default("FR")
-  phone            String?
-  email            String?
-  website          String?
-  logoUrl          String?
-  sector           String?
-  employeeCount    Int?
+  id                   String    @id @default(cuid())
+  name                 String
+  slug                 String    @unique
+  siret                String?
+  naf                  String?
+  address              String?
+  city                 String?
+  postalCode           String?
+  country              String    @default("FR")
+  phone                String?
+  email                String?
+  website              String?
+  logoUrl              String?
+  sector               String?
+  employeeCount        Int?
   // Traçabilité de l'import Sirene (PRODUCT_SPEC.md 6.3) : source, date de
   // récupération, et confirmation humaine explicite avant enregistrement.
-  siretSource      String?
-  siretFetchedAt   DateTime?
-  siretConfirmedBy String?
-  siretConfirmedAt DateTime?
+  siretSource          String?
+  siretFetchedAt       DateTime?
+  siretConfirmedBy     String?
+  siretConfirmedAt     DateTime?
   // "first_value_achieved" du parcours témoin (CDC PREUVIA 360 V2.2) : posé
   // une seule fois, à la première confirmation complète d'un export DUERP
   // réussi pour cette organisation — jamais sur un export partiel/échoué.
   firstValueAchievedAt DateTime?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
-  deletedAt        DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  deletedAt            DateTime?
 
   // Relations
-  users            User[]
-  sites            Site[]
-  workUnits        WorkUnit[]
-  risks            Risk[]
-  duerps           DUERP[]
-  actionPlans      ActionPlan[]
-  incidents        Incident[]
-  investigations   Investigation[]
+  users                User[]
+  sites                Site[]
+  workUnits            WorkUnit[]
+  risks                Risk[]
+  duerps               DUERP[]
+  actionPlans          ActionPlan[]
+  incidents            Incident[]
+  investigations       Investigation[]
   processingActivities ProcessingActivity[]
-  safetyObservations SafetyObservation[]
-  documents        Document[]
-  trainings        TrainingCourse[]
-  sessions         TrainingSession[]
-  audits           Audit[]
-  auditPrograms    AuditProgram[]
-  regulations      Regulation[]
-  haccp            HACCPPlan[]
-  envAspects       EnvironmentalAspect[]
-  icpeItems        ICPEItem[]
-  tmdItems         TMDItem[]
-  esgIndicators    ESGIndicator[]
-  subscription     Subscription?
-  invoices         Invoice[]
-  notifications    Notification[]
-  auditLogs        AuditLog[]
-  supportTickets   SupportTicket[]
-  epiItems         EPIItem[]
-  verifications    PeriodicVerification[]
-  consultantAccess ConsultantClientAccess[]
-  externalCompanies ExternalCompany[]
-  preventionPlans   PreventionPlan[]
-  workPermits       WorkPermit[]
-  jobRiskSheets       JobRiskSheet[]
+  safetyObservations   SafetyObservation[]
+  chemicalProducts     ChemicalProduct[]
+  documents            Document[]
+  trainings            TrainingCourse[]
+  sessions             TrainingSession[]
+  audits               Audit[]
+  auditPrograms        AuditProgram[]
+  regulations          Regulation[]
+  haccp                HACCPPlan[]
+  envAspects           EnvironmentalAspect[]
+  icpeItems            ICPEItem[]
+  tmdItems             TMDItem[]
+  esgIndicators        ESGIndicator[]
+  subscription         Subscription?
+  invoices             Invoice[]
+  notifications        Notification[]
+  auditLogs            AuditLog[]
+  supportTickets       SupportTicket[]
+  epiItems             EPIItem[]
+  verifications        PeriodicVerification[]
+  consultantAccess     ConsultantClientAccess[]
+  externalCompanies    ExternalCompany[]
+  preventionPlans      PreventionPlan[]
+  workPermits          WorkPermit[]
+  jobRiskSheets        JobRiskSheet[]
   safetyCommunications SafetyCommunication[]
-  skills              Skill[]
-  jobRequirements     JobRequirement[]
-  workerSkills        WorkerSkill[]
-  metricDefinitions   MetricDefinition[]
-  metricSnapshots     MetricSnapshot[]
-  reportSchedule      ReportSchedule?
+  skills               Skill[]
+  jobRequirements      JobRequirement[]
+  workerSkills         WorkerSkill[]
+  metricDefinitions    MetricDefinition[]
+  metricSnapshots      MetricSnapshot[]
+  reportSchedule       ReportSchedule?
 
   @@map("organizations")
 }
@@ -310,19 +311,20 @@ model Site {
   updatedAt      DateTime  @updatedAt
   deletedAt      DateTime?
 
-  organization  Organization           @relation(fields: [organizationId], references: [id])
-  workUnits     WorkUnit[]
-  risks         Risk[]
-  incidents     Incident[]
-  audits        Audit[]
-  users         User[]                 @relation("UserSites")
-  epiItems      EPIItem[]
-  verifications PeriodicVerification[]
-  preventionPlans PreventionPlan[]
-  workPermits     WorkPermit[]
-  jobRiskSheets       JobRiskSheet[]
+  organization         Organization           @relation(fields: [organizationId], references: [id])
+  workUnits            WorkUnit[]
+  risks                Risk[]
+  incidents            Incident[]
+  audits               Audit[]
+  users                User[]                 @relation("UserSites")
+  epiItems             EPIItem[]
+  verifications        PeriodicVerification[]
+  preventionPlans      PreventionPlan[]
+  workPermits          WorkPermit[]
+  jobRiskSheets        JobRiskSheet[]
   safetyCommunications SafetyCommunication[]
-  safetyObservations SafetyObservation[]
+  safetyObservations   SafetyObservation[]
+  chemicalProducts     ChemicalProduct[]
 
   @@map("sites")
 }
@@ -429,30 +431,32 @@ model User {
   mfaSecret      String?
   mfaBackupCodes String[] @default([])
 
-  organization         Organization?         @relation(fields: [organizationId], references: [id])
-  consultancyWorkspace ConsultancyWorkspace? @relation(fields: [consultancyWorkspaceId], references: [id])
-  sites                Site[]                @relation("UserSites")
-  accounts             Account[]
-  sessions             Session[]
-  permissions          UserPermission[]
-  auditLogs            AuditLog[]            @relation("UserAuditLogs")
-  trainingSessions     TrainingEnrollment[]
-  trainingSessionsLed  TrainingSession[]     @relation("SessionTrainer")
-  certificates         Certificate[]
-  incidentsReported    Incident[]            @relation("IncidentReporter")
-  investigationsLed    Investigation[]       @relation("InvestigationLead")
-  safetyObservationsReported SafetyObservation[] @relation("SafetyObservationReporter")
-  safetyObservationsReviewed SafetyObservation[] @relation("SafetyObservationReviewer")
-  actionPlansOwned     ActionPlan[]          @relation("ActionPlanOwner")
-  notifications        Notification[]
-  passwordResetTokens  PasswordResetToken[]
-  workerSkills         WorkerSkill[] @relation("WorkerSkillUser")
-  workerSkillsCreated  WorkerSkill[] @relation("WorkerSkillCreator")
-  workerSkillsValidated WorkerSkill[] @relation("WorkerSkillValidator")
-  capaActionsOwned      CapaAction[]  @relation("CapaActionOwner")
-  ncEffectivenessReviews NonConformity[] @relation("NCEffectivenessReviewer")
-  metricSnapshotsComputed MetricSnapshot[] @relation("MetricSnapshotComputedBy")
-  consentRecords          ConsentRecord[]
+  organization                Organization?         @relation(fields: [organizationId], references: [id])
+  consultancyWorkspace        ConsultancyWorkspace? @relation(fields: [consultancyWorkspaceId], references: [id])
+  sites                       Site[]                @relation("UserSites")
+  accounts                    Account[]
+  sessions                    Session[]
+  permissions                 UserPermission[]
+  auditLogs                   AuditLog[]            @relation("UserAuditLogs")
+  trainingSessions            TrainingEnrollment[]
+  trainingSessionsLed         TrainingSession[]     @relation("SessionTrainer")
+  certificates                Certificate[]
+  incidentsReported           Incident[]            @relation("IncidentReporter")
+  investigationsLed           Investigation[]       @relation("InvestigationLead")
+  safetyObservationsReported  SafetyObservation[]   @relation("SafetyObservationReporter")
+  safetyObservationsReviewed  SafetyObservation[]   @relation("SafetyObservationReviewer")
+  exposureAssessmentsAssessed ExposureAssessment[]  @relation("ExposureAssessmentAssessor")
+  substitutionReviewsLed      SubstitutionReview[]  @relation("SubstitutionReviewer")
+  actionPlansOwned            ActionPlan[]          @relation("ActionPlanOwner")
+  notifications               Notification[]
+  passwordResetTokens         PasswordResetToken[]
+  workerSkills                WorkerSkill[]         @relation("WorkerSkillUser")
+  workerSkillsCreated         WorkerSkill[]         @relation("WorkerSkillCreator")
+  workerSkillsValidated       WorkerSkill[]         @relation("WorkerSkillValidator")
+  capaActionsOwned            CapaAction[]          @relation("CapaActionOwner")
+  ncEffectivenessReviews      NonConformity[]       @relation("NCEffectivenessReviewer")
+  metricSnapshotsComputed     MetricSnapshot[]      @relation("MetricSnapshotComputedBy")
+  consentRecords              ConsentRecord[]
 
   @@map("users")
 }
@@ -686,12 +690,12 @@ model Incident {
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 
-  organization   Organization     @relation(fields: [organizationId], references: [id])
-  site           Site?            @relation(fields: [siteId], references: [id])
-  reporter       User?            @relation("IncidentReporter", fields: [reporterId], references: [id])
-  actionPlans    ActionPlan[]
-  evidences      Evidence[]
-  investigations Investigation[]
+  organization              Organization        @relation(fields: [organizationId], references: [id])
+  site                      Site?               @relation(fields: [siteId], references: [id])
+  reporter                  User?               @relation("IncidentReporter", fields: [reporterId], references: [id])
+  actionPlans               ActionPlan[]
+  evidences                 Evidence[]
+  investigations            Investigation[]
   escalatedFromObservations SafetyObservation[]
 
   @@map("incidents")
@@ -718,13 +722,13 @@ enum InvestigationMethod {
 }
 
 model Investigation {
-  id                  String               @id @default(cuid())
+  id                  String              @id @default(cuid())
   incidentId          String
   organizationId      String
-  method              InvestigationMethod  @default(OTHER)
-  status              InvestigationStatus  @default(OPEN)
+  method              InvestigationMethod @default(OTHER)
+  status              InvestigationStatus @default(OPEN)
   leadInvestigatorId  String?
-  startedAt           DateTime             @default(now())
+  startedAt           DateTime            @default(now())
   targetDate          DateTime?
   findings            String?
   rootCauses          String?
@@ -732,8 +736,8 @@ model Investigation {
   completedAt         DateTime?
   closedAt            DateTime?
   createdBy           String?
-  createdAt           DateTime             @default(now())
-  updatedAt           DateTime             @updatedAt
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
 
   incident         Incident     @relation(fields: [incidentId], references: [id], onDelete: Cascade)
   organization     Organization @relation(fields: [organizationId], references: [id])
@@ -763,30 +767,30 @@ enum ProcessingActivityStatus {
 // modèle ne fait que structurer et tracer ce registre, pas en garantir
 // la conformité.
 model ProcessingActivity {
-  id                     String                    @id @default(cuid())
-  organizationId         String
-  name                   String
-  purpose                String?
-  legalBasis             ProcessingLegalBasis?
-  dataSubjectCategories  String?
-  dataCategories         String[]                  @default([])
-  recipients             String[]                  @default([])
-  retentionPeriod        String?
-  securityMeasures       String?
-  crossBorderTransfer    Boolean                   @default(false)
-  transferCountries      String[]                  @default([])
-  transferSafeguards     String?
-  status                 ProcessingActivityStatus  @default(DRAFT)
-  requiresAipd           Boolean                   @default(false)
-  activatedAt            DateTime?
-  archivedAt             DateTime?
-  reviewedAt             DateTime?
-  reviewedBy             String?
-  createdBy              String?
-  createdAt              DateTime                  @default(now())
-  updatedAt              DateTime                  @updatedAt
+  id                    String                   @id @default(cuid())
+  organizationId        String
+  name                  String
+  purpose               String?
+  legalBasis            ProcessingLegalBasis?
+  dataSubjectCategories String?
+  dataCategories        String[]                 @default([])
+  recipients            String[]                 @default([])
+  retentionPeriod       String?
+  securityMeasures      String?
+  crossBorderTransfer   Boolean                  @default(false)
+  transferCountries     String[]                 @default([])
+  transferSafeguards    String?
+  status                ProcessingActivityStatus @default(DRAFT)
+  requiresAipd          Boolean                  @default(false)
+  activatedAt           DateTime?
+  archivedAt            DateTime?
+  reviewedAt            DateTime?
+  reviewedBy            String?
+  createdBy             String?
+  createdAt             DateTime                 @default(now())
+  updatedAt             DateTime                 @updatedAt
 
-  organization    Organization                     @relation(fields: [organizationId], references: [id])
+  organization    Organization                    @relation(fields: [organizationId], references: [id])
   aipd            DataProtectionImpactAssessment?
   consentVersions ConsentVersion[]
 
@@ -834,18 +838,18 @@ model DataProtectionImpactAssessment {
 // clôture (supersededAt) la précédente. Les enregistrements de consentement
 // passés restent attachés à la version qu'ils concernaient, pour la preuve.
 model ConsentVersion {
-  id                    String    @id @default(cuid())
-  processingActivityId  String
-  version               Int
-  title                 String
-  content               String
-  publishedAt           DateTime  @default(now())
-  supersededAt          DateTime?
-  createdBy             String?
-  createdAt             DateTime  @default(now())
+  id                   String    @id @default(cuid())
+  processingActivityId String
+  version              Int
+  title                String
+  content              String
+  publishedAt          DateTime  @default(now())
+  supersededAt         DateTime?
+  createdBy            String?
+  createdAt            DateTime  @default(now())
 
   processingActivity ProcessingActivity @relation(fields: [processingActivityId], references: [id], onDelete: Cascade)
-  consentRecords      ConsentRecord[]
+  consentRecords     ConsentRecord[]
 
   @@unique([processingActivityId, version])
   @@map("consent_versions")
@@ -886,13 +890,13 @@ enum SafetyObservationStatus {
 // d'accident/presque-accident. Un responsable peut l'escalader vers un
 // vrai Incident si la situation le justifie.
 model SafetyObservation {
-  id                  String                     @id @default(cuid())
+  id                  String                    @id @default(cuid())
   organizationId      String
   siteId              String?
   reportedById        String?
-  anonymous           Boolean                    @default(false)
-  category            SafetyObservationCategory  @default(OTHER)
-  status              SafetyObservationStatus    @default(OPEN)
+  anonymous           Boolean                   @default(false)
+  category            SafetyObservationCategory @default(OTHER)
+  status              SafetyObservationStatus   @default(OPEN)
   description         String
   location            String?
   reviewedById        String?
@@ -900,8 +904,8 @@ model SafetyObservation {
   reviewComment       String?
   escalatedIncidentId String?
   closedAt            DateTime?
-  createdAt           DateTime                   @default(now())
-  updatedAt           DateTime                   @updatedAt
+  createdAt           DateTime                  @default(now())
+  updatedAt           DateTime                  @updatedAt
 
   organization      Organization @relation(fields: [organizationId], references: [id])
   site              Site?        @relation(fields: [siteId], references: [id])
@@ -910,6 +914,133 @@ model SafetyObservation {
   escalatedIncident Incident?    @relation(fields: [escalatedIncidentId], references: [id])
 
   @@map("safety_observations")
+}
+
+// ─────────────────────────────────────────────
+// RISQUE CHIMIQUE / FDS
+// ─────────────────────────────────────────────
+
+enum ChemicalProductStatus {
+  ACTIVE
+  SUBSTITUTED
+  WITHDRAWN
+}
+
+enum ChemicalPhysicalState {
+  SOLID
+  LIQUID
+  GAS
+  AEROSOL
+  OTHER
+}
+
+model ChemicalProduct {
+  id               String                @id @default(cuid())
+  organizationId   String
+  siteId           String?
+  name             String
+  casNumber        String?
+  supplier         String?
+  physicalState    ChemicalPhysicalState @default(OTHER)
+  hazardStatements String[]              @default([])
+  quantity         Float?
+  quantityUnit     String?
+  storageLocation  String?
+  status           ChemicalProductStatus @default(ACTIVE)
+  createdBy        String?
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  organization        Organization         @relation(fields: [organizationId], references: [id])
+  site                Site?                @relation(fields: [siteId], references: [id])
+  safetyDataSheets    SafetyDataSheet[]
+  exposureAssessments ExposureAssessment[]
+  substitutionReviews SubstitutionReview[]
+
+  @@map("chemical_products")
+}
+
+// Fiche de données de sécurité (FDS) versionnée : chaque dépôt d'une
+// nouvelle fiche clôture (supersededAt) la précédente — même principe que
+// ConsentVersion pour le RGPD. Les anciennes fiches restent consultables
+// comme preuve de ce qui était en vigueur à une date donnée.
+model SafetyDataSheet {
+  id                String    @id @default(cuid())
+  chemicalProductId String
+  version           Int
+  fileUrl           String
+  fileSize          Int?
+  mimeType          String?
+  issueDate         DateTime?
+  language          String    @default("fr")
+  publishedAt       DateTime  @default(now())
+  supersededAt      DateTime?
+  createdBy         String?
+  createdAt         DateTime  @default(now())
+
+  chemicalProduct ChemicalProduct @relation(fields: [chemicalProductId], references: [id], onDelete: Cascade)
+
+  @@unique([chemicalProductId, version])
+  @@map("safety_data_sheets")
+}
+
+enum ExposureRoute {
+  INHALATION
+  SKIN_CONTACT
+  INGESTION
+  EYE_CONTACT
+  OTHER
+}
+
+enum ChemicalRiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+model ExposureAssessment {
+  id                  String            @id @default(cuid())
+  chemicalProductId   String
+  assessedById        String?
+  assessmentDate      DateTime          @default(now())
+  exposureRoute       ExposureRoute     @default(OTHER)
+  exposedWorkersCount Int?
+  controlMeasures     String?
+  riskLevel           ChemicalRiskLevel @default(MEDIUM)
+  notes               String?
+  createdAt           DateTime          @default(now())
+
+  chemicalProduct ChemicalProduct @relation(fields: [chemicalProductId], references: [id], onDelete: Cascade)
+  assessedBy      User?           @relation("ExposureAssessmentAssessor", fields: [assessedById], references: [id])
+
+  @@map("exposure_assessments")
+}
+
+enum SubstitutionConclusion {
+  NOT_POSSIBLE
+  PLANNED
+  SUBSTITUTED
+}
+
+// Revue de substitution (principe de substitution, art. R4412-66 du code
+// du travail) : documente la recherche d'une alternative moins dangereuse.
+// Seule une revue concluant à SUBSTITUTED autorise à faire passer le
+// produit concerné au statut SUBSTITUTED (voir lib/chemical.ts).
+model SubstitutionReview {
+  id                     String                 @id @default(cuid())
+  chemicalProductId      String
+  reviewedById           String?
+  reviewDate             DateTime               @default(now())
+  alternativesConsidered String?
+  conclusion             SubstitutionConclusion @default(NOT_POSSIBLE)
+  substituteProduct      String?
+  justification          String?
+  createdAt              DateTime               @default(now())
+
+  chemicalProduct ChemicalProduct @relation(fields: [chemicalProductId], references: [id], onDelete: Cascade)
+  reviewedBy      User?           @relation("SubstitutionReviewer", fields: [reviewedById], references: [id])
+
+  @@map("substitution_reviews")
 }
 
 // ─────────────────────────────────────────────
@@ -968,18 +1099,18 @@ model PeriodicVerification {
 // ─────────────────────────────────────────────
 
 model ExternalCompany {
-  id                   String    @id @default(cuid())
-  organizationId       String
-  name                 String
-  siret                String?
-  activity             String?
-  contactName          String?
-  contactEmail         String?
-  contactPhone         String?
-  insuranceValidUntil  DateTime?
-  notes                String?
-  createdAt            DateTime  @default(now())
-  updatedAt            DateTime  @updatedAt
+  id                  String    @id @default(cuid())
+  organizationId      String
+  name                String
+  siret               String?
+  activity            String?
+  contactName         String?
+  contactEmail        String?
+  contactPhone        String?
+  insuranceValidUntil DateTime?
+  notes               String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   organization    Organization     @relation(fields: [organizationId], references: [id])
   preventionPlans PreventionPlan[]
@@ -989,21 +1120,21 @@ model ExternalCompany {
 }
 
 model PreventionPlan {
-  id                String                @id @default(cuid())
+  id                String               @id @default(cuid())
   organizationId    String
   externalCompanyId String
   siteId            String?
   title             String
-  status            PreventionPlanStatus  @default(DRAFT)
+  status            PreventionPlanStatus @default(DRAFT)
   startDate         DateTime
   endDate           DateTime?
   risksDescription  String?
-  signedByClient    Boolean               @default(false)
+  signedByClient    Boolean              @default(false)
   signedByClientAt  DateTime?
-  signedByCompany   Boolean               @default(false)
+  signedByCompany   Boolean              @default(false)
   signedByCompanyAt DateTime?
-  createdAt         DateTime              @default(now())
-  updatedAt         DateTime              @updatedAt
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
 
   organization    Organization    @relation(fields: [organizationId], references: [id])
   externalCompany ExternalCompany @relation(fields: [externalCompanyId], references: [id])
@@ -1046,16 +1177,16 @@ model WorkPermit {
 // ─────────────────────────────────────────────
 
 model JobRiskSheet {
-  id                String    @id @default(cuid())
-  organizationId    String
-  siteId            String?
-  jobTitle          String
-  description       String?
-  requiredPPE       String?
-  requiredTraining  String?
-  risksDescription  String?
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  id               String   @id @default(cuid())
+  organizationId   String
+  siteId           String?
+  jobTitle         String
+  description      String?
+  requiredPPE      String?
+  requiredTraining String?
+  risksDescription String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id])
   site         Site?        @relation(fields: [siteId], references: [id])
@@ -1227,7 +1358,7 @@ enum SafetyCommunicationType {
 }
 
 model SafetyCommunication {
-  id             String                   @id @default(cuid())
+  id             String                  @id @default(cuid())
   organizationId String
   siteId         String?
   type           SafetyCommunicationType
@@ -1237,8 +1368,8 @@ model SafetyCommunication {
   publishedAt    DateTime?
   expiresAt      DateTime?
   createdById    String?
-  createdAt      DateTime                 @default(now())
-  updatedAt      DateTime                 @updatedAt
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id])
   site         Site?        @relation(fields: [siteId], references: [id])
@@ -1631,10 +1762,10 @@ model NonConformity {
   effectivenessReviewedAt DateTime?
   effectivenessReviewedBy String?
 
-  audit              Audit?     @relation(fields: [auditId], references: [id])
-  evidences          Evidence[]
-  capaActions        CapaAction[]
-  effectivenessReviewer User?   @relation("NCEffectivenessReviewer", fields: [effectivenessReviewedBy], references: [id])
+  audit                 Audit?       @relation(fields: [auditId], references: [id])
+  evidences             Evidence[]
+  capaActions           CapaAction[]
+  effectivenessReviewer User?        @relation("NCEffectivenessReviewer", fields: [effectivenessReviewedBy], references: [id])
 
   @@map("non_conformities")
 }
@@ -1872,8 +2003,8 @@ model Document {
   // nouvelle version pointant vers celle-ci via previousVersionId — même
   // schéma que DUERP.previousVersionId / DUERP.revisions ci-dessus.
   previousVersionId String?
-  previousVersion   Document?    @relation("DocumentRevisions", fields: [previousVersionId], references: [id])
-  revisions         Document[]   @relation("DocumentRevisions")
+  previousVersion   Document?  @relation("DocumentRevisions", fields: [previousVersionId], references: [id])
+  revisions         Document[] @relation("DocumentRevisions")
 
   organization Organization @relation(fields: [organizationId], references: [id])
 

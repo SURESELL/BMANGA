@@ -27,7 +27,7 @@ export type Module =
   | "epi" | "non_conformities"
   | "external_companies" | "work_permits"
   | "job_risk_sheets" | "safety_communications"
-  | "skills" | "analytics" | "gdpr" | "safety_observations";
+  | "skills" | "analytics" | "gdpr" | "safety_observations" | "chemical";
 
 export type Action = "view" | "create" | "update" | "delete" | "export" | "validate";
 
@@ -85,6 +85,10 @@ const PERMISSIONS: Record<Module, Record<Action, UserRole[]>> = {
   // pas décourager le signalement ; traitement (revue/escalade) réservé
   // au responsable de site comme pour un incident.
   safety_observations:    { view: ["VIEWER"], create: ["EMPLOYEE"], update: ["SITE_MANAGER"], delete: ["ORG_ADMIN"], export: ["SITE_MANAGER"], validate: ["SITE_MANAGER"] },
+  // Risque chimique / FDS : même seuil que "epi"/"environment" (gestion de
+  // terrain). "validate" = conclure une revue de substitution ou marquer un
+  // produit substitué, décision de prévention réservée à l'administrateur.
+  chemical:               { view: ["VIEWER"], create: ["SITE_MANAGER"], update: ["SITE_MANAGER"], delete: ["ORG_ADMIN"], export: ["SITE_MANAGER"], validate: ["ORG_ADMIN"] },
 };
 
 export function canAccess(userRole: UserRole, module: Module, action: Action): boolean {

@@ -7,7 +7,7 @@ import {
   BookOpen, CheckSquare, FileText, BarChart3, Settings,
   Building2, Users, HardHat, Leaf, Award, CreditCard,
   ChevronDown, ChevronRight, Menu, X, FlaskConical, TrendingUp, Briefcase,
-  GraduationCap, Lock, Eye
+  GraduationCap, Lock, Eye, Beaker
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
@@ -48,6 +48,7 @@ const NAV_GROUPS: NavGroup[] = [
       { label: "Incidents", href: "/incidents", icon: AlertTriangle },
       { label: "Remontées terrain", href: "/safety-observations", icon: Eye },
       { label: "EPI / Vérifications", href: "/epi", icon: HardHat },
+      { label: "Produits chimiques", href: "/chemical", icon: Beaker },
       { label: "Entreprises extérieures", href: "/external-companies", icon: Briefcase },
       { label: "Prévention opérationnelle", href: "/prevention", icon: HardHat },
     ],
