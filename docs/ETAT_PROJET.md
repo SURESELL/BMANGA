@@ -185,26 +185,39 @@ plusieurs itérations successives (Skills, Analytics, socle sécurité).
   poussée vers `main` (Preuvia-360) avec l'autorisation explicite de
   Bertrand ("Oui, déploie maintenant") — fast-forward
   `c456235..bf51301`, confirmé sur GitHub. Vercel redéploie
-  automatiquement. **Reste une seule action, non bloquante pour la
-  suite du travail** : Bertrand doit encore vérifier en navigateur réel
-  les quatre fonctionnalités en production (voir « Prochain jalon »)
-  avant que ces quatre chantiers soient comptés comme définitivement
-  clos dans le gap-matrix.
+  automatiquement.
+- **Incident du 2026-12-20 (résolu)** : lors de sa vérification,
+  Bertrand a trouvé `/gdpr/register` cassé en production. Diagnostic
+  par lecture directe (lecture seule) de la base Neon : le script
+  `neon_migration_aipd_consent.sql` n'avait en réalité jamais été
+  appliqué, malgré un historique Neon trompeur — colonne
+  `requiresAipd` et 3 tables absentes. Bertrand l'a réexécuté,
+  réellement cette fois (confirmé par relecture directe de la base).
+  Détail dans `docs/HANDOFF.md` et `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md`
+  (§5quater).
+- Registre RGPD (§5quater) et AIPD + consentement versionné (§5sexies)
+  : **vérifiés en navigateur réel en production par Bertrand le
+  2026-12-20 et définitivement clos** — création/publication/archivage
+  d'un traitement, blocage de publication tant que l'AIPD requise
+  n'est pas validée, AIPD validée puis publication réussie, versions
+  de consentement publiées/données/révoquées avec supersession
+  confirmée.
+- **Reste à vérifier en navigateur, par Bertrand** : PRE-F03
+  Investigation (§5ter, `/incidents/[id]`) et SafetyObservation
+  (§5quinquies, `/safety-observations`).
 
 ## Prochain jalon
 
 Vérification en navigateur réel, en production
-(https://preuvia-360.vercel.app), par Bertrand, des quatre chantiers
-déployés le 2026-12-19 : (1) qu'une enquête peut être ouverte/clôturée
-depuis `/incidents/[id]`, (2) qu'un traitement peut être
-créé/publié/archivé depuis `/gdpr/register`, (3) qu'une remontée
+(https://preuvia-360.vercel.app), par Bertrand, des deux chantiers
+restants : (1) qu'une enquête peut être ouverte/clôturée depuis
+`/incidents/[id]` (refus de clôture sans causes racines/conclusions,
+puis incident passant en "En investigation"), et (2) qu'une remontée
 terrain peut être signalée anonymement puis escaladée vers un vrai
-incident depuis `/safety-observations`, et (4) qu'une AIPD requise
-bloque bien la publication jusqu'à sa validation et qu'une version de
-consentement se publie/se donne/se révoque depuis
-`/gdpr/register/[id]/aipd` et `/gdpr/register/[id]/consent`. Une fois
-cette vérification faite, mettre à jour le gap-matrix pour clore
-définitivement §5ter à §5sexies.
+incident depuis `/safety-observations`. Une fois cette vérification
+faite, mettre à jour le gap-matrix pour clore définitivement §5ter et
+§5quinquies — les quatre chantiers de la nuit du 18 au 19/12 seront
+alors tous définitivement clos.
 
 Après cette vérification, il n'y a plus de chantier autorisable sans
 nouvelle décision de Bertrand : pas de nouveau module P2/P3 sans

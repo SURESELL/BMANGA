@@ -163,10 +163,15 @@ versionné (CORE-16..21 également) ont été construits et testés la nuit
 du 18 au 19/12 en l'absence de Bertrand, puis **déployés en production
 le 2026-12-19** une fois les quatre migrations Neon exécutées par
 Bertrand et la branche de développement poussée vers `main` avec son
-autorisation explicite (voir §5ter, §5quater, §5quinquies et §5sexies)
-— **reste seulement la vérification en navigateur réel par Bertrand**
-avant de compter ces quatre chantiers comme définitivement clos. Pour
-la suite, dans l'esprit du lot **P1**
+autorisation explicite (voir §5ter, §5quater, §5quinquies et §5sexies).
+Le registre RGPD et l'AIPD + consentement versionné (§5quater,
+§5sexies) sont désormais **vérifiés en production et définitivement
+clos** le 2026-12-20, après correction d'un incident (migration
+AIPD/consentement non réellement appliquée malgré un historique Neon
+trompeur — voir détail en §5quater). **Reste la vérification
+navigateur par Bertrand pour PRE-F03 Investigation (§5ter) et
+SafetyObservation (§5quinquies)** avant de les compter eux aussi comme
+définitivement clos. Pour la suite, dans l'esprit du lot **P1**
 du CDC (déjà la zone la plus avancée de ce dépôt), candidats réalistes
 par ordre d'effort croissant :
 
@@ -215,17 +220,30 @@ Reste à faire, par Bertrand : vérifier en navigateur réel, en
 production, qu'une enquête peut être ouverte/clôturée depuis
 `/incidents/[id]`.
 
-### 5quater. Registre RGPD des traitements — construit, testé et déployé, vérification navigateur en attente
+### 5quater. Registre RGPD des traitements — clos, vérifié en production (2026-12-20)
 
 Deuxième chantier de la même nuit autonome, après PRE-F03 (§5ter). Même
 prudence délibérée à l'origine : code poussé uniquement sur la branche
 de développement tant que la table `processing_activities` n'existait
 pas en base de production. Bertrand a depuis exécuté le script
-`neon_migration_gdpr.sql` (confirmé par capture d'écran) et autorisé le
-déploiement, inclus dans le même push vers `main` que §5ter. Reste à
-faire, par Bertrand : vérifier en navigateur réel, en production,
-qu'un traitement peut être créé/publié/archivé depuis
-`/gdpr/register`.
+`neon_migration_gdpr.sql` et autorisé le déploiement, inclus dans le
+même push vers `main` que §5ter.
+
+**Incident découvert puis résolu lors de la vérification du 2026-12-20**
+: `/gdpr/register` plantait en production ("server-side exception").
+Diagnostic par lecture directe (lecture seule) de la structure réelle
+de la base Neon : le 4e script (`neon_migration_aipd_consent.sql`, voir
+§5sexies) n'avait en réalité jamais été appliqué malgré un historique
+Neon trompeur, laissant la colonne `requiresAipd` absente alors que le
+schéma Prisma déployé l'attendait sur chaque lecture de
+`ProcessingActivity`. Bertrand a réexécuté ce script, réellement cette
+fois (confirmé par relecture directe de la base). Détail dans
+`docs/HANDOFF.md`.
+
+Bertrand a ensuite vérifié en navigateur réel, en production : création
+d'un traitement, complétion des champs, publication réussie, puis
+archivage confirmé (plus aucune action de modification proposée sur un
+traitement archivé). **Chantier définitivement clos.**
 
 ### 5quinquies. SafetyObservation (remontées terrain) — construit, testé et déployé, vérification navigateur en attente
 
@@ -241,22 +259,26 @@ Bertrand : vérifier en navigateur réel, en production, qu'une remontée
 terrain peut être signalée anonymement puis escaladée vers un vrai
 incident depuis `/safety-observations`.
 
-### 5sexies. AIPD + consentement versionné — construits, testés et déployés, vérification navigateur en attente
+### 5sexies. AIPD + consentement versionné — clos, vérifié en production (2026-12-20)
 
 Quatrième et dernier chantier de la même nuit autonome, après PRE-F03
 (§5ter), le registre RGPD (§5quater) et `SafetyObservation` (§5quinquies)
 — seul manque restant identifié sur CORE-16..21 une fois le registre
-des traitements déployé. Même prudence délibérée à l'origine : code
-poussé uniquement sur la branche de développement tant que les tables
-`data_protection_impact_assessments`, `consent_versions` et
-`consent_records`, et la colonne `processing_activities.requiresAipd`,
-n'existaient pas en base de production. Bertrand a depuis exécuté le
-script `neon_migration_aipd_consent.sql` (confirmé par capture d'écran)
-et autorisé le déploiement, inclus dans le même push vers `main` que
-§5ter à §5quinquies. Reste à faire, par Bertrand : vérifier en
-navigateur réel, en production, qu'une AIPD requise bloque bien la
-publication jusqu'à sa validation et qu'une version de consentement se
-publie/se donne/se révoque depuis `/gdpr/register/[id]/aipd` et
-`/gdpr/register/[id]/consent`.
+des traitements déployé. Le script `neon_migration_aipd_consent.sql`
+n'avait en réalité pas été appliqué lors du premier passage (voir
+l'incident décrit en §5quater) ; une fois réellement exécuté par
+Bertrand, les tables `data_protection_impact_assessments`,
+`consent_versions`, `consent_records` et la colonne
+`processing_activities.requiresAipd` existent en production (vérifié
+par lecture directe de la base).
+
+Bertrand a ensuite vérifié en navigateur réel, en production : création
+d'un 2e traitement avec "nécessite une AIPD" coché, publication refusée
+tant que l'AIPD n'était pas validée, AIPD remplie et validée depuis
+`/gdpr/register/[id]/aipd`, publication réussie ensuite, puis depuis
+`/gdpr/register/[id]/consent` : publication d'une version de
+consentement, don puis révocation du consentement, publication d'une
+seconde version et confirmation que la première passe bien en
+"Remplacée". **Chantier définitivement clos.**
 
 Détail dans `docs/HANDOFF.md`.
