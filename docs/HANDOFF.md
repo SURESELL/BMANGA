@@ -6,19 +6,20 @@ sans ma présence pendant 8 heures"). Quatre chantiers réalisés dans la
 même nuit : PRE-F03 Safety (entité `Investigation`), le registre des
 traitements RGPD (CORE-16..21), `SafetyObservation` (remontées terrain,
 dernier manque de PRE-F03), puis AIPD + consentement versionné (derniers
-manques sur CORE-16..21). **Mise à jour du 2026-12-19, après le réveil
-de Bertrand** : les quatre scripts Neon ont été exécutés avec succès par
-Bertrand (confirmé par capture d'écran) et le déploiement vers `main` a
-été fait avec son autorisation explicite ("Oui, déploie maintenant") —
-fast-forward `c456235..bf51301` sur `SURESELL/Preuvia-360`, confirmé sur
-GitHub.
+manques sur CORE-16..21). Les quatre scripts Neon ont été exécutés par
+Bertrand, la branche de développement poussée vers `main` avec son
+autorisation explicite ("Oui, déploie maintenant") le 2026-12-19
+(fast-forward `c456235..bf51301` sur `SURESELL/Preuvia-360`), puis
+**les quatre chantiers vérifiés en navigateur réel, en production, le
+2026-12-20 — tous définitivement clos**. Détail dans
+`docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` (§5ter à §5sexies).
 
-**Incident du 2026-12-20 (résolu)** : lors de sa première vérification
-navigateur, Bertrand a trouvé `/gdpr/register` cassé en production
-("Application error: a server-side exception has occurred"). Diagnostic
-par lecture directe (lecture seule, via la chaîne de connexion déjà
-partagée par Bertrand, avec son accord explicite pour l'accès réseau
-nécessaire) de la structure réelle de la base Neon : **le 4e script
+**Incident du 2026-12-20 (résolu)** : lors de la première vérification
+navigateur, `/gdpr/register` était cassé en production ("Application
+error: a server-side exception has occurred"). Diagnostic par lecture
+directe (lecture seule, via la chaîne de connexion déjà partagée par
+Bertrand, avec son accord explicite pour l'accès réseau nécessaire) de
+la structure réelle de la base Neon : **le 4e script
 (`neon_migration_aipd_consent.sql`) n'avait en réalité jamais été
 appliqué**, malgré un historique Neon qui donnait l'impression du
 contraire — colonne `processing_activities.requiresAipd` et les 3
@@ -26,110 +27,27 @@ tables `data_protection_impact_assessments`/`consent_versions`/
 `consent_records` absentes. Toute lecture de la liste des traitements
 RGPD par Prisma plantait donc (colonne attendue par le schéma mais
 inexistante en base). Bertrand a réexécuté le script, réellement cette
-fois (vérifié par relecture directe de la base : les 3 tables et la
-colonne existent désormais, migration bien enregistrée dans
-`_prisma_migrations`). **Leçon retenue : l'historique de l'éditeur SQL
-Neon peut laisser croire qu'un script a été exécuté alors qu'il ne l'a
-pas été — toujours vérifier le résultat réel (navigateur ou requête
-directe), pas seulement l'historique.**
-
-**Seule action restante : la vérification en navigateur réel, en
-production, des quatre fonctionnalités** — voir "⚠️ ACTION REQUISE"
-ci-dessous, désormais réduite à cette seule étape (à refaire pour
-`/gdpr/register` suite à l'incident ci-dessus). Lire ensuite
-`docs/ETAT_PROJET.md` (court) puis `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md`
-(sections "5ter", "5quater", "5quinquies" et "5sexies") pour le détail.
+fois (vérifié par relecture directe de la base), puis a refait et
+terminé sa vérification navigateur avec succès. **Leçon retenue :
+l'historique de l'éditeur SQL Neon peut laisser croire qu'un script a
+été exécuté alors qu'il ne l'a pas été — toujours vérifier le résultat
+réel (navigateur ou requête directe), pas seulement l'historique.**
 
 Dépôt de référence : `SURESELL/Preuvia-360`, branche `main`, Vercel
 `preuvia-360` → https://preuvia-360.vercel.app. Le dépôt `SURESELL/BMANGA`
 reste synchronisé en miroir sur `claude/preuvia-duerp-saas-build-3h6emb`.
 
 MFA (CORE-13), CAPA (PRE-F02), contrat de l'export (CDC V2.2), unités de
-travail (DEC-09), PRE-F07 Audit et PRE-F17 `report_schedule` sont
-confirmées fonctionnelles en production — plus aucune action en attente à
-ces sujets. PRE-F03, `SafetyObservation`, le registre RGPD et l'AIPD +
-consentement versionné sont codés, testés **et déployés** en production
-depuis le 2026-12-19 ; reste uniquement leur vérification en navigateur
-réel (voir ci-dessous) avant de les compter comme définitivement clos.
+travail (DEC-09), PRE-F07 Audit, PRE-F17 `report_schedule`, PRE-F03
+(`Investigation`/`SafetyObservation`), le registre RGPD et l'AIPD +
+consentement versionné sont tous **confirmés fonctionnels en
+production** — plus aucune action en attente sur ces sujets.
 
-## ⚠️ ACTION REQUISE — vérification navigateur des quatre chantiers déployés le 2026-12-19
-
-Pendant que Bertrand dormait, quatre chantiers ont été construits,
-testés et poussés **uniquement sur la branche de développement**
-`claude/preuvia-duerp-saas-build-3h6emb` du dépôt `SURESELL/BMANGA` par
-prudence (schéma Prisma nécessitant des migrations Neon non encore
-appliquées) :
-
-1. **PRE-F03** : l'entité `Investigation` (enquête formelle sur un
-   incident, cycle de vie `OPEN → IN_PROGRESS → COMPLETED → CLOSED`) —
-   178/178 tests, build vert, 11/11 E2E Playwright.
-2. **Registre RGPD** (CORE-16..21) : le modèle `ProcessingActivity`
-   (registre des traitements art. 30, cycle `DRAFT → ACTIVE → ARCHIVED`,
-   publication bloquée tant que les mentions obligatoires manquent),
-   page `/gdpr/register` — 196/196 tests, build vert, 12/12 E2E
-   Playwright.
-3. **`SafetyObservation`** (dernier manque de PRE-F03) : remontée de
-   terrain sans incident formel, signalement possible anonymement
-   (identité jamais enregistrée en base dans ce cas), cycle `OPEN →
-   REVIEWED → CLOSED` avec une branche `ESCALATED` qui crée un vrai
-   `Incident` lié, page `/safety-observations` — 209/209 tests, build
-   vert, 13/13 E2E Playwright.
-4. **AIPD + consentement versionné** (derniers manques sur CORE-16..21) :
-   `ProcessingActivity.requiresAipd` (indicateur manuel, décision
-   juridique du client) bloque la publication tant qu'une
-   `DataProtectionImpactAssessment` validée n'existe pas (cycle
-   `DRAFT → VALIDATED`, définitif) ; `ConsentVersion`/`ConsentRecord`
-   avec supersession automatique d'une version par la suivante sans
-   effacer les consentements déjà donnés, don/révocation en
-   libre-service par tout utilisateur authentifié, pages
-   `/gdpr/register/[id]/aipd` et `/gdpr/register/[id]/consent` — 237/237
-   tests, build vert, 14/14 E2E Playwright.
-
-**Mise à jour du 2026-12-19** : les deux premières étapes prévues ici
-sont désormais faites.
-
-1. ~~Exécuter les quatre scripts dans l'éditeur SQL de Neon~~ — **fait**.
-   Bertrand a exécuté `neon_migration_investigation.sql`,
-   `neon_migration_gdpr.sql`, `neon_migration_safety_observation.sql`
-   et `neon_migration_aipd_consent.sql` dans Neon → SQL Editor ; les
-   quatre ont affiché "Statement executed successfully" avec COMMIT
-   (confirmé par capture d'écran). Aucune table existante n'a été
-   supprimée ou modifiée en type.
-2. ~~Fusionner/déployer la branche vers `main`~~ — **fait**. Avec
-   l'autorisation explicite de Bertrand ("Oui, déploie maintenant"), la
-   branche `claude/preuvia-duerp-saas-build-3h6emb` a été poussée en
-   fast-forward vers `SURESELL/Preuvia-360` / `main`
-   (`c456235..bf51301`), confirmé sur GitHub. Vercel redéploie
-   automatiquement.
-3. **Reste à faire, par Bertrand** — vérifier dans le navigateur, en
-   production (https://preuvia-360.vercel.app) :
-   - Incidents : ouvrir un incident, démarrer une enquête, tenter de la
-     terminer sans causes racines/conclusions (doit être refusé), les
-     renseigner, terminer puis clôturer. Confirmer que l'incident passe
-     bien en "En investigation".
-   - RGPD : depuis `/gdpr/register`, créer un traitement, tenter de le
-     publier incomplet (doit être refusé avec le message exact
-     manquant), compléter les mentions obligatoires, publier, puis
-     archiver. Confirmer qu'un traitement archivé ne propose plus aucune
-     action de modification.
-   - Remontées terrain : depuis `/safety-observations`, signaler une
-     situation anonymement, la revoir avec un commentaire, puis
-     l'escalader — confirmer qu'un vrai incident est créé et lié, et
-     qu'une remontée escaladée ne propose plus aucune action.
-   - AIPD/consentement : sur un traitement, cocher "nécessite une
-     AIPD", vérifier que la publication est refusée tant qu'elle n'est
-     pas validée, créer et valider l'AIPD depuis
-     `/gdpr/register/[id]/aipd`, publier le traitement, puis depuis
-     `/gdpr/register/[id]/consent` publier une version de consentement,
-     donner son consentement, le révoquer, puis publier une seconde
-     version et confirmer que la première passe bien en "Remplacée".
-4. Une fois vérifié, mettre à jour `docs/ETAT_PROJET.md` et
-   `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` pour marquer les quatre
-   chantiers comme réellement clos (pas seulement déployés), puis
-   reprendre le gap-matrix pour décider du chantier suivant — avec AIPD
-   et consentement traités, il ne reste plus de candidat évident sur
-   CORE-16..21 hors international (bloqué par DEC-06, non tranché), ni
-   de nouveau module P2/P3 sans demande explicite de Bertrand.
+**Prochaine étape** : aucun chantier n'est autorisable sans une
+nouvelle décision de Bertrand — pas de nouveau module P2/P3 sans sa
+demande explicite, international toujours bloqué par DEC-06 (non
+tranché), Phase 7/IA toujours désactivée. Attendre sa prochaine
+instruction.
 
 ## PRE-F17 `report_schedule` : clos, y compris côté exploitation (2026-12-18)
 

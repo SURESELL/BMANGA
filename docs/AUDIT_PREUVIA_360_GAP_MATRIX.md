@@ -72,7 +72,7 @@ servir de fondation aux modules P1 qui manquent, sans tout reconstruire.
 |---|---|---|---|---|---|
 | PRE-F01 | Risk — DUERP et évaluation des risques | P1 | 🟡 | `Risk`, `DUERP`, `WorkUnit` (CRUD complet et UI `/work-units` depuis le 2026-12-18), `ActionPlan` (prisma/schema.prisma) ; versionnement/immutabilité réels (`validatedAt` verrouille, `POST /api/duerp/[id]/revise`) ; **rattachement automatique d'un risque créé au DUERP courant** (corrigé le 2026-12-18 — ne fonctionnait auparavant que lors d'une révision) ; export PDF conforme au "contrat de l'export" du CDC V2.2 (périmètre/sources/limites explicites, max 5 actions jamais complétées artificiellement, condensat SHA-256, `firstValueAchievedAt`), vérifié en production ; UI `/duerp`, `/risks`, `/work-units` vérifiée en navigateur réel. | Matrice de risque **configurable et versionnée** (`risk_matrix` du CDC) — ici la grille S×P est codée en dur, décision délibérée documentée dans `PLANS.md` Phase 3 (risque de méthodologie légale simulée). Pas de mode hors ligne (IndexedDB). |
 | PRE-F02 | Quality — Management de la qualité | P2 | 🟡 | `NonConformity` ; **CAPA formel avec revue d'efficacité obligatoire terminé et vérifié en production** (2026-12-18) : `CapaAction` (corrective/préventive) liée à la non-conformité, clôture bloquée sans revue d'efficacité favorable. | Cartographie de processus, objectifs qualité — périmètre volontairement restreint, décision documentée dans `docs/STATUS.md`. |
-| PRE-F03 | Safety — Santé et sécurité au travail | P1 | 🟡 | `Incident` (type INCIDENT/ACCIDENT/NEAR_MISS, gravité, causes racines, actions immédiates) ; `ActionPlan` lié. UI `/incidents`. **2026-12-19** : entité `Investigation` dédiée (cycle de vie OPEN→IN_PROGRESS→COMPLETED→CLOSED, enquêteur responsable, causes racines/conclusions/facteurs contributifs obligatoires avant complétion) **et** `SafetyObservation` (remontées terrain sans incident formel, anonymat possible, escalade créant un vrai incident lié) construites, testées (209 tests, 13/13 E2E) et poussées sur la branche de développement — **aucune des deux encore déployée en production** (migrations Neon en attente, voir §5ter et §5quinquies). | Pas de déclaration hors ligne avec synchronisation sans doublon ; pas de canal d'alerte redondant. |
+| PRE-F03 | Safety — Santé et sécurité au travail | P1 | 🟢 | `Incident` (type INCIDENT/ACCIDENT/NEAR_MISS, gravité, causes racines, actions immédiates) ; `ActionPlan` lié. UI `/incidents`. Entité `Investigation` dédiée (cycle de vie OPEN→IN_PROGRESS→COMPLETED→CLOSED, enquêteur responsable, causes racines/conclusions/facteurs contributifs obligatoires avant complétion) **et** `SafetyObservation` (remontées terrain sans incident formel, anonymat possible, escalade créant un vrai incident lié) : construites, testées et **vérifiées en production le 2026-12-20** (voir §5ter et §5quinquies). | Pas de déclaration hors ligne avec synchronisation sans doublon ; pas de canal d'alerte redondant. |
 | PRE-F04 | Environment — Management environnemental | P2 | 🟡 | `EnvironmentalAspect`, `ICPEItem`, `TMDItem`. UI `/environment`. | Pas de `waste_flow`/`monitoring_measure`/`permit` distincts, pas de conversion d'unités contrôlée, pas d'intégration Trackdéchets. |
 | PRE-F05 | Energy — Management énergétique | P3 | ⛔ | Rien. | Tout : compteurs, relevés, baseline, EnPI, projets d'économie. |
 | PRE-F06 | Compliance — Veille et conformité réglementaire | P1 | 🟡 | `Regulation`, `Obligation` (avec `disclaimer` légal obligatoire, `isValidatedByExpert`). UI `/regulation`. | Pas de pipeline de veille automatisé (ingestion sources officielles), pas de `legal_version`/`applicability` versionnés, pas de registre juridictions multi-pays. |
@@ -99,7 +99,7 @@ servir de fondation aux modules P1 qui manquent, sans tout reconstruire.
 | Gouvernance/stack | CORE-01..07 | 🟡 | Stack déjà choisie et en production partielle : Next.js 15, Prisma 5, PostgreSQL (Neon), NextAuth v5, déploiement Vercel — CORE-02/CORE-06 sont donc **déjà tranchés en pratique**, pas à re-décider. Monolithe modulaire (CORE-07) respecté. | Pas de registre formel des exigences (CORE-01), pas d'ADR-STACK écrit, pas de RACI (CORE-04) nommé. |
 | Multi-tenant et contrats de données | CORE-08..12 | 🟡 | Isolation par `organizationId` sur (quasi) tous les modèles, testée contre IDOR (`tests/integration/*`). | Pas de clé FK composite `(tenant_id, id)` ni de RLS PostgreSQL (CORE-08 le propose en défense supplémentaire) ; pas d'`Idempotency-Key` formalisée sur les mutations sensibles (CORE-10) ; pas d'enveloppe d'événements versionnée (CORE-11, aucun outbox/event bus dans ce dépôt). |
 | Identité, autorisations, sécurité applicative | CORE-13..15 | 🟡 | Auth par mot de passe Argon2id + verrouillage (5 tentatives/15 min), RBAC serveur (`lib/rbac.ts`, `requirePermission`), CSP à nonce + HSTS vérifiés en navigateur réel. **MFA/TOTP obligatoire pour ORG_ADMIN/SUPER_ADMIN avec codes de secours à usage unique, confirmée en production avec un compte réel** ; SAST (`eslint-plugin-security`) et SCA (`audit-ci`) actifs à chaque build/CI. | Pas d'OIDC/PKCE, pas de DAST en CI, pas de pentest externe, pas d'audit ASVS formel. |
-| RGPD, AI Act, i18n juridique | CORE-16..21 | 🟡 | `User.gdprDeletedAt`, disclaimers légaux systématiques (`PREUVIA_DISCLAIMER`, `Obligation.disclaimer`). **Registre des traitements formel, AIPD (art. 35) et consentement versionné construits et testés la nuit du 18 au 19/12** (`/gdpr/register`, modèle `ProcessingActivity`, cycle `DRAFT → ACTIVE → ARCHIVED`, publication bloquée tant que les mentions obligatoires de l'art. 30 manquent, et bloquée en plus tant qu'une AIPD requise n'est pas validée ; `ConsentVersion`/`ConsentRecord` avec supersession automatique) — **aucun des deux encore déployé en production**, voir §5quater et §5sexies. | Pas de packs pays (CORE-21) — produit mono-pays (France) aujourd'hui. |
+| RGPD, AI Act, i18n juridique | CORE-16..21 | 🟢 | `User.gdprDeletedAt`, disclaimers légaux systématiques (`PREUVIA_DISCLAIMER`, `Obligation.disclaimer`). Registre des traitements formel, AIPD (art. 35) et consentement versionné (`/gdpr/register`, modèle `ProcessingActivity`, cycle `DRAFT → ACTIVE → ARCHIVED`, publication bloquée tant que les mentions obligatoires de l'art. 30 manquent, et bloquée en plus tant qu'une AIPD requise n'est pas validée ; `ConsentVersion`/`ConsentRecord` avec supersession automatique) : **vérifiés en production le 2026-12-20** (voir §5quater et §5sexies). | Pas de packs pays (CORE-21) — produit mono-pays (France) aujourd'hui. |
 | Passerelle IA, agents, CHBIE/SEFGIE/USREF | CORE-22..28 | ⛔ | Rien — cohérent avec la Phase 7 désactivée. | Tout : passerelle IA, évaluation, cadres CHBIE (comportemental) et SEFGIE (financier). |
 | UX premium, i18n | CORE-29..30 | 🟡 | Design cohérent, responsive de base. Interface 100% français. | Pas de système i18n (30 langues cibles du CDC), pas d'audit WCAG 2.2 AA formel, pas de tokens de design documentés. |
 | Hébergement, résilience | CORE-31..32 | 🟡 | Déploiement Vercel + Neon en cours de finalisation (cette session) ; HTTPS/TLS automatique. | Pas de test de charge, pas de SLO mesuré, pas de cellule multi-région, pas de plan de sauvegarde automatisé documenté en production (seul un test manuel `pg_dump`/`pg_restore` a été fait en Phase 8). |
@@ -164,14 +164,12 @@ du 18 au 19/12 en l'absence de Bertrand, puis **déployés en production
 le 2026-12-19** une fois les quatre migrations Neon exécutées par
 Bertrand et la branche de développement poussée vers `main` avec son
 autorisation explicite (voir §5ter, §5quater, §5quinquies et §5sexies).
-Le registre RGPD et l'AIPD + consentement versionné (§5quater,
-§5sexies) sont désormais **vérifiés en production et définitivement
-clos** le 2026-12-20, après correction d'un incident (migration
-AIPD/consentement non réellement appliquée malgré un historique Neon
-trompeur — voir détail en §5quater). **Reste la vérification
-navigateur par Bertrand pour PRE-F03 Investigation (§5ter) et
-SafetyObservation (§5quinquies)** avant de les compter eux aussi comme
-définitivement clos. Pour la suite, dans l'esprit du lot **P1**
+Les quatre chantiers (§5ter à §5sexies) sont désormais **tous vérifiés
+en production et définitivement clos** le 2026-12-20 — le registre
+RGPD et l'AIPD + consentement versionné après correction d'un incident
+(migration AIPD/consentement non réellement appliquée malgré un
+historique Neon trompeur — voir détail en §5quater). Pour la suite,
+dans l'esprit du lot **P1**
 du CDC (déjà la zone la plus avancée de ce dépôt), candidats réalistes
 par ordre d'effort croissant :
 
@@ -205,7 +203,7 @@ planifiée a été déclenchée manuellement une première fois et a réellement
 délivré un e-mail (`"sent":1,"simulated":0,"failed":0`), reçu et
 confirmé par Bertrand. Plus aucune action en attente sur ce chantier.
 
-### 5ter. PRE-F03 Investigation — construit, testé et déployé, vérification navigateur en attente
+### 5ter. PRE-F03 Investigation — clos, vérifié en production (2026-12-20)
 
 Travail réalisé en autonomie pendant que Bertrand dormait, à sa demande
 explicite ("fais tout ce que tu peux en transversale sans ma présence").
@@ -213,12 +211,13 @@ Par prudence délibérée, le code a d'abord été poussé uniquement sur la
 branche de développement (`claude/preuvia-duerp-saas-build-3h6emb`,
 dépôt BMANGA), pas sur `main` de Preuvia-360, tant que la migration Neon
 n'avait pas été appliquée. Depuis, Bertrand a exécuté le script
-`neon_migration_investigation.sql` (confirmé par capture d'écran, COMMIT
-réussi) et autorisé explicitement le déploiement : la branche a été
-poussée vers `main` le 2026-12-19 (fast-forward `c456235..bf51301`).
-Reste à faire, par Bertrand : vérifier en navigateur réel, en
-production, qu'une enquête peut être ouverte/clôturée depuis
-`/incidents/[id]`.
+`neon_migration_investigation.sql` et autorisé explicitement le
+déploiement : la branche a été poussée vers `main` le 2026-12-19
+(fast-forward `c456235..bf51301`). Bertrand a ensuite vérifié en
+navigateur réel, en production : incident déclaré, enquête démarrée,
+refus de clôture sans causes racines/conclusions confirmé, puis
+enquête renseignée et clôturée — incident passé en "En investigation".
+**Chantier définitivement clos.**
 
 ### 5quater. Registre RGPD des traitements — clos, vérifié en production (2026-12-20)
 
@@ -245,19 +244,20 @@ d'un traitement, complétion des champs, publication réussie, puis
 archivage confirmé (plus aucune action de modification proposée sur un
 traitement archivé). **Chantier définitivement clos.**
 
-### 5quinquies. SafetyObservation (remontées terrain) — construit, testé et déployé, vérification navigateur en attente
+### 5quinquies. SafetyObservation (remontées terrain) — clos, vérifié en production (2026-12-20)
 
 Troisième chantier de la même nuit autonome, après PRE-F03 (§5ter) et le
 registre RGPD (§5quater) — dernier manque identifié sur PRE-F03 dans le
 gap-matrix. Même prudence délibérée à l'origine : code poussé
 uniquement sur la branche de développement tant que la table
 `safety_observations` n'existait pas en base de production. Bertrand a
-depuis exécuté le script `neon_migration_safety_observation.sql`
-(confirmé par capture d'écran) et autorisé le déploiement, inclus dans
-le même push vers `main` que §5ter et §5quater. Reste à faire, par
-Bertrand : vérifier en navigateur réel, en production, qu'une remontée
-terrain peut être signalée anonymement puis escaladée vers un vrai
-incident depuis `/safety-observations`.
+depuis exécuté le script `neon_migration_safety_observation.sql` et
+autorisé le déploiement, inclus dans le même push vers `main` que
+§5ter et §5quater. Bertrand a ensuite vérifié en navigateur réel, en
+production : remontée signalée anonymement depuis
+`/safety-observations`, revue avec commentaire, puis escaladée —
+confirmation qu'un vrai incident lié a été créé et que la remontée
+escaladée n'offre plus aucune action. **Chantier définitivement clos.**
 
 ### 5sexies. AIPD + consentement versionné — clos, vérifié en production (2026-12-20)
 
