@@ -11,9 +11,32 @@ de Bertrand** : les quatre scripts Neon ont été exécutés avec succès par
 Bertrand (confirmé par capture d'écran) et le déploiement vers `main` a
 été fait avec son autorisation explicite ("Oui, déploie maintenant") —
 fast-forward `c456235..bf51301` sur `SURESELL/Preuvia-360`, confirmé sur
-GitHub. **Seule action restante : la vérification en navigateur réel,
-en production, des quatre fonctionnalités** — voir "⚠️ ACTION REQUISE"
-ci-dessous, désormais réduite à cette seule étape. Lire ensuite
+GitHub.
+
+**Incident du 2026-12-20 (résolu)** : lors de sa première vérification
+navigateur, Bertrand a trouvé `/gdpr/register` cassé en production
+("Application error: a server-side exception has occurred"). Diagnostic
+par lecture directe (lecture seule, via la chaîne de connexion déjà
+partagée par Bertrand, avec son accord explicite pour l'accès réseau
+nécessaire) de la structure réelle de la base Neon : **le 4e script
+(`neon_migration_aipd_consent.sql`) n'avait en réalité jamais été
+appliqué**, malgré un historique Neon qui donnait l'impression du
+contraire — colonne `processing_activities.requiresAipd` et les 3
+tables `data_protection_impact_assessments`/`consent_versions`/
+`consent_records` absentes. Toute lecture de la liste des traitements
+RGPD par Prisma plantait donc (colonne attendue par le schéma mais
+inexistante en base). Bertrand a réexécuté le script, réellement cette
+fois (vérifié par relecture directe de la base : les 3 tables et la
+colonne existent désormais, migration bien enregistrée dans
+`_prisma_migrations`). **Leçon retenue : l'historique de l'éditeur SQL
+Neon peut laisser croire qu'un script a été exécuté alors qu'il ne l'a
+pas été — toujours vérifier le résultat réel (navigateur ou requête
+directe), pas seulement l'historique.**
+
+**Seule action restante : la vérification en navigateur réel, en
+production, des quatre fonctionnalités** — voir "⚠️ ACTION REQUISE"
+ci-dessous, désormais réduite à cette seule étape (à refaire pour
+`/gdpr/register` suite à l'incident ci-dessus). Lire ensuite
 `docs/ETAT_PROJET.md` (court) puis `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md`
 (sections "5ter", "5quater", "5quinquies" et "5sexies") pour le détail.
 
