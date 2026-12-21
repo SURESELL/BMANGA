@@ -1,51 +1,88 @@
 # HANDOFF.md — reprise de session
 
-## ⚠️ ACTION REQUISE À TON RETOUR — Tranche P0 "droits et non-régression" (construite, pas déployée)
+## ⚠️ ACTION REQUISE À TON RETOUR — P0 extension "relance de fin de mandat" (construite, pas déployée)
 
-Suite à ton message "Reprends le développement actuel de PREUVIA 360" et à
-la lecture intégrale de `PREUVIA_360_PROMPT_CLAUDE_CODE.md` +
-`DUERP_2026_v2.pdf`, un audit en lecture seule a d'abord été produit
-(`docs/AUDIT_PROMPT_CLAUDE_CODE_2026_12.md`), puis la tranche **P0 — droits
-et non-régression** (§2 du prompt) a été construite, testée et poussée sur
-la branche de développement (`claude/preuvia-duerp-saas-build-3h6emb`).
-**Rien n'a touché `main`/Preuvia-360 ni la base Neon de production** —
-discipline habituelle de ce projet.
+Après ton retour terrain sur P0 (captures d'écran : formulaire d'invitation
+sans mot de passe affiché, e-mail d'activation réellement reçu) et ta
+demande de 2 améliorations, tu as expliqué le vrai besoin derrière le rôle
+"Client" que tu ne voyais pas : des clients que tu gères aujourd'hui en
+papier, migrés vers le SaaS avec un accès borné à un an, qui doivent être
+relancés en fin de mandat pour soit planifier un rendez-vous avec toi
+(consultant QHSE/IPRP), soit choisir un abonnement. Tu as précisé : toujours
+toi pour l'instant côté consultant, choix du mode de réunion (Visio /
+Téléphone pour tes déplacements / Évaluation sur place), frais variables
+selon le mode (non chiffrés dans l'outil), et minimum 2h d'intervention.
 
-Ce qui a été construit (détail dans `docs/AUDIT_PROMPT_CLAUDE_CODE_2026_12.md`
-§2) :
-1. **Mandats bornés par dates + granularité module/site** sur
-   `ConsultantClientAccess` (`validUntil`, `allowedModules`, `allowedSiteIds`).
-   Un mandat expiré est traité comme révoqué partout, sans supprimer
-   l'historique du client.
-2. **Fin du mot de passe temporaire affiché à l'écran**, remplacé par un
-   lien d'activation à usage unique (e-mail via Resend, page `/activate`) —
-   sur les trois parcours qui créaient un utilisateur (invitation interne,
-   création de client par un cabinet, provisionnement d'un cabinet par le
-   Super Admin).
-3. **Filtres du tableau cabinet** (`/consultant`) : actions échues,
-   renouvellements ≤30j, invitations en attente, dossiers incomplets.
+Construit sur la branche de développement (`claude/preuvia-duerp-saas-build-3h6emb`),
+**rien n'a touché `main`/Preuvia-360 ni la base Neon de production** :
+
+1. **Bannière cliente sur `/dashboard`** dès que le mandat actif
+   (`ConsultantClientAccess.validUntil`) entre dans la fenêtre J-30, avec
+   deux boutons : "Planifier un rendez-vous" et "Choisir un abonnement"
+   (lien direct vers `/billing`, aucune nouvelle logique de facturation).
+2. **Formulaire `/consultation-request`** : mode de réunion (Visio/
+   Téléphone/Évaluation sur place), jusqu'à 3 créneaux proposés, durée en
+   minutes avec **minimum strict de 120 (2h)** refusé côté serveur, contexte
+   libre optionnel, et une mention fixe non chiffrée ("Les frais varient
+   selon le mode d'intervention... seront confirmés par le consultant") —
+   **aucun tarif inventé**, conformément à ta consigne.
+3. **Tableau `/consultant/consultation-requests`** : chaque demande liste
+   les créneaux proposés par le client ; confirmation avec une date retenue
+   (jamais automatique) ou refus motivé. Notification par e-mail + en
+   interne à tous les membres CONSULTANT/SUPER_ADMIN du cabinet (voir point
+   d'interprétation ci-dessous).
+4. **Nouveau modèle `ConsultationRequest`** (statuts PENDING/CONFIRMED/
+   DECLINED/CANCELLED), isolation stricte par cabinet (`consultancyWorkspaceId`),
+   journalisée (`AuditLog`).
+
+**Point explicitement interprété** (pas tranché silencieusement) : tu as dit
+"toujours moi pour l'instant" pour qui reçoit les demandes — comme le modèle
+ne porte pas encore de "consultant assigné" par mandat, la notification part
+vers **tous** les membres CONSULTANT/SUPER_ADMIN de ton cabinet (aujourd'hui
+= toi seul). Si tu recrutes un autre IPRP dans la même organisation, il
+recevrait aussi ces notifications — à revoir à ce moment-là si tu veux un
+assignataire unique par mandat.
 
 Vérifications déjà faites ici, sans ta présence : `npx tsc --noEmit`,
-`npx eslint . --max-warnings=0`, `npx vitest run` (277 tests, 0 régression),
-`npm run build`, et la suite E2E Playwright complète (16 specs, dont le
-nouveau `tests/e2e/consultant-rights.spec.ts`) rejouée avec succès sur une
-base PostgreSQL locale jetable — jamais contre Neon.
+`npx eslint . --max-warnings=0` (0 avertissement), `npx vitest run`
+(**294/294**, dont les nouveaux `tests/unit/consultation-requests.test.ts` et
+`tests/integration/consultation-requests.test.ts`), `npm run build` (vert),
+et la suite E2E Playwright complète — **17/17**, dont le nouveau
+`tests/e2e/consultation-requests.spec.ts` (bannière, soumission client,
+refus de confirmation sans date, confirmation avec date retenue, reflet côté
+client) — rejouée avec succès sur une base PostgreSQL locale jetable,
+jamais contre Neon.
 
 **Trois choses à faire à ton retour, dans cet ordre :**
 1. **Exécuter le script de migration Neon** préparé (et validé par rejeu
-   complet de l'historique sur deux bases PostgreSQL jetables, jamais
+   complet de l'historique sur une base PostgreSQL jetable séparée, jamais
    contre Neon) — demande-moi son contenu exact si tu ne le retrouves pas,
-   je ne l'envoie jamais tout seul. Il ajoute 3 colonnes à
-   `consultant_client_access` et crée la table `activation_tokens` ; aucune
-   table existante n'est modifiée ni supprimée.
+   je ne l'envoie jamais tout seul. Il crée uniquement la table
+   `consultation_requests` et deux types énumérés ; aucune table existante
+   n'est modifiée ni supprimée.
 2. **Tester toi-même le parcours dans un navigateur** une fois la migration
-   appliquée, idéalement d'abord sur la branche de développement avant
-   toute fusion : créer un cabinet, créer un client depuis ce cabinet
-   ("Préparer les accès" → récapitulatif → "Confirmer et envoyer"), suivre
-   le lien d'activation reçu (simulé si `RESEND_API_KEY` n'est pas
-   configuré en local), définir un mot de passe, se connecter.
+   appliquée : la bannière apparaît sur le tableau de bord d'un client dont
+   le mandat approche de sa fin, soumettre une demande, puis te connecter
+   côté consultant sur `/consultant/consultation-requests` pour confirmer
+   avec une date.
 3. **Me donner ton accord explicite avant toute fusion vers `main`** —
    comme toujours, je ne fusionne jamais tout seul.
+
+---
+
+## ✅ Tranche P0 "droits et non-régression" : clos et vérifié en production (2026-12-21)
+
+Mandats bornés par dates + granularité module/site sur
+`ConsultantClientAccess`, fin du mot de passe temporaire affiché à l'écran
+(remplacé par un lien d'activation à usage unique), filtres du tableau
+cabinet — détail complet dans `docs/AUDIT_PROMPT_CLAUDE_CODE_2026_12.md` §2.
+Migration Neon exécutée par Bertrand (script `neon_migration_p0_consultant_rights.sql`,
+vérifiée par lecture directe en lecture seule), mergé `81308e8..135f3ae` sur
+autorisation explicite ("Oui, déploie"), puis **testé par Bertrand lui-même
+en production** : formulaire d'invitation sans mot de passe affiché, e-mail
+d'activation réellement reçu avec lien fonctionnel. Sujet de l'e-mail
+corrigé de "PREUVIA DUERP" en "PREUVIA 360" sur sa demande
+(commit `8b77580`).
 
 ---
 
@@ -261,7 +298,13 @@ d'activer largement cette fonctionnalité pour plusieurs clients.
 
 ## Prochain jalon
 
-PRE-F17 clos de bout en bout. Reprendre le gap-matrix pour choisir le
-prochain chantier. Candidats déjà identifiés : PRE-F03 Safety (entité
-d'enquête dédiée au lieu d'un simple champ texte), ou le registre RGPD
-formel (CORE-16..21).
+Cette section (PRE-F17, gap-matrix classique) est **dépassée par la nouvelle
+mission "PREUVIA 360"** lancée depuis (`PREUVIA_360_PROMPT_CLAUDE_CODE.md` +
+`DUERP_2026_v2.pdf`) — voir `docs/AUDIT_PROMPT_CLAUDE_CODE_2026_12.md` pour
+l'audit complet et le plan de tranches (P0/P1/P1-suite). Le chantier gap-matrix
+classique (PRE-F03 Safety, registre RGPD CORE-16..21) reste disponible mais
+n'est plus la priorité tant que la mission PREUVIA 360 est en cours.
+
+**Action immédiate : voir le bloc "⚠️ ACTION REQUISE À TON RETOUR" en tête de
+ce fichier** — migration Neon de la relance de fin de mandat à exécuter, test
+navigateur, puis autorisation de fusion.

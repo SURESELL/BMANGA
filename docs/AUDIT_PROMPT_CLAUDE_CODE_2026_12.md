@@ -103,10 +103,27 @@ resteront — comme toujours — de son ressort) :
 
 ## Plan d'exécution proposé (tranches du prompt, §9)
 
-- **P0 — droits et non-régression** — ✅ Construit et testé (non déployé, voir
-  `docs/HANDOFF.md`) : mandats bornés par dates + granularité module/site sur
-  `ConsultantClientAccess`, remplacement du mot de passe temporaire par un lien
-  d'activation à usage unique, filtres du tableau cabinet.
+- **P0 — droits et non-régression** — ✅ Construit, testé et **vérifié en
+  production** par Bertrand (voir `docs/HANDOFF.md`) : mandats bornés par dates +
+  granularité module/site sur `ConsultantClientAccess`, remplacement du mot de
+  passe temporaire par un lien d'activation à usage unique, filtres du tableau
+  cabinet.
+- **P0 extension — relance de fin de mandat** — ✅ Construit et testé (non
+  déployé, voir `docs/HANDOFF.md`) : demandée par Bertrand après le retour
+  terrain sur P0 (migration client papier → SaaS avec mandat borné à un an).
+  Nouveau modèle `ConsultationRequest` (statuts PENDING/CONFIRMED/DECLINED/
+  CANCELLED, mode VIDEO/PHONE/ON_SITE, durée minimale 2h, aucun tarif chiffré
+  inventé — mention fixe renvoyant au consultant) : bannière cliente sur
+  `/dashboard` dès que `ConsultantClientAccess.validUntil` entre dans la
+  fenêtre J-30, formulaire `/consultation-request` (créneaux proposés +
+  contexte), tableau consultant `/consultant/consultation-requests`
+  (confirmation avec date retenue ou refus motivé, jamais auto-confirmée).
+  Point d'ambiguïté explicitement interprété : Bertrand a dit "toujours moi
+  pour l'instant" pour la réception des demandes — implémenté comme un envoi
+  à **tous** les membres CONSULTANT/SUPER_ADMIN du cabinet (et non un champ
+  "consultant assigné" unique sur le mandat), car aucun mécanisme de sélection
+  d'un consultant précis n'existe encore dans le modèle ; à revoir si Bertrand
+  recrute d'autres IPRP/consultants dans son organisation.
 - **P1 — client → propositions → revue → action → PDF** : génération auto de
   brouillons (secteur bureaux + atelier auto en premier, comme demandé), workflow
   de validation à 3 états, export PDF enrichi.

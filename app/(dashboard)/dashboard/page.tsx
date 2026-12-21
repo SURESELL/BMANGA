@@ -2,14 +2,33 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
   ShieldCheck, AlertTriangle, ClipboardList, BookOpen,
-  CheckCircle, TrendingUp, TrendingDown, Clock, FileWarning
+  CheckCircle, TrendingUp, TrendingDown, Clock, FileWarning, CalendarClock
 } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import Link from "next/link";
+import { isMandateApproachingEnd } from "@/lib/consultation-requests";
 
 export default async function DashboardPage() {
   const session = await auth();
   const orgId = (session?.user as { organizationId?: string })?.organizationId;
+
+  // Relance de fin de mandat (PREUVIA_360_PROMPT_CLAUDE_CODE.md §2) : affichée
+  // uniquement si un mandat cabinet actif approche de sa fin et qu'aucune
+  // demande de rendez-vous n'est déjà en cours ou confirmée.
+  let mandateRenewal: { validUntil: string } | null = null;
+  if (orgId) {
+    const access = await db.consultantClientAccess.findFirst({
+      where: { organizationId: orgId, status: "ACTIVE" },
+    });
+    if (access && isMandateApproachingEnd(access)) {
+      const openRequest = await db.consultationRequest.findFirst({
+        where: { organizationId: orgId, status: { in: ["PENDING", "CONFIRMED"] } },
+      });
+      if (!openRequest && access.validUntil) {
+        mandateRenewal = { validUntil: access.validUntil.toISOString() };
+      }
+    }
+  }
 
   // Fetch stats if org exists
   let stats = {
@@ -70,6 +89,28 @@ export default async function DashboardPage() {
         <h1 className="text-2xl font-bold text-gray-900">Tableau de bord</h1>
         <p className="text-sm text-gray-500 mt-1">Vue d&apos;ensemble de votre conformité et risques</p>
       </div>
+
+      {mandateRenewal && (
+        <div className="bg-amber-50 border border-amber-300 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center gap-4">
+          <CalendarClock className="w-8 h-8 text-amber-600 shrink-0" />
+          <div className="flex-1">
+            <p className="text-sm font-semibold text-amber-900">
+              Votre accompagnement arrive à échéance le {formatDate(mandateRenewal.validUntil)}
+            </p>
+            <p className="text-xs text-amber-700 mt-0.5">
+              Planifiez un rendez-vous avec votre consultant ou choisissez un abonnement pour continuer.
+            </p>
+          </div>
+          <div className="flex gap-2 shrink-0">
+            <Link href="/consultation-request" className="bg-[#145B8C] text-white text-sm px-4 py-2 rounded-lg whitespace-nowrap">
+              Planifier un rendez-vous
+            </Link>
+            <Link href="/billing" className="border border-amber-400 text-amber-800 text-sm px-4 py-2 rounded-lg whitespace-nowrap">
+              Choisir un abonnement
+            </Link>
+          </div>
+        </div>
+      )}
 
       {/* Score cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

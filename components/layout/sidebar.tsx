@@ -92,6 +92,7 @@ const NAV_GROUPS: NavGroup[] = [
     roles: ["CONSULTANT", "SUPER_ADMIN"],
     items: [
       { label: "Portefeuille clients", href: "/consultant", icon: Briefcase },
+      { label: "Demandes de rendez-vous", href: "/consultant/consultation-requests", icon: ClipboardList },
     ],
   },
   {

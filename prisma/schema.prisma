@@ -293,6 +293,7 @@ model Organization {
   metricDefinitions    MetricDefinition[]
   metricSnapshots      MetricSnapshot[]
   reportSchedule       ReportSchedule?
+  consultationRequests ConsultationRequest[]
 
   @@map("organizations")
 }
@@ -365,8 +366,9 @@ model ConsultancyWorkspace {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  members      User[]
-  clientAccess ConsultantClientAccess[]
+  members              User[]
+  clientAccess         ConsultantClientAccess[]
+  consultationRequests ConsultationRequest[]
 
   @@map("consultancy_workspaces")
 }
@@ -468,6 +470,8 @@ model User {
   ncEffectivenessReviews      NonConformity[]       @relation("NCEffectivenessReviewer")
   metricSnapshotsComputed     MetricSnapshot[]      @relation("MetricSnapshotComputedBy")
   consentRecords              ConsentRecord[]
+  consultationRequestsMade    ConsultationRequest[] @relation("ConsultationRequestedBy")
+  consultationRequestsHandled ConsultationRequest[] @relation("ConsultationRespondedBy")
 
   @@map("users")
 }
@@ -505,6 +509,57 @@ model ActivationToken {
 
   @@index([userId])
   @@map("activation_tokens")
+}
+
+// Relance de fin de mandat (extension de P0, PREUVIA_360_PROMPT_CLAUDE_CODE.md
+// §2) : quand ConsultantClientAccess.validUntil approche, le client est invité
+// à soit planifier un rendez-vous avec le consultant, soit choisir un
+// abonnement. Statut "PENDING" tant que le consultant n'a pas confirmé/décliné
+// — jamais d'auto-confirmation.
+enum ConsultationRequestStatus {
+  PENDING
+  CONFIRMED
+  DECLINED
+  CANCELLED
+}
+
+enum ConsultationMeetingMode {
+  VIDEO
+  PHONE
+  ON_SITE
+}
+
+model ConsultationRequest {
+  id                     String                    @id @default(cuid())
+  organizationId         String
+  consultancyWorkspaceId String
+  requestedByUserId      String
+  status                 ConsultationRequestStatus @default(PENDING)
+  meetingMode            ConsultationMeetingMode
+  // Créneaux proposés par le client (au moins un), chacun une date ISO.
+  // Le consultant choisit/ajuste la date finale (scheduledAt) à la confirmation.
+  proposedSlots   Json
+  durationMinutes Int
+  // "Les frais varient selon le mode d'intervention et seront confirmés par
+  // le consultant" — aucun tarif n'est calculé ni stocké ici (pas de donnée
+  // chiffrée fournie par Bertrand à ce stade).
+  context           String?   @db.Text
+  scheduledAt       DateTime?
+  respondedByUserId String?
+  respondedAt       DateTime?
+  declineReason     String?
+  cancelledAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  organization         Organization         @relation(fields: [organizationId], references: [id])
+  consultancyWorkspace ConsultancyWorkspace @relation(fields: [consultancyWorkspaceId], references: [id])
+  requestedBy          User                 @relation("ConsultationRequestedBy", fields: [requestedByUserId], references: [id])
+  respondedBy          User?                @relation("ConsultationRespondedBy", fields: [respondedByUserId], references: [id])
+
+  @@index([organizationId])
+  @@index([consultancyWorkspaceId, status])
+  @@map("consultation_requests")
 }
 
 model Account {
