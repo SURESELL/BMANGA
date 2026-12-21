@@ -1,6 +1,11 @@
 import { expect, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import * as OTPAuth from "otpauth";
+import { randomBytes, createHash } from "crypto";
+// Import relatif (et non l'alias "@/lib/password") : voir la note ci-dessus
+// sur l'alias non résolu dans le processus de test Playwright. lib/password.ts
+// ne dépend que de "argon2"/"crypto", donc un chemin relatif suffit.
+import { hashPassword } from "../../lib/password";
 
 // Client Prisma dédié aux tests E2E : les specs tournent dans le processus
 // de test de Playwright, pas dans l'application Next.js, donc l'alias de
@@ -173,6 +178,87 @@ export async function loginAndChangePasswordViaUI(
   await page.waitForURL("**/dashboard", { timeout: 10_000 });
 }
 
+export interface SuperAdminFixture {
+  email: string;
+  password: string;
+  mfaSecret: string;
+}
+
+/**
+ * Crée directement en base un compte SUPER_ADMIN avec la MFA déjà enrôlée.
+ * Nécessaire car /register ne peut créer qu'un ORG_ADMIN : aucun parcours
+ * public ne permet d'obtenir SUPER_ADMIN, seul rôle autorisé à provisionner
+ * un cabinet consultant via /admin/consultancy-workspaces. L'enrôlement MFA
+ * lui-même (déjà réel, pas simulé) est couvert par mfa.spec.ts — on le
+ * pré-renseigne ici pour rester concentré sur les droits consultant.
+ */
+export async function createSuperAdminDirect(suffix: string): Promise<SuperAdminFixture> {
+  const email = `e2e-superadmin-${suffix}@preuvia.test`;
+  const password = "TestPass123";
+  const mfaSecret = new OTPAuth.Secret({ size: 20 }).base32;
+  await e2eDb.user.create({
+    data: {
+      email,
+      name: "E2E Super Admin",
+      role: "SUPER_ADMIN",
+      passwordHash: await hashPassword(password),
+      mfaEnabled: true,
+      mfaSecret,
+      isActive: true,
+    },
+  });
+  return { email, password, mfaSecret };
+}
+
+/**
+ * Simule la réception du lien d'activation envoyé par e-mail à l'utilisateur
+ * donné. L'environnement de test n'a pas de clé Resend : lib/email.ts se
+ * contente de journaliser le message côté serveur (jamais exposé dans une
+ * réponse HTTP ni dans l'UI, conformément à "jamais de mot de passe
+ * transmis" — voir ConsultantPortfolio.tsx/WorkspaceManager.tsx, qui
+ * n'affichent plus que invitationSent/invitationSimulated). Un test
+ * navigateur ne peut donc pas lire le jeton réellement généré par le
+ * parcours applicatif (son empreinte seule est stockée, non réversible) :
+ * ce helper révoque ce jeton et le remplace par un jeton dont le test
+ * connaît la valeur en clair, haché exactement comme
+ * lib/activation.ts#hashActivationToken, pour exercer la vraie route
+ * /api/auth/activate et la vraie page /activate avec une ligne ActivationToken
+ * réelle. Limite assumée (voir rapport final) : ne prouve pas le contenu de
+ * l'e-mail réellement expédié par Resend en production, seulement le
+ * mécanisme de jeton à usage unique lui-même.
+ */
+export async function captureActivationToken(email: string): Promise<string> {
+  const user = await e2eDb.user.findUniqueOrThrow({ where: { email: email.toLowerCase().trim() } });
+  await e2eDb.activationToken.updateMany({
+    where: { userId: user.id, usedAt: null, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
+  const token = randomBytes(32).toString("hex");
+  const tokenHash = createHash("sha256").update(token).digest("hex");
+  await e2eDb.activationToken.create({
+    data: { userId: user.id, tokenHash, expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) },
+  });
+  return token;
+}
+
+/**
+ * Comme captureActivationToken, mais émet un jeton déjà expiré — pour tester
+ * le rejet d'une invitation expirée (scénario T01) sans attendre 7 jours.
+ */
+export async function captureExpiredActivationToken(email: string): Promise<string> {
+  const user = await e2eDb.user.findUniqueOrThrow({ where: { email: email.toLowerCase().trim() } });
+  await e2eDb.activationToken.updateMany({
+    where: { userId: user.id, usedAt: null, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
+  const token = randomBytes(32).toString("hex");
+  const tokenHash = createHash("sha256").update(token).digest("hex");
+  await e2eDb.activationToken.create({
+    data: { userId: user.id, tokenHash, expiresAt: new Date(Date.now() - 60_000) },
+  });
+  return token;
+}
+
 /**
  * Recharge la page jusqu'à ce que le texte attendu apparaisse (ou que le
  * nombre d'essais soit épuisé). Nécessaire pour toute route API toute
@@ -252,6 +338,11 @@ export async function cleanupOrgByName(orgNamePrefix: string): Promise<void> {
     // à supprimer avant Site/Organization.
     await e2eDb.workUnit.deleteMany({ where: { organizationId: org.id } });
     await e2eDb.site.deleteMany({ where: { organizationId: org.id } });
+    // ConsultantClientAccess référence Organization directement (pas de
+    // cascade déclarée) : à supprimer avant elle. ActivationToken est en
+    // cascade depuis User, donc nettoyé automatiquement par la suppression
+    // des utilisateurs juste en dessous.
+    await e2eDb.consultantClientAccess.deleteMany({ where: { organizationId: org.id } });
     await e2eDb.user.deleteMany({ where: { organizationId: org.id } });
     await e2eDb.organization.delete({ where: { id: org.id } });
   }

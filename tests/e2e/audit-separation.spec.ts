@@ -60,7 +60,7 @@ test("un audit peut être rattaché à un programme et à un auditeur éligible,
   // côté formulaire.
   const viewerEmail = `e2e-viewer-${suffix}@preuvia.test`;
   await page.request.post("/api/users/invite", {
-    data: { name: "Viewer E2E", email: viewerEmail, role: "VIEWER" },
+    data: { name: "Viewer E2E", email: viewerEmail, role: "VIEWER", confirmed: true },
   });
   const orgUsers = await page.request.get("/api/users/org").then((r) => r.json());
   const viewer = orgUsers.find((u: { email: string }) => u.email === viewerEmail);

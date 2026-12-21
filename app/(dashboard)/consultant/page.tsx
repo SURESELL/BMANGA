@@ -27,7 +27,11 @@ export default async function ConsultantPage() {
   }
 
   const access = await db.consultantClientAccess.findMany({
-    where: { consultancyWorkspaceId: workspaceId, status: "ACTIVE" },
+    where: {
+      consultancyWorkspaceId: workspaceId,
+      status: "ACTIVE",
+      OR: [{ validUntil: null }, { validUntil: { gt: new Date() } }],
+    },
     include: {
       organization: {
         select: { id: true, name: true, siret: true, sector: true, createdAt: true },
@@ -36,13 +40,42 @@ export default async function ConsultantPage() {
     orderBy: { grantedAt: "desc" },
   });
 
-  const clients = access.map((a) => ({
-    id: a.organization.id,
-    name: a.organization.name,
-    siret: a.organization.siret,
-    sector: a.organization.sector,
-    accessGrantedAt: a.grantedAt.toISOString(),
-  }));
+  const now = new Date();
+  const renewalCutoff = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+
+  const clients = await Promise.all(
+    access.map(async (a) => {
+      const organizationId = a.organization.id;
+      const [openIncidentCount, upcomingVerificationCount, expiringCertificateCount, pendingInvitationCount, siteCount, latestDuerp] =
+        await Promise.all([
+          db.incident.count({ where: { organizationId, status: { in: ["DECLARED", "UNDER_INVESTIGATION"] } } }),
+          db.periodicVerification.count({ where: { organizationId, nextVerificationAt: { lte: renewalCutoff, gte: now } } }),
+          db.certificate.count({ where: { expiresAt: { lte: renewalCutoff, gte: now }, user: { organizationId } } }),
+          db.activationToken.count({ where: { usedAt: null, revokedAt: null, expiresAt: { gt: now }, user: { organizationId } } }),
+          db.site.count({ where: { organizationId, deletedAt: null } }),
+          db.dUERP.findFirst({
+            where: { organizationId },
+            orderBy: [{ year: "desc" }, { version: "desc" }],
+            select: { validatedAt: true },
+          }),
+        ]);
+
+      return {
+        id: a.organization.id,
+        name: a.organization.name,
+        siret: a.organization.siret,
+        sector: a.organization.sector,
+        accessGrantedAt: a.grantedAt.toISOString(),
+        validUntil: a.validUntil ? a.validUntil.toISOString() : null,
+        allowedModules: a.allowedModules,
+        openIncidentCount,
+        upcomingRenewalCount: upcomingVerificationCount + expiringCertificateCount,
+        pendingInvitationCount,
+        incomplete: siteCount === 0,
+        lastReviewAt: latestDuerp?.validatedAt ? latestDuerp.validatedAt.toISOString() : null,
+      };
+    })
+  );
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">

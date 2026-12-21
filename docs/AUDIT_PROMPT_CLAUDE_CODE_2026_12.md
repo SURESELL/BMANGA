@@ -16,9 +16,9 @@ de fichier.
 | Exigence | État | Preuve |
 |---|---|---|
 | Séparation cabinet/client | 🟢 Existe | `ConsultancyWorkspace`, `ConsultantClientAccess` (`prisma/schema.prisma:361-389`), module `/consultant` |
-| Mandats bornés par dates, granularité module/site | 🔴 Manquant | `ConsultantClientAccess` n'a que `status` (ACTIVE/REVOKED) + `grantedAt`/`revokedAt` — aucune date de fin, aucun lien module/site. Révocation tout-ou-rien au niveau organisation. |
-| Invitation par lien à usage unique, jamais de mot de passe transmis | 🔴 **Contredit le code actuel** | `app/api/users/invite/route.ts` et `app/api/consultant/clients/route.ts` génèrent un **mot de passe temporaire affiché dans l'UI** (`ConsultantPortfolio.tsx` — `temporaryPassword` retourné par l'API). C'est l'inverse de l'exigence. Aucun modèle de lien d'activation à usage unique n'existe. |
-| Tableau cabinet avec filtres (urgences, renouvellements, invitations en attente) | 🟡 Partiel | `ConsultantPortfolio.tsx` liste les clients (SIRET/secteur) sans filtres d'urgence/échéance/invitation. |
+| Mandats bornés par dates, granularité module/site | 🟢 **Construit, testé — non déployé** | Tranche P0 : `ConsultantClientAccess.validUntil`/`allowedModules`/`allowedSiteIds` (migration `20261221151754_p0_consultant_rights_activation`) ; mandat expiré traité comme révoqué partout via `isConsultantAccessActive()` (`lib/consultant/access.ts`). Testé unitairement (`tests/unit/consultant-access.test.ts`), en intégration Prisma (`tests/integration/consultant-rights.test.ts`, scénario T01) et en E2E navigateur (`tests/e2e/consultant-rights.spec.ts`). Pas encore sur `main`/production — voir `docs/HANDOFF.md`. |
+| Invitation par lien à usage unique, jamais de mot de passe transmis | 🟢 **Construit, testé — non déployé** | Tranche P0 : le mot de passe temporaire affiché dans l'UI a été entièrement supprimé (3 points de création : `app/api/users/invite`, `app/api/consultant/clients`, `app/api/admin/consultancy-workspaces`) et remplacé par `lib/activation.ts` (jeton à usage unique haché, e-mail via le wrapper Resend existant, page `/activate`). Couvert par les mêmes trois niveaux de tests que la ligne précédente, y compris le parcours "Préparer les accès" → confirmation explicite → activation → connexion. |
+| Tableau cabinet avec filtres (urgences, renouvellements, invitations en attente) | 🟢 **Construit, testé — non déployé** | `ConsultantPortfolio.tsx` : filtres à bascule (actions échues, renouvellements ≤30j, invitations en attente, dossiers incomplets), calculés côté serveur dans `GET /api/consultant/clients` et `app/(dashboard)/consultant/page.tsx`. |
 
 ## §3 — Préremplissage SIRET, bibliothèque de règles, génération auto
 
@@ -103,9 +103,10 @@ resteront — comme toujours — de son ressort) :
 
 ## Plan d'exécution proposé (tranches du prompt, §9)
 
-- **P0 — droits et non-régression** : mandats bornés par dates + granularité
-  module/site sur `ConsultantClientAccess`, remplacement du mot de passe
-  temporaire par un lien d'activation à usage unique, filtres du tableau cabinet.
+- **P0 — droits et non-régression** — ✅ Construit et testé (non déployé, voir
+  `docs/HANDOFF.md`) : mandats bornés par dates + granularité module/site sur
+  `ConsultantClientAccess`, remplacement du mot de passe temporaire par un lien
+  d'activation à usage unique, filtres du tableau cabinet.
 - **P1 — client → propositions → revue → action → PDF** : génération auto de
   brouillons (secteur bureaux + atelier auto en premier, comme demandé), workflow
   de validation à 3 états, export PDF enrichi.

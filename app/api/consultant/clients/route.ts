@@ -4,9 +4,13 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { slugify } from "@/lib/utils";
 import { getUserConsultancyWorkspaceId } from "@/lib/consultant/access";
-import { generateTemporaryPassword, hashPassword } from "@/lib/password";
+import {
+  createActivationToken,
+  generateUncommunicatedPasswordHash,
+  sendActivationEmail,
+} from "@/lib/activation";
 
-const TEMP_PASSWORD_TTL_MS = 48 * 60 * 60 * 1000; // 48h par défaut (PRODUCT_SPEC.md 5.3)
+const RENEWAL_WINDOW_MS = 30 * 24 * 60 * 60 * 1000; // 30 jours
 
 const createClientSchema = z.object({
   name: z.string().min(2).max(200),
@@ -14,6 +18,9 @@ const createClientSchema = z.object({
   sector: z.string().optional(),
   adminEmail: z.string().email(),
   adminName: z.string().min(2).max(100).optional(),
+  // Mandat (PREUVIA_360_PROMPT_CLAUDE_CODE.md §2) : bornes optionnelles.
+  validUntil: z.string().datetime().optional(),
+  allowedModules: z.array(z.string()).max(50).optional(),
 });
 
 export async function GET() {
@@ -27,9 +34,14 @@ export async function GET() {
   }
 
   // Filtre strictement par la table de liaison — jamais par un organizationId
-  // fourni côté client — pour garantir qu'un cabinet ne voit que SES clients.
+  // fourni côté client — pour garantir qu'un cabinet ne voit que SES clients
+  // dont le mandat est actif et non expiré.
   const access = await db.consultantClientAccess.findMany({
-    where: { consultancyWorkspaceId: workspaceId, status: "ACTIVE" },
+    where: {
+      consultancyWorkspaceId: workspaceId,
+      status: "ACTIVE",
+      OR: [{ validUntil: null }, { validUntil: { gt: new Date() } }],
+    },
     include: {
       organization: {
         select: { id: true, name: true, siret: true, sector: true, createdAt: true },
@@ -38,7 +50,51 @@ export async function GET() {
     orderBy: { grantedAt: "desc" },
   });
 
-  return NextResponse.json(access.map((a) => ({ ...a.organization, accessGrantedAt: a.grantedAt })));
+  const now = new Date();
+  const renewalCutoff = new Date(now.getTime() + RENEWAL_WINDOW_MS);
+
+  // Tableau cabinet avec filtres (§2) : urgences, renouvellements, invitations
+  // en attente, dossiers incomplets, dernière revue — calculés par client.
+  const clients = await Promise.all(
+    access.map(async (a) => {
+      const organizationId = a.organization.id;
+      const [openIncidentCount, upcomingVerificationCount, expiringCertificateCount, pendingInvitationCount, siteCount, latestDuerp] =
+        await Promise.all([
+          db.incident.count({
+            where: { organizationId, status: { in: ["DECLARED", "UNDER_INVESTIGATION"] } },
+          }),
+          db.periodicVerification.count({
+            where: { organizationId, nextVerificationAt: { lte: renewalCutoff, gte: now } },
+          }),
+          db.certificate.count({
+            where: { expiresAt: { lte: renewalCutoff, gte: now }, user: { organizationId } },
+          }),
+          db.activationToken.count({
+            where: { usedAt: null, revokedAt: null, expiresAt: { gt: now }, user: { organizationId } },
+          }),
+          db.site.count({ where: { organizationId, deletedAt: null } }),
+          db.dUERP.findFirst({
+            where: { organizationId },
+            orderBy: [{ year: "desc" }, { version: "desc" }],
+            select: { validatedAt: true },
+          }),
+        ]);
+
+      return {
+        ...a.organization,
+        accessGrantedAt: a.grantedAt,
+        validUntil: a.validUntil,
+        allowedModules: a.allowedModules,
+        openIncidentCount,
+        upcomingRenewalCount: upcomingVerificationCount + expiringCertificateCount,
+        pendingInvitationCount,
+        incomplete: siteCount === 0,
+        lastReviewAt: latestDuerp?.validatedAt ?? null,
+      };
+    })
+  );
+
+  return NextResponse.json(clients);
 }
 
 export async function POST(req: NextRequest) {
@@ -62,7 +118,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Données invalides", details: parsed.error.flatten() }, { status: 400 });
   }
 
-  const { name, siret, sector, adminName } = parsed.data;
+  const { name, siret, sector, adminName, validUntil, allowedModules } = parsed.data;
   const adminEmail = parsed.data.adminEmail.toLowerCase().trim();
 
   const existingUser = await db.user.findUnique({ where: { email: adminEmail } });
@@ -74,14 +130,12 @@ export async function POST(req: NextRequest) {
   const existingSlug = await db.organization.findUnique({ where: { slug } });
   if (existingSlug) slug = `${slug}-${Date.now()}`;
 
-  // Mot de passe temporaire du premier administrateur du client : haché
-  // immédiatement, retourné une seule fois dans cette réponse (jamais stocké
-  // ni journalisé en clair), expiration 48h, changement obligatoire imposé à
-  // la première connexion — même politique que POST /api/users/invite.
-  const temporaryPassword = generateTemporaryPassword();
-  const passwordHash = await hashPassword(temporaryPassword);
+  // Lien d'activation à usage unique : aucun mot de passe n'est généré ni
+  // transmis. Le mot de passe stocké est aléatoire et jamais communiqué —
+  // seul le lien envoyé par e-mail permet au client d'en définir un.
+  const passwordHash = await generateUncommunicatedPasswordHash();
 
-  const result = await db.$transaction(async (tx) => {
+  const { organization, adminUser, token } = await db.$transaction(async (tx) => {
     const organization = await tx.organization.create({
       data: { name, slug, siret, sector },
     });
@@ -91,6 +145,8 @@ export async function POST(req: NextRequest) {
         consultancyWorkspaceId: workspaceId,
         organizationId: organization.id,
         grantedByUserId: userId,
+        validUntil: validUntil ? new Date(validUntil) : null,
+        allowedModules: allowedModules ?? [],
       },
     });
 
@@ -106,11 +162,12 @@ export async function POST(req: NextRequest) {
         organizationId: organization.id,
         isActive: true,
         passwordHash,
-        mustChangePassword: true,
-        passwordExpiresAt: new Date(Date.now() + TEMP_PASSWORD_TTL_MS),
+        mustChangePassword: false,
         createdByConsultantId: userId,
       },
     });
+
+    const token = await createActivationToken(tx, adminUser.id);
 
     await tx.auditLog.create({
       data: {
@@ -119,21 +176,26 @@ export async function POST(req: NextRequest) {
         action: "CONSULTANT_CLIENT_CREATED",
         resource: "organization",
         resourceId: organization.id,
-        details: { consultancyWorkspaceId: workspaceId, adminUserId: adminUser.id, adminEmail }, // jamais le mot de passe
+        details: { consultancyWorkspaceId: workspaceId, adminUserId: adminUser.id, adminEmail }, // jamais de mot de passe ni de jeton
       },
     });
 
-    return { organization, adminUser };
+    return { organization, adminUser, token };
+  });
+
+  const emailResult = await sendActivationEmail(adminUser.email, token, {
+    recipientName: adminUser.name ?? undefined,
+    orgOrCabinetName: organization.name,
   });
 
   return NextResponse.json(
     {
-      ...result.organization,
+      ...organization,
       admin: {
-        id: result.adminUser.id,
-        email: result.adminUser.email,
-        temporaryPassword,
-        temporaryPasswordExpiresAt: result.adminUser.passwordExpiresAt,
+        id: adminUser.id,
+        email: adminUser.email,
+        invitationSent: emailResult.sent,
+        invitationSimulated: emailResult.simulated,
       },
     },
     { status: 201 }

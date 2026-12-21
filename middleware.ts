@@ -9,7 +9,7 @@ import { buildSecurityHeaders } from "@/lib/security-headers";
 // lib/auth.ts charge pour le provider Credentials complet.
 const { auth } = NextAuth(authConfig);
 
-const PUBLIC_ROUTES = ["/", "/login", "/register", "/forgot-password", "/reset-password", "/pricing", "/features", "/about", "/contact", "/privacy", "/terms", "/legal"];
+const PUBLIC_ROUTES = ["/", "/login", "/register", "/forgot-password", "/reset-password", "/activate", "/pricing", "/features", "/about", "/contact", "/privacy", "/terms", "/legal"];
 const AUTH_ROUTES = ["/login", "/register"];
 const CHANGE_PASSWORD_ROUTE = "/change-password";
 const MFA_SETUP_ROUTE = "/settings/security";

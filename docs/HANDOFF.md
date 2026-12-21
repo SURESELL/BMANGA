@@ -1,5 +1,54 @@
 # HANDOFF.md — reprise de session
 
+## ⚠️ ACTION REQUISE À TON RETOUR — Tranche P0 "droits et non-régression" (construite, pas déployée)
+
+Suite à ton message "Reprends le développement actuel de PREUVIA 360" et à
+la lecture intégrale de `PREUVIA_360_PROMPT_CLAUDE_CODE.md` +
+`DUERP_2026_v2.pdf`, un audit en lecture seule a d'abord été produit
+(`docs/AUDIT_PROMPT_CLAUDE_CODE_2026_12.md`), puis la tranche **P0 — droits
+et non-régression** (§2 du prompt) a été construite, testée et poussée sur
+la branche de développement (`claude/preuvia-duerp-saas-build-3h6emb`).
+**Rien n'a touché `main`/Preuvia-360 ni la base Neon de production** —
+discipline habituelle de ce projet.
+
+Ce qui a été construit (détail dans `docs/AUDIT_PROMPT_CLAUDE_CODE_2026_12.md`
+§2) :
+1. **Mandats bornés par dates + granularité module/site** sur
+   `ConsultantClientAccess` (`validUntil`, `allowedModules`, `allowedSiteIds`).
+   Un mandat expiré est traité comme révoqué partout, sans supprimer
+   l'historique du client.
+2. **Fin du mot de passe temporaire affiché à l'écran**, remplacé par un
+   lien d'activation à usage unique (e-mail via Resend, page `/activate`) —
+   sur les trois parcours qui créaient un utilisateur (invitation interne,
+   création de client par un cabinet, provisionnement d'un cabinet par le
+   Super Admin).
+3. **Filtres du tableau cabinet** (`/consultant`) : actions échues,
+   renouvellements ≤30j, invitations en attente, dossiers incomplets.
+
+Vérifications déjà faites ici, sans ta présence : `npx tsc --noEmit`,
+`npx eslint . --max-warnings=0`, `npx vitest run` (277 tests, 0 régression),
+`npm run build`, et la suite E2E Playwright complète (16 specs, dont le
+nouveau `tests/e2e/consultant-rights.spec.ts`) rejouée avec succès sur une
+base PostgreSQL locale jetable — jamais contre Neon.
+
+**Trois choses à faire à ton retour, dans cet ordre :**
+1. **Exécuter le script de migration Neon** préparé (et validé par rejeu
+   complet de l'historique sur deux bases PostgreSQL jetables, jamais
+   contre Neon) — demande-moi son contenu exact si tu ne le retrouves pas,
+   je ne l'envoie jamais tout seul. Il ajoute 3 colonnes à
+   `consultant_client_access` et crée la table `activation_tokens` ; aucune
+   table existante n'est modifiée ni supprimée.
+2. **Tester toi-même le parcours dans un navigateur** une fois la migration
+   appliquée, idéalement d'abord sur la branche de développement avant
+   toute fusion : créer un cabinet, créer un client depuis ce cabinet
+   ("Préparer les accès" → récapitulatif → "Confirmer et envoyer"), suivre
+   le lien d'activation reçu (simulé si `RESEND_API_KEY` n'est pas
+   configuré en local), définir un mot de passe, se connecter.
+3. **Me donner ton accord explicite avant toute fusion vers `main`** —
+   comme toujours, je ne fusionne jamais tout seul.
+
+---
+
 ## ✅ Module Chemical (PRE-F12) : clos et vérifié en production (2026-12-21)
 
 Module **PRE-F12 Chemical — Risques chimiques et FDS** construit sur

@@ -36,8 +36,8 @@ interface OrgUser {
 interface InviteResult {
   email: string;
   role: string;
-  temporaryPassword: string;
-  temporaryPasswordExpiresAt: string;
+  invitationSent: boolean;
+  invitationSimulated: boolean;
 }
 
 export default function SettingsUsersPage() {
@@ -47,6 +47,7 @@ export default function SettingsUsersPage() {
   const [showForm, setShowForm] = useState(false);
   const [formError, setFormError] = useState("");
   const [inviteResult, setInviteResult] = useState<InviteResult | null>(null);
+  const [pendingInvite, setPendingInvite] = useState<FormData | null>(null);
 
   useEffect(() => {
     fetch("/api/users/org")
@@ -55,13 +56,20 @@ export default function SettingsUsersPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  async function handleInvite(e: React.FormEvent<HTMLFormElement>) {
+  function handlePrepare(e: React.FormEvent<HTMLFormElement>) {
+    // "Préparer les accès" (§2) : récapitulatif avant toute confirmation explicite.
     e.preventDefault();
+    setFormError("");
+    setPendingInvite(new FormData(e.currentTarget));
+  }
+
+  async function handleConfirmInvite() {
+    if (!pendingInvite) return;
     setInviting(true);
     setFormError("");
     setInviteResult(null);
 
-    const fd = new FormData(e.currentTarget);
+    const fd = pendingInvite;
     try {
       const res = await fetch("/api/users/invite", {
         method: "POST",
@@ -70,6 +78,7 @@ export default function SettingsUsersPage() {
           email: fd.get("email"),
           name: fd.get("name") || undefined,
           role: fd.get("role"),
+          confirmed: true,
         }),
       });
 
@@ -79,7 +88,7 @@ export default function SettingsUsersPage() {
       } else {
         setInviteResult(data);
         setUsers((prev) => [...prev, { id: data.id, name: null, email: data.email, role: data.role }]);
-        (e.target as HTMLFormElement).reset();
+        setPendingInvite(null);
       }
     } catch {
       setFormError("Erreur réseau");
@@ -106,42 +115,60 @@ export default function SettingsUsersPage() {
         </button>
       </div>
 
-      {/* One-time temporary password display */}
+      {/* Invitation envoyée — plus aucun mot de passe affiché (§2) */}
       {inviteResult && (
-        <div className="bg-amber-50 border border-amber-300 rounded-xl p-5 space-y-2">
-          <p className="text-sm font-semibold text-amber-900">
-            Compte créé pour {inviteResult.email} — mot de passe temporaire (affiché une seule fois)
+        <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-5 space-y-1">
+          <p className="text-sm font-semibold text-emerald-900">
+            Compte créé pour {inviteResult.email} — lien d&apos;activation envoyé
           </p>
-          <div className="flex items-center gap-2">
-            <code className="flex-1 bg-white border border-amber-300 rounded-lg px-3 py-2 text-sm font-mono text-gray-900 select-all">
-              {inviteResult.temporaryPassword}
-            </code>
-            <button
-              type="button"
-              onClick={() => navigator.clipboard.writeText(inviteResult.temporaryPassword)}
-              className="px-3 py-2 border border-amber-300 rounded-lg text-xs font-medium text-amber-900 hover:bg-amber-100 transition-colors"
-            >
-              Copier
-            </button>
-          </div>
-          <p className="text-xs text-amber-800">
-            Transmettez ce mot de passe à l&apos;utilisateur par un canal différent de cette page (pas par e-mail).
-            Il expire le {new Date(inviteResult.temporaryPasswordExpiresAt).toLocaleString("fr-FR")} et devra être changé à la première connexion.
-            Il ne sera plus jamais affiché.
+          <p className="text-xs text-emerald-800">
+            {inviteResult.invitationSimulated
+              ? "Environnement de test : l'envoi a été journalisé côté serveur, aucun e-mail réel n'a été expédié."
+              : "L'utilisateur doit cliquer sur le lien reçu par e-mail pour définir lui-même son mot de passe. Aucun mot de passe n'a été généré ni affiché ici."}
           </p>
           <button
             type="button"
             onClick={() => { setInviteResult(null); setShowForm(false); }}
-            className="text-xs text-amber-900 underline hover:no-underline"
+            className="text-xs text-emerald-900 underline hover:no-underline"
           >
-            J&apos;ai noté le mot de passe, fermer
+            Fermer
           </button>
         </div>
       )}
 
+      {/* Récapitulatif + confirmation explicite avant envoi (§2) */}
+      {pendingInvite && (
+        <div className="bg-white border border-amber-400 rounded-xl p-5 space-y-3">
+          <p className="text-sm font-semibold text-gray-900">Confirmer l&apos;envoi</p>
+          <p className="text-sm text-gray-700">
+            Vous allez envoyer un lien d&apos;activation à <strong>{pendingInvite.get("email") as string}</strong>{" "}
+            avec le rôle <strong>{ROLES.find((r) => r.value === pendingInvite.get("role"))?.label ?? (pendingInvite.get("role") as string)}</strong>.
+            Aucun mot de passe ne sera transmis.
+          </p>
+          {formError && <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded p-2">{formError}</p>}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={handleConfirmInvite}
+              disabled={inviting}
+              className="bg-[#145B8C] text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-[#0B1F33] transition-colors disabled:opacity-60"
+            >
+              {inviting ? "Envoi..." : "Confirmer et envoyer"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setPendingInvite(null)}
+              className="px-4 py-2 border border-gray-300 text-gray-600 rounded-lg text-sm hover:bg-gray-50 transition-colors"
+            >
+              Retour
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Invite form */}
-      {showForm && (
-        <form onSubmit={handleInvite} className="bg-white border border-[#145B8C] rounded-xl p-5 space-y-4">
+      {showForm && !pendingInvite && (
+        <form onSubmit={handlePrepare} className="bg-white border border-[#145B8C] rounded-xl p-5 space-y-4">
           <p className="text-sm font-semibold text-gray-800">Inviter un utilisateur</p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div className="md:col-span-1">
@@ -182,10 +209,9 @@ export default function SettingsUsersPage() {
           <div className="flex gap-2">
             <button
               type="submit"
-              disabled={inviting}
-              className="bg-[#145B8C] text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-[#0B1F33] transition-colors disabled:opacity-60"
+              className="bg-[#145B8C] text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-[#0B1F33] transition-colors"
             >
-              {inviting ? "Invitation..." : "Confirmer l'invitation"}
+              Préparer les accès
             </button>
             <button
               type="button"

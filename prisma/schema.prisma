@@ -378,6 +378,16 @@ model ConsultantClientAccess {
   status                 ConsultantAccessStatus @default(ACTIVE)
   grantedByUserId        String?
   grantedAt              DateTime               @default(now())
+  // Mandat borné par date (PREUVIA_360_PROMPT_CLAUDE_CODE.md §2) : au-delà de
+  // validUntil, le mandat est traité comme révoqué sans supprimer l'historique
+  // (voir lib/consultant/access.ts#isConsultantAccessActive). null = pas de
+  // date de fin fixée.
+  validUntil     DateTime?
+  // Périmètre du mandat : tableau vide = tous les modules/sites autorisés.
+  // allowedModules référence lib/rbac.ts#Module ; allowedSiteIds référence
+  // Site.id (pas de contrainte FK — liste de portée, pas une relation forte).
+  allowedModules String[] @default([])
+  allowedSiteIds String[] @default([])
   revokedByUserId        String?
   revokedAt              DateTime?
 
@@ -450,6 +460,7 @@ model User {
   actionPlansOwned            ActionPlan[]          @relation("ActionPlanOwner")
   notifications               Notification[]
   passwordResetTokens         PasswordResetToken[]
+  activationTokens            ActivationToken[]
   workerSkills                WorkerSkill[]         @relation("WorkerSkillUser")
   workerSkillsCreated         WorkerSkill[]         @relation("WorkerSkillCreator")
   workerSkillsValidated       WorkerSkill[]         @relation("WorkerSkillValidator")
@@ -473,6 +484,27 @@ model PasswordResetToken {
 
   @@index([userId])
   @@map("password_reset_tokens")
+}
+
+// Lien d'activation à usage unique (PREUVIA_360_PROMPT_CLAUDE_CODE.md §2 :
+// "Jamais de mot de passe transmis"). Remplace l'ancien mot de passe
+// temporaire affiché à la création d'un utilisateur (invitation, nouveau
+// client consultant, nouveau cabinet) — voir lib/activation.ts. Même
+// conception que PasswordResetToken (jeton opaque, seul son hash SHA-256 est
+// stocké) + revokedAt pour la révocation manuelle d'un lien non consommé.
+model ActivationToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("activation_tokens")
 }
 
 model Account {

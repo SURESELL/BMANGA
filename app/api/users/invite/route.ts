@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { z } from "zod";
 import { checkUserLimit } from "@/lib/billing/entitlements";
-import { generateTemporaryPassword, hashPassword } from "@/lib/password";
+import { createActivationToken, generateUncommunicatedPasswordHash, sendActivationEmail } from "@/lib/activation";
 import { requirePermission } from "@/lib/rbac";
 import type { UserRole } from "@/types";
 
@@ -11,9 +11,8 @@ const InviteSchema = z.object({
   email: z.string().email(),
   name: z.string().min(2).max(100).optional(),
   role: z.enum(["VIEWER", "LEARNER", "EMPLOYEE", "TRAINER", "AUDITOR", "CONSULTANT", "SITE_MANAGER", "ORG_ADMIN"]),
+  confirmed: z.literal(true),
 });
-
-const TEMP_PASSWORD_TTL_MS = 48 * 60 * 60 * 1000; // 48h par défaut (PRODUCT_SPEC.md 5.3)
 
 export async function POST(req: NextRequest) {
   const session = await auth();
@@ -44,43 +43,50 @@ export async function POST(req: NextRequest) {
   const existing = await db.user.findFirst({ where: { email, organizationId: orgId, deletedAt: null } });
   if (existing) return NextResponse.json({ error: "Cet utilisateur est déjà dans l'organisation." }, { status: 409 });
 
-  // Mot de passe temporaire : haché immédiatement, retourné une seule fois
-  // dans cette réponse (jamais stocké ni journalisé en clair), expiration
-  // 48h, changement obligatoire imposé à la première connexion.
-  const temporaryPassword = generateTemporaryPassword();
-  const passwordHash = await hashPassword(temporaryPassword);
+  // Lien d'activation à usage unique : aucun mot de passe n'est généré ni
+  // transmis (PREUVIA_360_PROMPT_CLAUDE_CODE.md §2). Le mot de passe stocké
+  // est aléatoire et jamais communiqué — seul le lien envoyé par e-mail
+  // permet à l'utilisateur d'en définir un.
+  const passwordHash = await generateUncommunicatedPasswordHash();
 
-  const user = await db.user.create({
-    data: {
-      email,
-      name: name ?? email.split("@")[0],
-      role,
-      organizationId: orgId,
-      isActive: true,
-      passwordHash,
-      mustChangePassword: true,
-      passwordExpiresAt: new Date(Date.now() + TEMP_PASSWORD_TTL_MS),
-    },
+  const { user, token } = await db.$transaction(async (tx) => {
+    const user = await tx.user.create({
+      data: {
+        email,
+        name: name ?? email.split("@")[0],
+        role,
+        organizationId: orgId,
+        isActive: true,
+        passwordHash,
+        mustChangePassword: false,
+      },
+    });
+
+    const token = await createActivationToken(tx, user.id);
+
+    await tx.auditLog.create({
+      data: {
+        userId: session.user!.id,
+        action: "INVITE_USER",
+        resource: "User",
+        resourceId: user.id,
+        organizationId: orgId,
+        details: { email, role }, // jamais de mot de passe ni de jeton
+      },
+    });
+
+    return { user, token };
   });
 
-  await db.auditLog.create({
-    data: {
-      userId: session.user.id,
-      action: "INVITE_USER",
-      resource: "User",
-      resourceId: user.id,
-      organizationId: orgId,
-      details: { email, role }, // jamais le mot de passe
-    },
-  });
+  const emailResult = await sendActivationEmail(user.email, token, { recipientName: user.name ?? undefined });
 
   return NextResponse.json(
     {
       id: user.id,
       email: user.email,
       role: user.role,
-      temporaryPassword,
-      temporaryPasswordExpiresAt: user.passwordExpiresAt,
+      invitationSent: emailResult.sent,
+      invitationSimulated: emailResult.simulated,
     },
     { status: 201 }
   );

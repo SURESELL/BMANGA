@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { registerAndEnrollAdminViaUI, loginAndChangePasswordViaUI, cleanupOrgByName } from "./helpers";
+import { registerAndEnrollAdminViaUI, captureActivationToken, loginViaUI, cleanupOrgByName } from "./helpers";
 
 // Couvre en navigateur réel le workflow métier le plus sensible du module
 // Compétences (PRE-F09) : une habilitation déclarée par Alice ne peut être
@@ -34,10 +34,9 @@ test("une habilitation ne peut pas être auto-validée par son déclarant", asyn
   await pageA.locator('input[name="name"]').fill("Bob Validateur");
   await pageA.locator('input[name="email"]').fill(bobEmail);
   await pageA.locator('select[name="role"]').selectOption("SITE_MANAGER");
-  await pageA.getByRole("button", { name: "Confirmer l'invitation" }).click();
-
-  const tempPassword = await pageA.locator("code.font-mono").innerText();
-  expect(tempPassword.length).toBeGreaterThan(5);
+  await pageA.getByRole("button", { name: "Préparer les accès" }).click();
+  await pageA.getByRole("button", { name: "Confirmer et envoyer" }).click();
+  await expect(pageA.getByText(`Compte créé pour ${bobEmail}`)).toBeVisible();
 
   // 3. Alice s'attribue la compétence à elle-même (elle sera la déclarante).
   await pageA.goto("/skills/assign/new");
@@ -52,11 +51,22 @@ test("une habilitation ne peut pas être auto-validée par son déclarant", asyn
   const validateButtonSelf = pageA.getByRole("button", { name: "Valider" });
   await expect(validateButtonSelf).toBeDisabled();
 
-  // 5. Bob se connecte (changement de mot de passe temporaire forcé), va sur
-  //    la page Compétences, et valide l'habilitation déclarée par Alice.
+  // 5. Bob active son compte via le lien à usage unique (plus de mot de
+  //    passe temporaire — §2), se connecte, va sur la page Compétences, et
+  //    valide l'habilitation déclarée par Alice.
   const contextB = await browser.newContext();
   const pageB = await contextB.newPage();
-  await loginAndChangePasswordViaUI(pageB, bobEmail, tempPassword, "BobNewPass123");
+  const bobToken = await captureActivationToken(bobEmail);
+  const bobPassword = "BobNewPass123";
+  await pageB.goto(`/activate?token=${bobToken}`);
+  const bobPasswordInputs = pageB.locator('input[autocomplete="new-password"]');
+  await bobPasswordInputs.nth(0).fill(bobPassword);
+  await bobPasswordInputs.nth(1).fill(bobPassword);
+  await pageB.getByRole("button", { name: "Activer mon compte" }).click();
+  await expect(pageB.getByText("Compte activé")).toBeVisible();
+  await pageB.waitForURL("**/login", { timeout: 10_000 });
+  await loginViaUI(pageB, bobEmail, bobPassword);
+  await pageB.waitForURL("**/dashboard", { timeout: 10_000 });
 
   await pageB.goto("/skills");
   const validateButtonOther = pageB.getByRole("button", { name: "Valider" });

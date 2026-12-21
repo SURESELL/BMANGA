@@ -3,9 +3,7 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { slugify } from "@/lib/utils";
-import { generateTemporaryPassword, hashPassword } from "@/lib/password";
-
-const TEMP_PASSWORD_TTL_MS = 48 * 60 * 60 * 1000; // 48h par défaut (PRODUCT_SPEC.md 5.3)
+import { createActivationToken, generateUncommunicatedPasswordHash, sendActivationEmail } from "@/lib/activation";
 
 const createWorkspaceSchema = z.object({
   name: z.string().min(2).max(200),
@@ -60,8 +58,7 @@ export async function POST(req: NextRequest) {
   const existingSlug = await db.consultancyWorkspace.findUnique({ where: { slug } });
   if (existingSlug) slug = `${slug}-${Date.now()}`;
 
-  const temporaryPassword = generateTemporaryPassword();
-  const passwordHash = await hashPassword(temporaryPassword);
+  const passwordHash = await generateUncommunicatedPasswordHash();
 
   const result = await db.$transaction(async (tx) => {
     const workspace = await tx.consultancyWorkspace.create({ data: { name, slug } });
@@ -74,10 +71,11 @@ export async function POST(req: NextRequest) {
         consultancyWorkspaceId: workspace.id,
         isActive: true,
         passwordHash,
-        mustChangePassword: true,
-        passwordExpiresAt: new Date(Date.now() + TEMP_PASSWORD_TTL_MS),
+        mustChangePassword: false,
       },
     });
+
+    const token = await createActivationToken(tx, owner.id);
 
     await tx.auditLog.create({
       data: {
@@ -85,11 +83,16 @@ export async function POST(req: NextRequest) {
         action: "CONSULTANCY_WORKSPACE_CREATED",
         resource: "consultancy_workspace",
         resourceId: workspace.id,
-        details: { name, ownerUserId: owner.id, ownerEmail }, // jamais le mot de passe
+        details: { name, ownerUserId: owner.id, ownerEmail }, // jamais de mot de passe ni de jeton
       },
     });
 
-    return { workspace, owner };
+    return { workspace, owner, token };
+  });
+
+  const emailResult = await sendActivationEmail(result.owner.email, result.token, {
+    recipientName: result.owner.name ?? undefined,
+    orgOrCabinetName: result.workspace.name,
   });
 
   return NextResponse.json(
@@ -98,8 +101,8 @@ export async function POST(req: NextRequest) {
       owner: {
         id: result.owner.id,
         email: result.owner.email,
-        temporaryPassword,
-        temporaryPasswordExpiresAt: result.owner.passwordExpiresAt,
+        invitationSent: emailResult.sent,
+        invitationSimulated: emailResult.simulated,
       },
     },
     { status: 201 }

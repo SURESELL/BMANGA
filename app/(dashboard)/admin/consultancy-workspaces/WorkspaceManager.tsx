@@ -17,8 +17,8 @@ interface CreateResult {
   name: string;
   owner: {
     email: string;
-    temporaryPassword: string;
-    temporaryPasswordExpiresAt: string;
+    invitationSent: boolean;
+    invitationSimulated: boolean;
   };
 }
 
@@ -86,33 +86,21 @@ export function WorkspaceManager({ initialWorkspaces }: { initialWorkspaces: Wor
       </div>
 
       {createResult && (
-        <div className="bg-amber-50 border border-amber-300 rounded-xl p-5 space-y-2">
-          <p className="text-sm font-semibold text-amber-900">
-            Cabinet {createResult.name} créé — mot de passe temporaire de {createResult.owner.email} (affiché une seule fois)
+        <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-5 space-y-1">
+          <p className="text-sm font-semibold text-emerald-900">
+            Cabinet {createResult.name} créé — lien d&apos;activation envoyé à {createResult.owner.email}
           </p>
-          <div className="flex items-center gap-2">
-            <code className="flex-1 bg-white border border-amber-300 rounded-lg px-3 py-2 text-sm font-mono text-gray-900 select-all">
-              {createResult.owner.temporaryPassword}
-            </code>
-            <button
-              type="button"
-              onClick={() => navigator.clipboard.writeText(createResult.owner.temporaryPassword)}
-              className="px-3 py-2 border border-amber-300 rounded-lg text-xs font-medium text-amber-900 hover:bg-amber-100 transition-colors"
-            >
-              Copier
-            </button>
-          </div>
-          <p className="text-xs text-amber-800">
-            Transmettez ce mot de passe au consultant par un canal différent de cette page (pas par e-mail).
-            Il expire le {new Date(createResult.owner.temporaryPasswordExpiresAt).toLocaleString("fr-FR")} et devra être changé à la première connexion.
-            Il ne sera plus jamais affiché.
+          <p className="text-xs text-emerald-800">
+            {createResult.owner.invitationSimulated
+              ? "Environnement de test : l'envoi a été journalisé côté serveur, aucun e-mail réel n'a été expédié."
+              : "Le consultant doit cliquer sur le lien reçu par e-mail pour définir lui-même son mot de passe. Aucun mot de passe n'a été généré ni affiché ici."}
           </p>
           <button
             type="button"
             onClick={() => { setCreateResult(null); setShowForm(false); }}
-            className="text-xs text-amber-900 underline hover:no-underline"
+            className="text-xs text-emerald-900 underline hover:no-underline"
           >
-            J&apos;ai noté le mot de passe, fermer
+            Fermer
           </button>
         </div>
       )}
