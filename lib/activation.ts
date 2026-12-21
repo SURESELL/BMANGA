@@ -62,12 +62,12 @@ export async function sendActivationEmail(
   const activationUrl = buildActivationUrl(token);
   const hello = context.recipientName ? `Bonjour ${context.recipientName},` : "Bonjour,";
   const contextLine = context.orgOrCabinetName
-    ? `<p>Un accès à PREUVIA DUERP vous a été créé pour <strong>${context.orgOrCabinetName}</strong>.</p>`
+    ? `<p>Un accès à PREUVIA 360 vous a été créé pour <strong>${context.orgOrCabinetName}</strong>.</p>`
     : "";
 
   return sendEmail({
     to,
-    subject: "Activez votre compte PREUVIA DUERP",
+    subject: "Activez votre compte PREUVIA 360",
     html: `<p>${hello}</p>${contextLine}<p>Cliquez sur ce lien pour activer votre compte et définir votre mot de passe (valable 7 jours, usage unique) :</p><p><a href="${activationUrl}">${activationUrl}</a></p><p>Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : aucun accès ne sera créé sans activation.</p>`,
   });
 }
