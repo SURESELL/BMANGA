@@ -4,7 +4,7 @@ Point d'entrée court. Pour le détail, voir `docs/STATUS.md` (historique
 complet des phases) et `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` (écart code
 vs cahier des charges PREUVIA 360).
 
-## Ce qui existe réellement aujourd'hui (mise à jour 2026-12-20, module Chemical en cours)
+## Ce qui existe réellement aujourd'hui (mise à jour 2026-12-21, module Chemical clos)
 
 - Un seul produit en code : **PREUVIA DUERP** (Next.js 15 / Prisma /
   PostgreSQL / NextAuth v5), déployé sur Vercel (projet `preuvia-360`,
@@ -134,21 +134,27 @@ vs cahier des charges PREUVIA 360).
   E2E + build verts ; migration testée par rejeu complet des 21
   migrations précédentes sur une base jetable avant préparation du
   script Neon.
-- **PRE-F12 Chemical — risques chimiques et FDS construit, testé et
-  poussé sur la branche de développement, non encore déployé en
-  production** (premier module P2, demande explicite de Bertrand le
-  2026-12-20 : "Module P2 et la suite... sans mon intervention") :
-  `ChemicalProduct` (inventaire, cycle `ACTIVE → SUBSTITUTED | WITHDRAWN`,
-  définitif une fois sorti), `SafetyDataSheet` (FDS versionnée, même
-  principe de supersession que `ConsentVersion`), `ExposureAssessment`
-  (évaluations d'exposition par voie), `SubstitutionReview` (revues de
-  substitution, art. R4412-66 du code du travail). Passage au statut
-  SUBSTITUTED bloqué tant qu'aucune revue n'a conclu à une substitution
-  effective (`canMarkProductSubstituted`). UI dédiée `/chemical`,
-  `/chemical/new`, `/chemical/[id]`. 256 tests (dont 19 nouveaux) + E2E
-  + build verts ; migration testée par rejeu complet des 22 migrations
-  précédentes sur une base jetable avant préparation du script Neon
-  (déjà envoyé à Bertrand, en attente de son feu vert pour l'exécuter).
+- **PRE-F12 Chemical — risques chimiques et FDS, clos et vérifié en
+  production le 2026-12-21** (premier module P2, demande explicite de
+  Bertrand le 2026-12-20 : "Module P2 et la suite... sans mon
+  intervention") : `ChemicalProduct` (inventaire, cycle `ACTIVE →
+  SUBSTITUTED | WITHDRAWN`, définitif une fois sorti),
+  `SafetyDataSheet` (FDS versionnée, même principe de supersession que
+  `ConsentVersion`), `ExposureAssessment` (évaluations d'exposition par
+  voie), `SubstitutionReview` (revues de substitution, art. R4412-66 du
+  code du travail). Passage au statut SUBSTITUTED bloqué tant qu'aucune
+  revue n'a conclu à une substitution effective
+  (`canMarkProductSubstituted`). UI dédiée `/chemical`, `/chemical/new`,
+  `/chemical/[id]`. 256 tests (dont 19 nouveaux) + E2E + build verts ;
+  migration testée par rejeu complet des 22 migrations précédentes sur
+  une base jetable avant préparation du script Neon, exécutée par
+  Bertrand en production puis vérifiée par lecture directe de la base
+  (4 tables + ligne `_prisma_migrations` confirmées). Déployé sur
+  `main` (`bf51301..81308e8`) et vérifié en navigateur réel par
+  Bertrand : création produit, FDS v1→v2 avec supersession confirmée,
+  évaluation d'exposition, verrou de substitution testé (bouton
+  désactivé avec une seule revue "planifiée", débloqué et passage
+  réussi au statut `SUBSTITUTED` après une seconde revue concluante).
 - Aucune des briques transverses internationales (INT-xx, AGT-xx, AUD-xx),
   aucun agent IA (PRE-F16 — volontairement désactivé, règle non
   négociable du projet), aucun des référentiels CHBIE/SEFGIE/USREF.
@@ -224,27 +230,29 @@ plusieurs itérations successives (Skills, Analytics, socle sécurité).
   d'export, unités de travail, audit, analytics) et les quatre chantiers
   RGPD/sécurité/safety de la même nuit sont désormais **tous vérifiés en
   production et définitivement clos**.
-- **DEC-16 (nouveau, 2026-12-20)** : script Neon du module Chemical
-  (`neon_migration_chemical.sql`) préparé, validé sur base jetable, et
-  déjà envoyé à Bertrand — en attente de son exécution dans Neon puis de
-  son autorisation explicite pour fusionner la branche de développement
-  vers `main` (même procédure que DEC-12 à DEC-15).
+- ~~DEC-16 (script Neon du module Chemical)~~ — **clos le 2026-12-21** :
+  `neon_migration_chemical.sql` exécuté par Bertrand dans Neon,
+  vérifié par lecture directe de la base de production, fusion vers
+  `main` autorisée explicitement ("oui") et poussée
+  (`bf51301..81308e8`), puis vérification en navigateur réel par
+  Bertrand du cycle complet du module (voir ci-dessus et
+  `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` §5septies). Chantier
+  définitivement clos.
 
 ## Prochain jalon
 
-Exécution par Bertrand du script `neon_migration_chemical.sql` dans
-Neon → SQL Editor, puis vérification en navigateur réel du module
-Chemical (`/chemical`) en local ou après déploiement, puis autorisation
-explicite pour fusionner la branche de développement vers `main`
-(Preuvia-360) — même procédure déjà suivie pour les quatre chantiers
-précédents.
+Le module Chemical (PRE-F12) est désormais clos et vérifié de bout en
+bout en production (code, migration, déploiement, navigateur réel).
+Les cinq chantiers ouverts depuis le 18/12 (MFA, CAPA, contrat
+d'export, unités de travail, audit, analytics, Investigation,
+registre RGPD, AIPD/consentement, SafetyObservation, et maintenant
+Chemical) sont **tous vérifiés en production et définitivement clos**.
 
-En l'absence de nouvelle instruction de Bertrand après Chemical, il n'y
-a plus de chantier autorisable sans nouvelle décision de sa part : pas
-de second module P2/P3 sans demande explicite (règle du projet,
-rappelée dans la directive donnée pour ce module), international
-toujours bloqué par DEC-06, Phase 7/IA toujours désactivée. En attendant
-son retour,
-seules des tâches d'entretien sans risque (documentation, vérifications
-locales) sont poursuivies, par souci d'économie de budget pour finaliser
-le projet ce mois-ci.
+Il n'y a plus de chantier autorisable sans nouvelle décision de
+Bertrand : pas de second module P2/P3 sans demande explicite (règle du
+projet, rappelée dans la directive donnée pour Chemical), international
+toujours bloqué par DEC-06, Phase 7/IA toujours désactivée. En
+attendant son retour ou une nouvelle instruction, seules des tâches
+d'entretien sans risque (documentation, vérifications locales) sont
+poursuivies, par souci d'économie de budget pour finaliser le projet
+ce mois-ci.

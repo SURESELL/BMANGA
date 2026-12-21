@@ -81,7 +81,7 @@ servir de fondation aux modules P1 qui manquent, sans tout reconstruire.
 | PRE-F09 | Skills — Compétences et habilitations | P2 | ✅ | `Skill`/`JobRequirement`/`WorkerSkill` (modèle de données structuré), workflow de validation par un validateur distinct du déclarant (testé E2E navigateur réel : auto-validation techniquement impossible même avec les droits suffisants), UI `/skills`. | Alertes d'expiration automatisées (champ de date présent, pas de notification planifiée). |
 | PRE-F10 | ESG — Performance ESG, RSE et carbone | P3 | 🟡 | `ESGIndicator` (catégorie/cible/réel/année). UI `/esg`. | Pas de moteur de calcul carbone (`emission_factor`, `carbon_inventory`), pas de facteurs versionnés par source/année/géographie, pas de gestion de la matérialité. |
 | PRE-F11 | Evidence — Documentation et preuves | P1 | 🟡 | `Document`, `Evidence` (liens polymorphes vers DUERP/action/incident/audit/EPI/vérification/obligation). **2026-12-16** : verrouillage réel d'une version approuvée — `PATCH` refuse (409) toute modification de contenu ou transition de statut hors ARCHIVED/OBSOLETE dès que `status === "APPROVED"` ; seule évolution possible via `POST /api/documents/[id]/revise` (nouvelle version DRAFT liée par `previousVersionId`, même schéma que DUERP) — testé et vérifié en navigateur réel. UI `/documents`. | Pas d'empreinte SHA-256 (pas de stockage objet réel aujourd'hui — `fileUrl` est une URL externe non hébergée, calculer un hash obligerait à télécharger une URL fournie par le client : risque SSRF non souhaité sans architecture de stockage dédiée), pas de stockage objet privé avec accès signé court, pas de règle de rétention par classe. |
-| PRE-F12 | Chemical — Risques chimiques et FDS | P2 | 🟡 | Inventaire produits, FDS versionnées avec supersession, évaluation d'exposition, revue de substitution avec verrou de passage à SUBSTITUTED. Construit, testé, **non encore déployé en production** (voir §5septies). | Déploiement (script Neon prêt, en attente de Bertrand). |
+| PRE-F12 | Chemical — Risques chimiques et FDS | P2 | 🟢 | Inventaire produits, FDS versionnées avec supersession, évaluation d'exposition, revue de substitution avec verrou de passage à SUBSTITUTED. Construit, testé et **vérifié en production le 2026-12-21** (voir §5septies). | Premier module P2, périmètre volontairement simple (pas de recherche automatisée de substituts, pas de catalogue de dangers externe). |
 | PRE-F13 | Assets — Équipements, maintenance et contrôles | P2 | 🟡 | `EPIItem`, `PeriodicVerification` couvrent un sous-ensemble (EPI/vérifications périodiques). UI `/epi`. | Pas de gestion d'actifs généraliste (`asset`/`inspection_rule`/`maintenance_order`), pas de QR code terrain, pas de mise hors service tracée. |
 | PRE-F14 | Contractors — Sous-traitants et permis de travail | P2 | ✅ | `ExternalCompany`, `PreventionPlan`, `WorkPermit` avec cycle de vie complet (DRAFT→ISSUED→SUSPENDED→ISSUED→CLOSED), testé, vérifié en navigateur réel (Phase 5). UI `/external-companies`. | Protocoles de chargement/déchargement (aucun modèle), signature électronique réelle (attestation déclarative uniquement). |
 | PRE-F15 | Crisis — Urgences et continuité | P3 | ⛔ | Rien. | Tout : plans d'urgence, annuaire de crise, exercices, journal d'activation, alertes redondantes. |
@@ -172,21 +172,20 @@ historique Neon trompeur — voir détail en §5quater).
 
 Sur demande explicite de Bertrand le 2026-12-20 ("Module P2 et la
 suite... sans mon intervention"), le premier module P2 (**PRE-F12
-Chemical**, §5septies) a été construit, testé et poussé sur la branche
-de développement — **non encore déployé en production**, migration
-Neon prête et envoyée, en attente de Bertrand. Pour la suite, dans
-l'esprit du lot **P1** du CDC (déjà la zone la plus avancée de ce
-dépôt), candidats réalistes par ordre d'effort croissant :
+Chemical**, §5septies) a été construit, testé, déployé le 2026-12-21
+avec l'autorisation explicite de Bertrand, et **vérifié en navigateur
+réel en production le même jour — définitivement clos**. Pour la
+suite, dans l'esprit du lot **P1** du CDC (déjà la zone la plus avancée
+de ce dépôt), candidats réalistes par ordre d'effort croissant :
 
 1. **Ne pas toucher à PRE-F16/AI tant que la Phase 7 reste désactivée** —
    règle absolue à ne jamais contourner, y compris sous la pression de ce
    nouveau cahier des charges.
 2. **Autres modules P2/P3 sans aucune base existante (Energy, Crisis,
-   Marketplace, Partner avancé, Quality avancé — Chemical traité le
-   2026-12-20, voir §5septies)** : à traiter un par un, sur demande
+   Marketplace, Partner avancé, Quality avancé — Chemical clos le
+   2026-12-21, voir §5septies)** : à traiter un par un, sur demande
    explicite, chacun comme un mini-projet avec son propre modèle de
-   données — jamais en lot, et jamais un second en même temps que
-   Chemical tant qu'il n'est pas déployé et vérifié.
+   données — jamais en lot.
 3. **International (INT-xx, AGT-xx, AUD-xx, fiches pays)**, y compris
    les packs pays RGPD (CORE-21) : à ne pas entamer techniquement avant
    que le propriétaire ait tranché les décisions de la section 5 (pays
@@ -290,7 +289,7 @@ seconde version et confirmation que la première passe bien en
 
 Détail dans `docs/HANDOFF.md`.
 
-### 5septies. PRE-F12 Chemical — risques chimiques et FDS — construit, non encore déployé (2026-12-20)
+### 5septies. PRE-F12 Chemical — risques chimiques et FDS — clos, vérifié en production (2026-12-21)
 
 Premier module P2, sur demande explicite de Bertrand ("Module P2 et la
 suite. sans mon intervention car je vais m'absenter", puis choix
@@ -331,7 +330,22 @@ jetable séparée (`prisma migrate status` confirme "Database schema is
 up to date!" après application manuelle) avant d'être envoyé à
 Bertrand.
 
-**Reste à faire, par Bertrand** : exécuter `neon_migration_chemical.sql`
-dans Neon → SQL Editor, vérifier le résultat réel (pas seulement
-l'historique — leçon tirée de l'incident du §5quater), puis autoriser
-explicitement la fusion de la branche de développement vers `main`.
+Migration `neon_migration_chemical.sql` exécutée par Bertrand dans Neon
+→ SQL Editor le 2026-12-21, puis vérifiée par lecture directe de la
+base de production (les 4 tables + la ligne `_prisma_migrations`
+présentes — pas seulement l'historique de l'éditeur, leçon tirée de
+l'incident du §5quater). Fusion de la branche de développement vers
+`main` autorisée explicitement par Bertrand ("oui") et poussée
+(`bf51301..81308e8`).
+
+Vérification en navigateur réel par Bertrand le même jour, sur
+production : création d'un produit chimique, dépôt d'une FDS v1 puis
+v2 avec supersession confirmée (v1 passée en "Remplacée", v2 "En
+vigueur"), ajout d'une évaluation d'exposition, puis test explicite du
+verrou de substitution — bouton "Marquer substitué" resté désactivé
+tant que seule une revue "Substitution planifiée" existait, débloqué
+après ajout d'une seconde revue concluant à "Substitué", clic réussi,
+produit passé au statut `SUBSTITUTED`. Les quatre composants du module
+(inventaire, FDS versionnées, évaluation d'exposition, verrou de
+substitution) sont confirmés fonctionnels de bout en bout en
+production. **Chantier définitivement clos.**
