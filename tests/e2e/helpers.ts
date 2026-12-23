@@ -334,6 +334,12 @@ export async function cleanupOrgByName(orgNamePrefix: string): Promise<void> {
     // SubstitutionReview) sont en cascade depuis ChemicalProduct, donc ils
     // disparaissent automatiquement ici.
     await e2eDb.chemicalProduct.deleteMany({ where: { organizationId: org.id } });
+    // DataProposition référence DataExtract (RESTRICT implicite) : à
+    // supprimer avant lui ; DataExtract référence DataSource : même
+    // raisonnement. Les trois référencent aussi Organization directement.
+    await e2eDb.dataProposition.deleteMany({ where: { organizationId: org.id } });
+    await e2eDb.dataExtract.deleteMany({ where: { organizationId: org.id } });
+    await e2eDb.dataSource.deleteMany({ where: { organizationId: org.id } });
     // WorkUnit référencé par Risk (déjà supprimé ci-dessus) et par Site :
     // à supprimer avant Site/Organization.
     await e2eDb.workUnit.deleteMany({ where: { organizationId: org.id } });

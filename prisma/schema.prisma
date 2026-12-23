@@ -304,6 +304,9 @@ model Organization {
   metricSnapshots      MetricSnapshot[]
   reportSchedule       ReportSchedule?
   consultationRequests ConsultationRequest[]
+  dataSources          DataSource[]
+  dataExtracts         DataExtract[]
+  dataPropositions     DataProposition[]
 
   @@map("organizations")
 }
@@ -2131,6 +2134,107 @@ model Obligation {
   evidences  Evidence[]
 
   @@map("obligations")
+}
+
+// Parcours DATA (PRE-F06, F11, F16 et tous modules) — P0 : alimentation
+// tracée des bases de connaissance. Aucune collecte externe réelle : en P0,
+// seul le dépôt manuel qualifié est possible (origin EXTERNAL/WEB réservés
+// à une intégration future, qualifiée et autorisée séparément).
+enum DataSourceOrigin {
+  INTERNAL
+  EXTERNAL
+  WEB
+}
+
+enum DataSourceQuarantineStatus {
+  PENDING
+  CLEARED
+  REJECTED
+}
+
+enum DataPropositionStatus {
+  PENDING
+  VALIDATED
+  REJECTED
+}
+
+model DataSource {
+  id               String                     @id @default(cuid())
+  organizationId   String
+  origin           DataSourceOrigin
+  reference        String
+  url              String?
+  licence          String?
+  perimeter        String?
+  // Empreinte de dédoublonnage (texte + origine) : une même source déposée
+  // deux fois pour une organisation ne crée pas une deuxième entrée.
+  fingerprint      String
+  quarantineStatus DataSourceQuarantineStatus @default(PENDING)
+  lastFetchedAt    DateTime?
+  lastSuccessAt    DateTime?
+  // Suppression = invalidation tracée (DATA-03), jamais un retrait physique.
+  deletedAt        DateTime?
+  createdBy        String?
+  createdAt        DateTime                   @default(now())
+  updatedAt        DateTime                   @updatedAt
+
+  organization Organization  @relation(fields: [organizationId], references: [id])
+  extracts     DataExtract[]
+
+  @@unique([organizationId, fingerprint])
+  @@map("data_sources")
+}
+
+model DataExtract {
+  id              String    @id @default(cuid())
+  organizationId  String
+  sourceId        String
+  page            String?
+  article         String?
+  language        String    @default("fr")
+  unit            String?
+  uncertainty     String?
+  rightsInherited Boolean   @default(true)
+  // Contenu brut conservé tel quel : jamais interprété comme instruction
+  // (DATA-01), seulement affiché et cité.
+  rawContent      String?   @db.Text
+  // Lecture impossible (OCR/parsing en échec) -> revue humaine obligatoire
+  // avant toute proposition (DATA-06).
+  readable        Boolean   @default(true)
+  requiresReview  Boolean   @default(false)
+  // Source retirée depuis -> extrait invalidé, visible mais non réutilisable
+  // tant qu'il n'est pas rattaché à une nouvelle source (DATA-03).
+  invalidatedAt   DateTime?
+  createdAt       DateTime  @default(now())
+
+  organization Organization      @relation(fields: [organizationId], references: [id])
+  source       DataSource        @relation(fields: [sourceId], references: [id])
+  propositions DataProposition[]
+
+  @@map("data_extracts")
+}
+
+model DataProposition {
+  id             String                 @id @default(cuid())
+  organizationId String
+  extractId      String?
+  // Champ métier visé par la proposition (ex: "Obligation.description:<id>").
+  // Texte libre en P0 : aucun module n'est modifié automatiquement, la
+  // proposition reste une suggestion tracée en attente de validation humaine.
+  targetField    String
+  oldValue       String?
+  newValue       String
+  justification  String?
+  status         DataPropositionStatus  @default(PENDING)
+  validatedBy    String?
+  validatedAt    DateTime?
+  createdBy      String?
+  createdAt      DateTime               @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  extract      DataExtract? @relation(fields: [extractId], references: [id])
+
+  @@map("data_propositions")
 }
 
 // ─────────────────────────────────────────────

@@ -7,7 +7,7 @@ import {
   BookOpen, CheckSquare, FileText, BarChart3, Settings,
   Building2, Users, HardHat, Leaf, Award, CreditCard,
   ChevronDown, ChevronRight, Menu, X, FlaskConical, TrendingUp, Briefcase,
-  GraduationCap, Lock, Eye, Beaker
+  GraduationCap, Lock, Eye, Beaker, Database
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
@@ -77,6 +77,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Environnement / ICPE", href: "/environment", icon: Leaf },
       { label: "Réglementation", href: "/regulation", icon: FileText },
+      { label: "Sources de données", href: "/data-sources", icon: Database },
       { label: "ESG / RSE", href: "/esg", icon: TrendingUp },
     ],
   },
