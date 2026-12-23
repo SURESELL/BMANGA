@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { requirePermission } from "@/lib/rbac";
+import type { UserRole } from "@/types";
 import { z } from "zod";
 
 const UpdateOrgSchema = z.object({
@@ -37,6 +39,10 @@ export async function PATCH(req: NextRequest) {
 
   const orgId = (session.user as { organizationId?: string }).organizationId;
   if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
+
+  const role = (session.user as { role?: UserRole }).role;
+  const forbidden = requirePermission(role, "organizations", "update");
+  if (forbidden) return forbidden;
 
   const body = await req.json();
   const parsed = UpdateOrgSchema.safeParse(body);

@@ -155,7 +155,7 @@ export default async function BillingPage() {
       <div className="bg-white border border-gray-200 rounded-xl p-6">
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-semibold text-gray-900">Moyen de paiement et factures</h2>
-          {subscription?.stripeCustomerId && (
+          {subscription?.stripeCustomerId && canManageBilling && (
             <form action="/api/billing/portal" method="POST">
               <button type="submit" className="text-sm text-[#145B8C] hover:underline">
                 Ouvrir le portail client Stripe

@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { requirePermission } from "@/lib/rbac";
 import { getStripeClient, isStripeConfigured } from "@/lib/stripe";
+import type { UserRole } from "@/types";
 
 export async function POST(req: NextRequest) {
   const session = await auth();
@@ -9,6 +11,10 @@ export async function POST(req: NextRequest) {
 
   const orgId = (session.user as { organizationId?: string }).organizationId;
   if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
+
+  const role = (session.user as { role?: UserRole }).role;
+  const forbidden = requirePermission(role, "billing", "update");
+  if (forbidden) return forbidden;
 
   if (!isStripeConfigured()) {
     return NextResponse.json({ error: "Stripe non configuré sur cet environnement." }, { status: 503 });
