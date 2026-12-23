@@ -34,6 +34,7 @@ jobs:
       NEXTAUTH_SECRET: ci-only-secret-not-used-in-production-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
       NEXTAUTH_URL: http://localhost:3012
       AUTH_TRUST_HOST: "1"
+      CRON_SECRET: ci-only-cron-secret-not-used-in-production-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 
     steps:
       - uses: actions/checkout@v4
