@@ -1,5 +1,30 @@
 # HANDOFF.md — reprise de session
 
+## ⚠️ ACTION REQUISE À TON RETOUR — Fuite inter-organisations sur les quiz, corrigée (pas encore déployée)
+
+Pendant la nuit, en étendant l'audit RBAC aux routes de lecture :
+**`GET /api/quiz/[id]` ne filtrait par aucune organisation.** Le quiz n'a
+pas d'`organizationId` direct (porté par module → formation) : n'importe
+quel compte authentifié, de n'importe quelle organisation, pouvait lire le
+contenu complet (questions, libellés de réponses) du quiz d'une autre
+organisation en connaissant son identifiant. Corrigé en vérifiant
+l'organisation propriétaire de la formation (avec l'exception du catalogue
+public), même principe que `GET /api/training/[id]`.
+
+En écrivant le test de régression contre une vraie base, j'ai aussi trouvé
+un **second bug, indépendant et pré-existant** : la requête combinait deux
+options Prisma incompatibles sur la relation questions — tout quiz
+contenant au moins une question **aurait fait planter cette route en
+production (erreur 500)**. Jamais détecté avant, car aucun test
+d'intégration ne l'avait appelée sur un vrai quiz avec de vraies questions
+(seulement via un client simulé). Si des apprenants ont déjà rencontré une
+erreur en ouvrant un quiz, c'est probablement cette cause — maintenant
+corrigée.
+
+786 tests passent, `tsc`/`eslint` propres, build de production réussi.
+**Pas de migration Prisma** : uniquement de la logique applicative. Dès ton
+retour, dis "oui, déploie" pour fusionner vers `main`.
+
 ## ✅ 3 failles RBAC corrigées et déployées (2026-12-24)
 
 `POST`/`PATCH /api/regulation`, `POST /api/billing/portal`,
