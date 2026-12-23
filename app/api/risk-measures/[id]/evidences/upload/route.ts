@@ -25,7 +25,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!check.ok) return NextResponse.json({ error: check.error }, { status: 400 });
 
   const pathname = `risk-measures/${actor.orgId}/${measure.id}/${randomUUID()}.${extensionForMimeType(file.type)}`;
-  const { url, simulated } = await uploadImage(file, pathname);
+  let url: string;
+  let simulated: boolean;
+  try {
+    ({ url, simulated } = await uploadImage(file, pathname));
+  } catch (error) {
+    console.error("[risk-measures/evidences/upload] échec du dépôt Blob", error);
+    const message = error instanceof Error ? error.message : "Erreur inconnue";
+    return NextResponse.json({ error: `Le dépôt de la photo a échoué : ${message}` }, { status: 502 });
+  }
 
   const evidence = await db.$transaction(async (tx) => {
     const created = await tx.evidence.create({
