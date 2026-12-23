@@ -19,19 +19,27 @@ export function extensionForMimeType(mimeType: string): string {
 }
 
 /**
- * Dépôt d'une image sur Vercel Blob. Sans BLOB_READ_WRITE_TOKEN (environnement
- * de développement/test), le dépôt est simulé et journalisé au lieu d'échouer —
- * même principe que lib/email.ts pour Resend : jamais d'échec silencieux.
+ * Le store "Preuvia_360_medias" est relié au projet via OIDC (pas de
+ * BLOB_READ_WRITE_TOKEN statique) : Vercel injecte BLOB_STORE_ID et le jeton
+ * OIDC à l'exécution, lus automatiquement par le SDK @vercel/blob.
+ */
+export function hasBlobCredentials(): boolean {
+  return Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
+}
+
+/**
+ * Dépôt d'une image sur Vercel Blob. Sans jeton ni store configurés
+ * (environnement de développement/test), le dépôt est simulé et journalisé au
+ * lieu d'échouer — même principe que lib/email.ts pour Resend : jamais
+ * d'échec silencieux.
  */
 export async function uploadImage(file: Blob, pathname: string): Promise<{ url: string; simulated: boolean }> {
-  const token = process.env.BLOB_READ_WRITE_TOKEN;
-
-  if (!token) {
+  if (!hasBlobCredentials()) {
     console.info(`[blob:simulated] pathname=${pathname}`);
     return { url: `https://simulated-blob.invalid/${pathname}`, simulated: true };
   }
 
   const { put } = await import("@vercel/blob");
-  const blob = await put(pathname, file, { access: "public", token, addRandomSuffix: true });
+  const blob = await put(pathname, file, { access: "public", addRandomSuffix: true });
   return { url: blob.url, simulated: false };
 }

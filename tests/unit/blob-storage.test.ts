@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { extensionForMimeType, uploadImage, validateImageUpload } from "@/lib/blob-storage";
+import { extensionForMimeType, hasBlobCredentials, uploadImage, validateImageUpload } from "@/lib/blob-storage";
 
 describe("validateImageUpload", () => {
   it("accepte les formats et tailles autorisés", () => {
@@ -36,13 +36,38 @@ describe("extensionForMimeType", () => {
   });
 });
 
+describe("hasBlobCredentials", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("faux sans BLOB_READ_WRITE_TOKEN ni BLOB_STORE_ID", () => {
+    vi.stubEnv("BLOB_READ_WRITE_TOKEN", "");
+    vi.stubEnv("BLOB_STORE_ID", "");
+    expect(hasBlobCredentials()).toBe(false);
+  });
+
+  it("vrai avec BLOB_READ_WRITE_TOKEN (ancien schéma)", () => {
+    vi.stubEnv("BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_xxx");
+    vi.stubEnv("BLOB_STORE_ID", "");
+    expect(hasBlobCredentials()).toBe(true);
+  });
+
+  it("vrai avec BLOB_STORE_ID seul (store relié par OIDC, sans jeton statique)", () => {
+    vi.stubEnv("BLOB_READ_WRITE_TOKEN", "");
+    vi.stubEnv("BLOB_STORE_ID", "store_abc123");
+    expect(hasBlobCredentials()).toBe(true);
+  });
+});
+
 describe("uploadImage", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
-  it("simule le dépôt sans BLOB_READ_WRITE_TOKEN (environnement de test)", async () => {
+  it("simule le dépôt sans identifiants Blob (environnement de test)", async () => {
     vi.stubEnv("BLOB_READ_WRITE_TOKEN", "");
+    vi.stubEnv("BLOB_STORE_ID", "");
     const result = await uploadImage(new Blob(["x"]), "risk-measures/org/measure/file.jpg");
     expect(result.simulated).toBe(true);
     expect(result.url).toContain("risk-measures/org/measure/file.jpg");
