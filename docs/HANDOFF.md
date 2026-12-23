@@ -121,9 +121,10 @@ sa propre migration Neon) : aucune migration Prisma n'était nécessaire pour ce
 - **Changement à connaître** : un super administrateur sans organisation ne peut plus
   annoter un texte réglementaire via `PATCH /api/regulation/[id]`, y compris un texte
   global. Cet accès ne tenait qu'à la faille ; s'il est souhaité, il faut une règle explicite.
-- **Faille adjacente repérée, non corrigée** : `PATCH /api/regulation/[id]` n'a aucun
-  contrôle de rôle — n'importe quel membre d'une organisation peut modifier ses textes
-  réglementaires. À traiter séparément si tu le souhaites.
+- **Faille adjacente repérée ici, corrigée le 2026-12-23** : `PATCH /api/regulation/[id]`
+  n'avait aucun contrôle de rôle — voir le bloc ACTION REQUISE en tête de ce fichier
+  (corrigée avec `POST /api/regulation`, `POST /api/billing/portal` et
+  `PATCH /api/organizations/me`, même audit).
 - **Tests** : 382 ajoutés (`tests/integration/orgless-session-isolation.test.ts`), sur
   les 43 fichiers. 225 d'entre eux échouent sur l'ancien code.
 
