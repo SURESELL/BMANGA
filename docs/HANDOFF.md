@@ -1,106 +1,37 @@
 # HANDOFF.md — reprise de session
 
-## ⚠️ ACTION REQUISE À TON RETOUR — 3 failles RBAC corrigées (aucune migration, déployable immédiatement)
+## ✅ 3 failles RBAC corrigées et déployées (2026-12-24)
 
-Pendant ton absence, en travaillant sur la documentation en attente, j'ai
-repéré une vraie faille de sécurité (pas seulement un manque de
-documentation), puis étendu l'audit à toutes les routes de mutation sans
-contrôle de rôle. 3 routes corrigées, toutes avec le même profil : le
-cloisonnement par `organizationId` était correct partout (aucune fuite
-entre organisations), seul le contrôle de **rôle** manquait — n'importe
-quel membre authentifié de l'organisation, même un simple VIEWER, pouvait :
+`POST`/`PATCH /api/regulation`, `POST /api/billing/portal`,
+`PATCH /api/organizations/me` n'appelaient `requirePermission` pour aucun
+rôle — n'importe quel membre authentifié, même VIEWER, pouvait modifier la
+conformité réglementaire, ouvrir le portail client Stripe ou changer les
+informations légales de son organisation. Corrigé (`SITE_MANAGER`/`ORG_ADMIN`
+selon la route, déjà les valeurs déclarées dans `lib/rbac.ts` sauf
+`regulation` recalibré depuis `SUPER_ADMIN`), tests dédiés
+(`regulation-rbac.test.ts`, `billing-organizations-rbac.test.ts`), fusionné
+vers `main` sur ton accord explicite. Détail complet : `docs/STATUS.md`.
 
-1. **`POST`/`PATCH /api/regulation`** : créer ou modifier l'annotation de
-   conformité réglementaire (statut, notes internes) de son organisation.
-   `lib/rbac.ts` déclarait déjà `regulation.create`/`update` à
-   `SUPER_ADMIN`, mais ce n'était vérifié nulle part — et ce niveau ne
-   correspondait pas à l'usage réel (ces actions portent sur la copie
-   propre à l'organisation, annotée au quotidien, jamais sur le référentiel
-   global). Recalibré sur `SITE_MANAGER`, aligné sur
-   `haccp`/`environment`/`tmd` (même nature d'action).
-2. **`POST /api/billing/portal`** : ouvrir le portail client Stripe de son
-   organisation (moyen de paiement, factures, résiliation). Le bouton
-   correspondant dans `/billing` n'était pas non plus masqué pour les rôles
-   non habilités. Gatée sur `billing.update` (`ORG_ADMIN`, déjà la valeur
-   déclarée) et bouton masqué côté affichage.
-3. **`PATCH /api/organizations/me`** : modifier les informations légales de
-   l'organisation (nom, SIRET, adresse, e-mail...). Gatée sur
-   `organizations.update` (`ORG_ADMIN`, déjà la valeur déclarée).
+## ✅ Dépôt de fichiers + lecture IA du parcours DATA (DEC-10) : clos et vérifié en production (2026-12-24)
 
-Les autres routes de mutation sans `requirePermission` identifiées pendant
-cet audit (consultant/*, consultation-requests, consent-versions,
-risk-measures/evidences, risks/measures, company/import) ont toutes une
-protection équivalente par un autre mécanisme (`requireRiskActor`, contrôle
-de rôle en ligne, `canAccess`) ou sont légitimement en libre-service (auth,
-webhook Stripe signé, routes "me") — vérifié un par un, rien d'autre à
-corriger dans ce lot.
+Construit dans le périmètre exact validé explicitement (exception scopée à
+PRE-F16/Phase 7, voir `docs/STATUS.md` §DEC-10) : dépôt de fichier
+(PDF/Word/images/texte, 20 Mo max, blob privé) sur une `DataSource`, lecture
+IA (Claude, Anthropic) d'un fichier ou lien produisant un extrait +
+propositions **toujours en PENDING** (aucun accès IA aux actions de
+validation, réservées à un `ORG_ADMIN` humain), garde-fou SSRF
+(`lib/ssrf-guard.ts`), deux coupe-circuits indépendants
+(`DATA_PARCOURS_ENABLED`, `DATA_AI_READING_ENABLED`).
 
-Tests dédiés : `tests/integration/regulation-rbac.test.ts` et
-`tests/integration/billing-organizations-rbac.test.ts` (rôle insuffisant
-refusé sans rien écrire, rôle suffisant autorisé). 781 tests passent au
-total, `tsc`/`eslint` propres, build de production réussi.
-
-**Pas de migration Prisma** : uniquement de la logique applicative. Dès ton
-retour, dis simplement "oui, déploie" (ou équivalent) pour fusionner vers
-`main` — aucune autre étape nécessaire pour ce chantier précis.
-
-## ⚠️ ACTION REQUISE À TON RETOUR — Dépôt de fichiers + lecture IA du parcours DATA (DEC-10, construit, pas déployé)
-
-Pendant ton absence : construit le chantier demandé (*"intègre l'ajoute de tous
-types de format et de lien avec la capacité que les Agents ia lisent tout ces
-formats et liens"*), dans le périmètre exact que tu as validé explicitement
-(voir `docs/STATUS.md` §DEC-10 — exception scopée à la règle PRE-F16/Phase 7).
-
-**Ce qui a été construit :**
-- **Dépôt de fichier** sur une source (`DataSource`) : PDF, Word (.docx, et
-  .doc accepté au dépôt mais non lisible par l'IA), images, texte/CSV/HTML —
-  20 Mo max, stocké en blob privé (même principe que les photos de mesures),
-  jamais une URL publique. Dépôt possible à la création (`/data-sources/new`)
-  ou après coup (bouton "Déposer un fichier" / "Remplacer le fichier" sur la
-  fiche source).
-- **Lecture IA** (Claude, Anthropic) d'un fichier déposé ou d'un lien existant
-  : bouton "Lire avec l'IA" sur la fiche source (visible seulement si la
-  quarantaine est levée et qu'un fichier ou un lien existe). Produit un
-  extrait + des propositions **en PENDING**, identiques en tout point à une
-  saisie manuelle — **l'IA n'a aucun accès aux actions de validation**, qui
-  restent réservées à un `ORG_ADMIN` humain. Badge violet "Proposé par IA"
-  sur les extraits/propositions d'origine IA, pour transparence.
-- **Garde-fou SSRF** (`lib/ssrf-guard.ts`) pour la lecture de liens : bloque
-  les adresses IP privées/réservées (y compris les métadonnées cloud
-  `169.254.169.254`) avant toute requête, revalide chaque redirection (contre
-  le DNS rebinding), limite la taille et le temps de réponse.
-- **Deux coupe-circuits indépendants** : `DATA_PARCOURS_ENABLED` (déjà actif
-  en production) et un nouveau `DATA_AI_READING_ENABLED` dédié — tu peux
-  couper la lecture IA seule, sans toucher au reste du parcours DATA, en
-  retirant une seule variable Vercel.
-
-**Ce qui reste à faire avant mise en production (dans cet ordre) :**
-1. **Exécuter le script Neon** `neon_migration_data_ai_reading.sql` (envoyé
-   en fichier séparé) — ajoute uniquement des colonnes/enum, aucune donnée
-   existante touchée. Même procédure que les fois précédentes (coller dans
-   l'éditeur SQL Neon, vérifier "Statement executed successfully" jusqu'au
-   `COMMIT`).
-2. **`ANTHROPIC_API_KEY`** : tu l'as déjà ajoutée sur Vercel pendant notre
-   échange (clé `preuvia-360-production`, sans expiration) — rien à refaire.
-3. Une fois le script Neon exécuté : dire "oui, déploie" pour fusionner vers
-   `main`, puis ajouter `DATA_AI_READING_ENABLED=true` (Config) sur Vercel et
-   redéployer — exactement comme pour `DATA_PARCOURS_ENABLED`.
-4. **Tester toi-même "Lire avec l'IA" en production** une fois déployé et
-   activé : je n'ai aucun accès réseau à l'API Anthropic depuis cette session
-   isolée, donc je n'ai **pas pu observer un vrai appel réussir** — seule la
-   logique autour (validation du format, garde-fou SSRF, structuration du
-   résultat, enregistrement en PENDING) est vérifiée par test automatisé avec
-   un client Anthropic simulé. Le premier vrai appel doit être observé par
-   toi, comme pour l'envoi d'e-mail ou la photo de mesure précédemment.
-
-**Vérifications déjà faites, sans simulation :** 770 tests unitaires passent
-(18 nouveaux pour le garde-fou SSRF, 11 nouveaux pour le lecteur IA avec
-client Anthropic simulé, plus les ajouts sur `blob-storage`/`data-knowledge`),
-`tsc`/`eslint` propres sur tout le dépôt, build de production réussi, et les
-22 tests E2E passent sur ce build réel (y compris un nouveau test qui dépose
-un vrai fichier via le navigateur, vérifie qu'il apparaît sur la fiche, le
-remplace, et confirme que le bouton IA reste invisible tant que
-`DATA_AI_READING_ENABLED` n'est pas activé).
+Migration Neon exécutée et vérifiée (capture d'écran : 7 étapes réussies,
+somme de contrôle correspondante), fusionné vers `main`, variable activée.
+**Premier appel réel corrigé en cours de route** : l'API Anthropic refusait
+le forçage `tool_choice: "tool"` pour ce modèle (erreur 400, invisible
+depuis cette session isolée sans accès à `api.anthropic.com`) — remplacé
+par `tool_choice: "auto"` avec consigne explicite dans le prompt système,
+redéployé. **Tu as ensuite testé toi-même en production** : appel réussi,
+extrait "Proposé par IA" créé avec contenu, propositions cohérentes avec le
+document réel. Définitivement clos.
 
 ---
 

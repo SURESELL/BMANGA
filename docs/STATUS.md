@@ -53,13 +53,20 @@ routes `POST/GET /api/data-sources/[id]/file` et
 "Proposé par IA" ; coupe-circuit dédié `DATA_AI_READING_ENABLED` ; garde-fou
 anti-double-clic pour éviter de facturer deux fois le même appel). 773 tests
 unitaires passent, `tsc`/`eslint` propres, build de production réussi, 22
-tests E2E passent (dont un nouveau couvrant le dépôt réel d'un fichier). Pas
-encore déployée en production : migration Neon préparée mais pas exécutée,
-en attente du retour de Bertrand (voir `docs/HANDOFF.md`). Le véritable appel
-à l'API Anthropic n'a pas pu être observé depuis cette session isolée (aucun
-accès réseau à `api.anthropic.com` ici) — seule la logique environnante est
-vérifiée par test automatisé avec un client simulé ; Bertrand devra
-confirmer lui-même le premier appel réel une fois en production.
+tests E2E passent (dont un nouveau couvrant le dépôt réel d'un fichier).
+
+**✅ Clos et vérifié en production (2026-12-24).** Migration Neon exécutée
+par Bertrand (confirmée par capture d'écran : 7 étapes exécutées avec succès,
+somme de contrôle correspondante), fusion vers `main` autorisée explicitement,
+`DATA_AI_READING_ENABLED=true` ajouté sur Vercel. **Premier appel réel
+corrigé en cours de route** : l'API Anthropic a d'abord refusé le forçage
+`tool_choice: "tool"` pour ce modèle (erreur 400, jamais observable depuis
+cette session isolée sans accès à `api.anthropic.com`) — corrigé en passant
+à `tool_choice: "auto"` avec une consigne explicite dans le prompt système
+(commit `8bee8b8`), redéployé. **Bertrand a ensuite testé lui-même en
+production** : appel réussi sans erreur, extrait "Proposé par IA" créé avec
+une transcription du contenu, propositions de champs cohérentes avec le
+document réel. Définitivement clos.
 
 ## Rattrapage de la documentation des chantiers intermédiaires (2026-12-19 → 2026-12-23)
 
