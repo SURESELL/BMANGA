@@ -22,6 +22,7 @@ export default function DataSourceNewPage() {
     setError("");
 
     const fd = new FormData(e.currentTarget);
+    const file = fd.get("file");
     const body = {
       origin: fd.get("origin"),
       reference: fd.get("reference"),
@@ -39,10 +40,24 @@ export default function DataSourceNewPage() {
       const data = await res.json().catch(() => null);
       if (!res.ok) {
         setError(typeof data?.error === "string" ? data.error : "Erreur lors du dépôt");
-      } else {
-        router.push(`/data-sources/${data.id}`);
-        router.refresh();
+        setLoading(false);
+        return;
       }
+
+      if (file instanceof File && file.size > 0) {
+        const fileFd = new FormData();
+        fileFd.set("file", file);
+        const fileRes = await fetch(`/api/data-sources/${data.id}/file`, { method: "POST", body: fileFd });
+        if (!fileRes.ok) {
+          const fileData = await fileRes.json().catch(() => null);
+          // La source existe déjà : on continue vers sa page, où le dépôt du
+          // fichier peut être retenté, plutôt que de perdre la saisie.
+          setError(typeof fileData?.error === "string" ? `Source créée, mais ${fileData.error.toLowerCase()}` : "Source créée, mais le dépôt du fichier a échoué.");
+        }
+      }
+
+      router.push(`/data-sources/${data.id}`);
+      router.refresh();
     } catch {
       setError("Erreur réseau");
     } finally {
@@ -92,6 +107,17 @@ export default function DataSourceNewPage() {
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">URL (facultatif)</label>
           <input name="url" type="url" placeholder="https://..." className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Fichier (facultatif)</label>
+          <input
+            name="file"
+            type="file"
+            accept=".pdf,.doc,.docx,.txt,.md,.csv,.html,.jpg,.jpeg,.png,.webp,.gif"
+            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm file:mr-3 file:py-1 file:px-2 file:rounded-md file:border-0 file:bg-gray-100 file:text-sm"
+          />
+          <p className="text-xs text-gray-500 mt-1">PDF, Word (.docx), image, texte — 20 Mo maximum.</p>
         </div>
 
         <div className="grid grid-cols-2 gap-4">

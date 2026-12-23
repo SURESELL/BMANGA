@@ -2,7 +2,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { redirect, notFound } from "next/navigation";
 import { canAccess } from "@/lib/rbac";
-import { isDataParcoursEnabled } from "@/lib/data-knowledge";
+import { isDataAiReadingEnabled, isDataParcoursEnabled } from "@/lib/data-knowledge";
 import type { UserRole } from "@/types";
 import { DataSourceDetail } from "./DataSourceDetail";
 
@@ -40,6 +40,9 @@ export default async function DataSourcePage({ params }: { params: Promise<{ id:
         url: source.url,
         licence: source.licence,
         perimeter: source.perimeter,
+        filePathname: source.filePathname,
+        fileMimeType: source.fileMimeType,
+        fileSize: source.fileSize,
         quarantineStatus: source.quarantineStatus,
         lastFetchedAt: source.lastFetchedAt ? source.lastFetchedAt.toISOString() : null,
         lastSuccessAt: source.lastSuccessAt ? source.lastSuccessAt.toISOString() : null,
@@ -55,6 +58,7 @@ export default async function DataSourcePage({ params }: { params: Promise<{ id:
           readable: ex.readable,
           requiresReview: ex.requiresReview,
           invalidatedAt: ex.invalidatedAt ? ex.invalidatedAt.toISOString() : null,
+          origin: ex.origin,
           propositions: ex.propositions.map((p) => ({
             id: p.id,
             targetField: p.targetField,
@@ -62,12 +66,14 @@ export default async function DataSourcePage({ params }: { params: Promise<{ id:
             newValue: p.newValue,
             justification: p.justification,
             status: p.status,
+            origin: p.origin,
           })),
         })),
       }}
       canManage={role ? canAccess(role, "data", "update") : false}
       canCreate={role ? canAccess(role, "data", "create") : false}
       canValidate={role ? canAccess(role, "data", "validate") : false}
+      aiReadingEnabled={isDataAiReadingEnabled()}
     />
   );
 }

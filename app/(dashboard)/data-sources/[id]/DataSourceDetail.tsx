@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Database, RefreshCw, Trash2, FileText } from "lucide-react";
+import { ArrowLeft, Database, RefreshCw, Trash2, FileText, Upload, Sparkles, Paperclip } from "lucide-react";
+
+type ContentOrigin = "HUMAN" | "AI";
 
 interface Proposition {
   id: string;
@@ -12,6 +14,7 @@ interface Proposition {
   newValue: string;
   justification: string | null;
   status: "PENDING" | "VALIDATED" | "REJECTED";
+  origin: ContentOrigin;
 }
 
 interface Extract {
@@ -25,6 +28,7 @@ interface Extract {
   readable: boolean;
   requiresReview: boolean;
   invalidatedAt: string | null;
+  origin: ContentOrigin;
   propositions: Proposition[];
 }
 
@@ -35,6 +39,9 @@ interface Source {
   url: string | null;
   licence: string | null;
   perimeter: string | null;
+  filePathname: string | null;
+  fileMimeType: string | null;
+  fileSize: number | null;
   quarantineStatus: "PENDING" | "CLEARED" | "REJECTED";
   lastFetchedAt: string | null;
   lastSuccessAt: string | null;
@@ -44,21 +51,39 @@ interface Source {
 
 const ORIGIN_LABELS: Record<string, string> = { INTERNAL: "Interne", EXTERNAL: "Externe", WEB: "Web" };
 
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} o`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} Ko`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`;
+}
+
+function AiBadge({ origin }: { origin: ContentOrigin }) {
+  if (origin !== "AI") return null;
+  return (
+    <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-violet-100 text-violet-700">
+      <Sparkles className="w-3 h-3" /> Proposé par IA
+    </span>
+  );
+}
+
 export function DataSourceDetail({
   source,
   canManage,
   canCreate,
   canValidate,
+  aiReadingEnabled,
 }: {
   source: Source;
   canManage: boolean;
   canCreate: boolean;
   canValidate: boolean;
+  aiReadingEnabled: boolean;
 }) {
   const router = useRouter();
   const [error, setError] = useState("");
   const [refreshInfo, setRefreshInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   async function callApi(url: string, method: string, body?: unknown) {
     setLoading(true);
@@ -145,7 +170,36 @@ export function DataSourceDetail({
     if (data) router.refresh();
   }
 
+  async function uploadFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.currentTarget.files?.[0];
+    if (!file) return;
+    setLoading(true);
+    setError("");
+    try {
+      const fd = new FormData();
+      fd.set("file", file);
+      const res = await fetch(`/api/data-sources/${source.id}/file`, { method: "POST", body: fd });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setError(typeof data?.error === "string" ? data.error : "Erreur lors du dépôt du fichier");
+      } else {
+        router.refresh();
+      }
+    } catch {
+      setError("Erreur réseau");
+    } finally {
+      setLoading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
+  async function readWithAi() {
+    const data = await callApi(`/api/data-sources/${source.id}/ai-read`, "POST");
+    if (data) router.refresh();
+  }
+
   const canAddExtracts = canCreate && !source.deletedAt && source.quarantineStatus === "CLEARED";
+  const canReadWithAi = aiReadingEnabled && canAddExtracts && (source.filePathname || source.url);
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -209,6 +263,51 @@ export function DataSourceDetail({
           <dt className="text-gray-500">Dernière réussite (cache)</dt><dd className="text-gray-900">{source.lastSuccessAt ? new Date(source.lastSuccessAt).toLocaleString("fr-FR") : "Aucune"}</dd>
         </dl>
         {refreshInfo && <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">{refreshInfo}</p>}
+
+        <div className="pt-2 border-t border-gray-100 flex items-center justify-between flex-wrap gap-2">
+          {source.filePathname ? (
+            <a
+              href={`/api/data-sources/${source.id}/file`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 text-sm text-[#145B8C] hover:underline"
+            >
+              <Paperclip className="w-4 h-4" />
+              Fichier joint{source.fileSize ? ` (${formatFileSize(source.fileSize)})` : ""}
+            </a>
+          ) : (
+            <span className="text-sm text-gray-400">Aucun fichier joint</span>
+          )}
+          <div className="flex items-center gap-2">
+            {!source.deletedAt && canManage && (
+              <>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  className="hidden"
+                  accept=".pdf,.doc,.docx,.txt,.md,.csv,.html,.jpg,.jpeg,.png,.webp,.gif"
+                  onChange={uploadFile}
+                />
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={loading}
+                  className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                >
+                  <Upload className="w-3.5 h-3.5" /> {source.filePathname ? "Remplacer le fichier" : "Déposer un fichier"}
+                </button>
+              </>
+            )}
+            {canReadWithAi && (
+              <button
+                onClick={readWithAi}
+                disabled={loading}
+                className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-50"
+              >
+                <Sparkles className="w-3.5 h-3.5" /> Lire avec l&apos;IA
+              </button>
+            )}
+          </div>
+        </div>
       </div>
 
       {canAddExtracts && (
@@ -254,15 +353,17 @@ export function DataSourceDetail({
                     </span>
                     {extract.invalidatedAt && <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">Invalidé (source retirée)</span>}
                     {extract.requiresReview && !extract.invalidatedAt && <span className="text-xs px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">Revue obligatoire</span>}
+                    <AiBadge origin={extract.origin} />
                   </div>
                   {extract.rawContent && <p className="text-xs text-gray-500 bg-gray-50 rounded-lg p-2 whitespace-pre-wrap">{extract.rawContent}</p>}
 
                   <div className="pl-6 space-y-2">
                     {extract.propositions.map((p) => (
                       <div key={p.id} className="flex items-center justify-between text-sm bg-gray-50 rounded-lg p-2">
-                        <div>
+                        <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-medium text-gray-900">{p.targetField}</span>
                           <span className="text-gray-500"> : {p.oldValue ?? "—"} → {p.newValue}</span>
+                          <AiBadge origin={p.origin} />
                         </div>
                         {p.status === "PENDING" && canValidate ? (
                           <div className="flex gap-1.5 shrink-0 ml-3">

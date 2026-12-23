@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { downloadImage, extensionForMimeType, hasBlobCredentials, uploadImage, validateImageUpload } from "@/lib/blob-storage";
+import {
+  downloadImage,
+  downloadImageBytes,
+  extensionForMimeType,
+  hasBlobCredentials,
+  uploadImage,
+  validateDocumentUpload,
+  validateImageUpload,
+} from "@/lib/blob-storage";
 
 describe("validateImageUpload", () => {
   it("accepte les formats et tailles autorisés", () => {
@@ -32,7 +40,33 @@ describe("extensionForMimeType", () => {
   });
 
   it("retombe sur bin pour un type inconnu", () => {
-    expect(extensionForMimeType("application/pdf")).toBe("bin");
+    expect(extensionForMimeType("application/zip")).toBe("bin");
+  });
+});
+
+describe("validateDocumentUpload", () => {
+  it("accepte les formats de document du parcours DATA", () => {
+    expect(validateDocumentUpload("application/pdf", 1024)).toEqual({ ok: true });
+    expect(validateDocumentUpload("image/jpeg", 1024)).toEqual({ ok: true });
+    expect(validateDocumentUpload("text/plain", 1024)).toEqual({ ok: true });
+    expect(validateDocumentUpload("text/html", 1024)).toEqual({ ok: true });
+    expect(validateDocumentUpload("application/vnd.openxmlformats-officedocument.wordprocessingml.document", 1024)).toEqual({ ok: true });
+    expect(validateDocumentUpload("application/msword", 1024)).toEqual({ ok: true });
+  });
+
+  it("refuse un format hors allowlist (ex: exécutable)", () => {
+    const result = validateDocumentUpload("application/x-msdownload", 1024);
+    expect(result.ok).toBe(false);
+  });
+
+  it("refuse un fichier trop volumineux (> 20 Mo)", () => {
+    const result = validateDocumentUpload("application/pdf", 21 * 1024 * 1024);
+    expect(result.ok).toBe(false);
+  });
+
+  it("refuse un fichier vide", () => {
+    const result = validateDocumentUpload("application/pdf", 0);
+    expect(result.ok).toBe(false);
   });
 });
 
@@ -83,5 +117,17 @@ describe("downloadImage", () => {
     vi.stubEnv("BLOB_READ_WRITE_TOKEN", "");
     vi.stubEnv("BLOB_STORE_ID", "");
     expect(await downloadImage("risk-measures/org/measure/file.jpg")).toBeNull();
+  });
+});
+
+describe("downloadImageBytes", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("renvoie null sans identifiants Blob (rien de réel à lire)", async () => {
+    vi.stubEnv("BLOB_READ_WRITE_TOKEN", "");
+    vi.stubEnv("BLOB_STORE_ID", "");
+    expect(await downloadImageBytes("data-sources/org/source/file.pdf")).toBeNull();
   });
 });

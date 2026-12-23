@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   canCreatePropositionFromExtract,
   computeSourceFingerprint,
+  isDataAiReadingEnabled,
   isDataParcoursEnabled,
   recordFetchAttempt,
 } from "@/lib/data-knowledge";
@@ -73,6 +74,21 @@ describe("isDataParcoursEnabled (arrêt par capacité)", () => {
   it("s'active uniquement sur la valeur exacte 'true'", () => {
     vi.stubEnv("DATA_PARCOURS_ENABLED", "true");
     expect(isDataParcoursEnabled()).toBe(true);
+    vi.unstubAllEnvs();
+  });
+});
+
+describe("isDataAiReadingEnabled (coupe-circuit dédié, DEC-10)", () => {
+  it("est désactivé par défaut si la variable n'est pas 'true'", () => {
+    vi.stubEnv("DATA_AI_READING_ENABLED", "");
+    expect(isDataAiReadingEnabled()).toBe(false);
+    vi.unstubAllEnvs();
+  });
+
+  it("s'active uniquement sur la valeur exacte 'true', indépendamment de DATA_PARCOURS_ENABLED", () => {
+    vi.stubEnv("DATA_PARCOURS_ENABLED", "true");
+    vi.stubEnv("DATA_AI_READING_ENABLED", "true");
+    expect(isDataAiReadingEnabled()).toBe(true);
     vi.unstubAllEnvs();
   });
 });

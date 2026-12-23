@@ -132,3 +132,35 @@ test("une organisation ne peut jamais atteindre la source ni les extraits d'une 
   await cleanupOrgByName(`E2E Org ${suffixA}`);
   await cleanupOrgByName(`E2E Org ${suffixB}`);
 });
+
+test("un fichier peut être joint au dépôt puis remplacé depuis la fiche source, sans bouton IA tant que la capacité reste désactivée (DEC-10)", async ({ page }) => {
+  const fileSuffix = `${suffix}-file`;
+  await registerAndEnrollAdminViaUI(page, fileSuffix);
+
+  await page.goto("/data-sources/new");
+  await page.getByPlaceholder("Ex: Code du travail - Art. L.4121-1").fill(`Avec fichier ${fileSuffix}`);
+  await page.locator('input[name="file"]').setInputFiles({
+    name: "doc.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Contenu du document de test"),
+  });
+  await page.getByRole("button", { name: "Déposer la source" }).click();
+
+  await expect(page.getByText(/Fichier joint/)).toBeVisible();
+  // DATA_AI_READING_ENABLED n'est pas défini dans cet environnement : le
+  // bouton de lecture IA ne doit jamais apparaître tant que la capacité
+  // dédiée (distincte de DATA_PARCOURS_ENABLED) n'est pas activée.
+  await expect(page.getByRole("button", { name: "Lire avec l'IA" })).toHaveCount(0);
+
+  // Remplacement direct depuis la fiche (le contrôle natif est masqué,
+  // habillé par le bouton "Remplacer le fichier", mais reste atteignable).
+  await expect(page.getByRole("button", { name: "Remplacer le fichier" })).toBeVisible();
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "doc2.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Nouveau contenu"),
+  });
+  await expect(page.getByText(/Fichier joint/)).toBeVisible();
+
+  await cleanupOrgByName(`E2E Org ${fileSuffix}`);
+});

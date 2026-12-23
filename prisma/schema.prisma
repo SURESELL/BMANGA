@@ -2158,6 +2158,15 @@ enum DataPropositionStatus {
   REJECTED
 }
 
+// Traçabilité de l'origine d'un extrait/d'une proposition (DEC-10) : une
+// lecture par IA n'est jamais validée automatiquement (la validation reste
+// une permission humaine ORG_ADMIN inchangée), ce champ sert uniquement à
+// l'afficher clairement et à l'auditer.
+enum DataContentOrigin {
+  HUMAN
+  AI
+}
+
 model DataSource {
   id               String                     @id @default(cuid())
   organizationId   String
@@ -2166,6 +2175,13 @@ model DataSource {
   url              String?
   licence          String?
   perimeter        String?
+  // Fichier déposé (DEC-10) : chemin interne du blob privé (jamais une URL
+  // publique), lu via une route authentifiée — même principe que les
+  // photos de mesures (lib/blob-storage.ts). Optionnel : une source peut
+  // n'avoir qu'une URL, qu'un fichier, ou aucun des deux (saisie manuelle).
+  filePathname     String?
+  fileMimeType     String?
+  fileSize         Int?
   // Empreinte de dédoublonnage (texte + origine) : une même source déposée
   // deux fois pour une organisation ne crée pas une deuxième entrée.
   fingerprint      String
@@ -2186,26 +2202,33 @@ model DataSource {
 }
 
 model DataExtract {
-  id              String    @id @default(cuid())
+  id              String            @id @default(cuid())
   organizationId  String
   sourceId        String
   page            String?
   article         String?
-  language        String    @default("fr")
+  language        String            @default("fr")
   unit            String?
   uncertainty     String?
-  rightsInherited Boolean   @default(true)
+  rightsInherited Boolean           @default(true)
   // Contenu brut conservé tel quel : jamais interprété comme instruction
   // (DATA-01), seulement affiché et cité.
-  rawContent      String?   @db.Text
+  rawContent      String?           @db.Text
   // Lecture impossible (OCR/parsing en échec) -> revue humaine obligatoire
   // avant toute proposition (DATA-06).
-  readable        Boolean   @default(true)
-  requiresReview  Boolean   @default(false)
+  readable        Boolean           @default(true)
+  requiresReview  Boolean           @default(false)
+  // Origine de la lecture (DEC-10) : HUMAN par défaut (saisie manuelle,
+  // comportement inchangé) ; AI quand l'extrait provient de la lecture
+  // automatisée d'un fichier/lien. N'affecte jamais les garde-fous
+  // existants (quarantaine, revue obligatoire, validation humaine) —
+  // uniquement affiché pour transparence et audité via aiModel.
+  origin          DataContentOrigin @default(HUMAN)
+  aiModel         String?
   // Source retirée depuis -> extrait invalidé, visible mais non réutilisable
   // tant qu'il n'est pas rattaché à une nouvelle source (DATA-03).
   invalidatedAt   DateTime?
-  createdAt       DateTime  @default(now())
+  createdAt       DateTime          @default(now())
 
   organization Organization      @relation(fields: [organizationId], references: [id])
   source       DataSource        @relation(fields: [sourceId], references: [id])
@@ -2215,7 +2238,7 @@ model DataExtract {
 }
 
 model DataProposition {
-  id             String                 @id @default(cuid())
+  id             String                @id @default(cuid())
   organizationId String
   extractId      String?
   // Champ métier visé par la proposition (ex: "Obligation.description:<id>").
@@ -2225,11 +2248,15 @@ model DataProposition {
   oldValue       String?
   newValue       String
   justification  String?
-  status         DataPropositionStatus  @default(PENDING)
+  // Origine de la proposition (DEC-10) : voir DataExtract.origin. Une
+  // proposition d'origine AI suit exactement le même cycle de validation
+  // humaine qu'une proposition HUMAN — ce champ n'accorde aucun droit.
+  origin         DataContentOrigin     @default(HUMAN)
+  status         DataPropositionStatus @default(PENDING)
   validatedBy    String?
   validatedAt    DateTime?
   createdBy      String?
-  createdAt      DateTime               @default(now())
+  createdAt      DateTime              @default(now())
 
   organization Organization @relation(fields: [organizationId], references: [id])
   extract      DataExtract? @relation(fields: [extractId], references: [id])

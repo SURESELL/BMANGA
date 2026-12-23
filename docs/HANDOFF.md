@@ -1,5 +1,65 @@
 # HANDOFF.md — reprise de session
 
+## ⚠️ ACTION REQUISE À TON RETOUR — Dépôt de fichiers + lecture IA du parcours DATA (DEC-10, construit, pas déployé)
+
+Pendant ton absence : construit le chantier demandé (*"intègre l'ajoute de tous
+types de format et de lien avec la capacité que les Agents ia lisent tout ces
+formats et liens"*), dans le périmètre exact que tu as validé explicitement
+(voir `docs/STATUS.md` §DEC-10 — exception scopée à la règle PRE-F16/Phase 7).
+
+**Ce qui a été construit :**
+- **Dépôt de fichier** sur une source (`DataSource`) : PDF, Word (.docx, et
+  .doc accepté au dépôt mais non lisible par l'IA), images, texte/CSV/HTML —
+  20 Mo max, stocké en blob privé (même principe que les photos de mesures),
+  jamais une URL publique. Dépôt possible à la création (`/data-sources/new`)
+  ou après coup (bouton "Déposer un fichier" / "Remplacer le fichier" sur la
+  fiche source).
+- **Lecture IA** (Claude, Anthropic) d'un fichier déposé ou d'un lien existant
+  : bouton "Lire avec l'IA" sur la fiche source (visible seulement si la
+  quarantaine est levée et qu'un fichier ou un lien existe). Produit un
+  extrait + des propositions **en PENDING**, identiques en tout point à une
+  saisie manuelle — **l'IA n'a aucun accès aux actions de validation**, qui
+  restent réservées à un `ORG_ADMIN` humain. Badge violet "Proposé par IA"
+  sur les extraits/propositions d'origine IA, pour transparence.
+- **Garde-fou SSRF** (`lib/ssrf-guard.ts`) pour la lecture de liens : bloque
+  les adresses IP privées/réservées (y compris les métadonnées cloud
+  `169.254.169.254`) avant toute requête, revalide chaque redirection (contre
+  le DNS rebinding), limite la taille et le temps de réponse.
+- **Deux coupe-circuits indépendants** : `DATA_PARCOURS_ENABLED` (déjà actif
+  en production) et un nouveau `DATA_AI_READING_ENABLED` dédié — tu peux
+  couper la lecture IA seule, sans toucher au reste du parcours DATA, en
+  retirant une seule variable Vercel.
+
+**Ce qui reste à faire avant mise en production (dans cet ordre) :**
+1. **Exécuter le script Neon** `neon_migration_data_ai_reading.sql` (envoyé
+   en fichier séparé) — ajoute uniquement des colonnes/enum, aucune donnée
+   existante touchée. Même procédure que les fois précédentes (coller dans
+   l'éditeur SQL Neon, vérifier "Statement executed successfully" jusqu'au
+   `COMMIT`).
+2. **`ANTHROPIC_API_KEY`** : tu l'as déjà ajoutée sur Vercel pendant notre
+   échange (clé `preuvia-360-production`, sans expiration) — rien à refaire.
+3. Une fois le script Neon exécuté : dire "oui, déploie" pour fusionner vers
+   `main`, puis ajouter `DATA_AI_READING_ENABLED=true` (Config) sur Vercel et
+   redéployer — exactement comme pour `DATA_PARCOURS_ENABLED`.
+4. **Tester toi-même "Lire avec l'IA" en production** une fois déployé et
+   activé : je n'ai aucun accès réseau à l'API Anthropic depuis cette session
+   isolée, donc je n'ai **pas pu observer un vrai appel réussir** — seule la
+   logique autour (validation du format, garde-fou SSRF, structuration du
+   résultat, enregistrement en PENDING) est vérifiée par test automatisé avec
+   un client Anthropic simulé. Le premier vrai appel doit être observé par
+   toi, comme pour l'envoi d'e-mail ou la photo de mesure précédemment.
+
+**Vérifications déjà faites, sans simulation :** 770 tests unitaires passent
+(18 nouveaux pour le garde-fou SSRF, 11 nouveaux pour le lecteur IA avec
+client Anthropic simulé, plus les ajouts sur `blob-storage`/`data-knowledge`),
+`tsc`/`eslint` propres sur tout le dépôt, build de production réussi, et les
+22 tests E2E passent sur ce build réel (y compris un nouveau test qui dépose
+un vrai fichier via le navigateur, vérifie qu'il apparaît sur la fiche, le
+remplace, et confirme que le bouton IA reste invisible tant que
+`DATA_AI_READING_ENABLED` n'est pas activé).
+
+---
+
 ## Faille de cloisonnement des comptes sans organisation — corrigée et déployée seule
 
 43 fichiers sous `app/` (35 routes API, 8 pages) filtraient par
@@ -363,6 +423,7 @@ l'audit complet et le plan de tranches (P0/P1/P1-suite). Le chantier gap-matrix
 classique (PRE-F03 Safety, registre RGPD CORE-16..21) reste disponible mais
 n'est plus la priorité tant que la mission PREUVIA 360 est en cours.
 
-**Action immédiate : voir le bloc "⚠️ ACTION REQUISE À TON RETOUR" en tête de
-ce fichier** — migration Neon de la relance de fin de mandat à exécuter, test
-navigateur, puis autorisation de fusion.
+**Action immédiate : voir les blocs "⚠️ ACTION REQUISE À TON RETOUR" en tête de
+ce fichier** — le plus récent (dépôt de fichiers + lecture IA du parcours
+DATA, DEC-10) nécessite une migration Neon, puis ton autorisation de fusion ;
+celui de la relance de fin de mandat reste aussi en attente.

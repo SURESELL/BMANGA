@@ -14,6 +14,19 @@ export function dataParcoursDisabledResponse(): NextResponse {
   return NextResponse.json({ error: "Le parcours DATA n'est pas activé sur cette organisation." }, { status: 403 });
 }
 
+/**
+ * Coupe-circuit dédié à la lecture IA (DEC-10), distinct du parcours DATA
+ * lui-même : permet de garder le dépôt/la revue manuels actifs tout en
+ * désactivant instantanément la lecture automatisée, sans redéploiement.
+ */
+export function isDataAiReadingEnabled(): boolean {
+  return process.env.DATA_AI_READING_ENABLED === "true";
+}
+
+export function dataAiReadingDisabledResponse(): NextResponse {
+  return NextResponse.json({ error: "La lecture par IA n'est pas activée." }, { status: 403 });
+}
+
 export interface GuardResult {
   allowed: boolean;
   reason?: string;

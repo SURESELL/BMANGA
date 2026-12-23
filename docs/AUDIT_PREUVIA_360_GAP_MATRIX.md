@@ -85,7 +85,7 @@ servir de fondation aux modules P1 qui manquent, sans tout reconstruire.
 | PRE-F13 | Assets — Équipements, maintenance et contrôles | P2 | 🟡 | `EPIItem`, `PeriodicVerification` couvrent un sous-ensemble (EPI/vérifications périodiques). UI `/epi`. | Pas de gestion d'actifs généraliste (`asset`/`inspection_rule`/`maintenance_order`), pas de QR code terrain, pas de mise hors service tracée. |
 | PRE-F14 | Contractors — Sous-traitants et permis de travail | P2 | ✅ | `ExternalCompany`, `PreventionPlan`, `WorkPermit` avec cycle de vie complet (DRAFT→ISSUED→SUSPENDED→ISSUED→CLOSED), testé, vérifié en navigateur réel (Phase 5). UI `/external-companies`. | Protocoles de chargement/déchargement (aucun modèle), signature électronique réelle (attestation déclarative uniquement). |
 | PRE-F15 | Crisis — Urgences et continuité | P3 | ⛔ | Rien. | Tout : plans d'urgence, annuaire de crise, exercices, journal d'activation, alertes redondantes. |
-| PRE-F16 | AI — Assistant QHSE sourcé | P2 | ⛔ | Rien, **intentionnellement** : correspond au périmètre de la Phase 7 (PREUVIA COPILOT) de ce dépôt, qui doit rester désactivée tant qu'un humain n'a pas validé les sources — règle absolue déjà en vigueur avant ce cahier des charges, à respecter telle quelle. | Tout, mais seulement après validation explicite du propriétaire — ne pas activer sur la seule base de ce document. |
+| PRE-F16 | AI — Assistant QHSE sourcé | P2 | ⛔🟡 | Rien pour l'assistant QHSE lui-même (Phase 7/PREUVIA COPILOT reste désactivée). **Exception scopée (DEC-10, 2026-12-23)** : dans le parcours DATA uniquement, lecture/interprétation automatisée par IA des sources déposées (fichiers + liens) pour proposer extraits et propositions — jamais pour valider (`validate` reste réservé à `ORG_ADMIN` humain). Voir `docs/STATUS.md` §DEC-10. | Assistant QHSE conversationnel complet, décision d'habilitation par IA — toujours hors périmètre tant que non validés explicitement. |
 | PRE-F17 | Analytics — Pilotage et consolidation | P1 | ✅ | `MetricDefinition`/`MetricSnapshot` versionnés (`version`, `@@unique([organizationId, key, version])`), **masquage réel des petits effectifs** (`minSampleSize`, appliqué côté API et affiché côté UI `/analytics`). **2026-12-18** : `ReportSchedule` — envoi mensuel automatisé par e-mail (destinataires configurables depuis `/analytics`), tâche planifiée `app/api/cron/analytics-reports` protégée par `CRON_SECRET`, idempotente par période. **Envoi réel confirmé en production** (domaine `preuvia360.com` vérifié dans Resend, e-mail reçu par Bertrand). | Rien d'identifié à ce stade pour le périmètre P1. |
 | PRE-F18 | Partner — Portail consultants et IPRP | P2 | 🟡 | `ConsultancyWorkspace`, `ConsultantClientAccess` — bon recouvrement conceptuel (mandat, révocation, isolation testée IDOR). UI `/consultant`, `/admin/consultancy-workspaces` (Phase 2). | Missions détaillées, rapports, équipe, marque blanche — non commencés (`docs/STATUS.md` Phase 2). |
 | PRE-F19 | Marketplace — Ressources, formations et prestations | P3 | ⛔ | Rien. | Tout : catalogue, vendeur, commande, licence, litiges. |
@@ -178,9 +178,14 @@ réel en production le même jour — définitivement clos**. Pour la
 suite, dans l'esprit du lot **P1** du CDC (déjà la zone la plus avancée
 de ce dépôt), candidats réalistes par ordre d'effort croissant :
 
-1. **Ne pas toucher à PRE-F16/AI tant que la Phase 7 reste désactivée** —
-   règle absolue à ne jamais contourner, y compris sous la pression de ce
-   nouveau cahier des charges.
+1. **PRE-F16/AI — règle absolue levée par décision explicite du
+   propriétaire le 2026-12-23, mais uniquement dans le périmètre précis
+   de DEC-10** (lecture/interprétation automatisée par IA des sources
+   déposées dans le parcours DATA — fichiers multi-formats et liens). Le
+   reste de Phase 7 (PREUVIA COPILOT : conversation, décision
+   d'habilitation par IA, etc.) reste désactivé. Voir `docs/STATUS.md`
+   §DEC-10 pour la portée exacte et les garde-fous maintenus (quarantaine,
+   revue obligatoire, validation humaine terminale inchangées).
 2. **Autres modules P2/P3 sans aucune base existante (Energy, Crisis,
    Marketplace, Partner avancé, Quality avancé — Chemical clos le
    2026-12-21, voir §5septies)** : à traiter un par un, sur demande

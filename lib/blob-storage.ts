@@ -14,8 +14,56 @@ export function validateImageUpload(mimeType: string, size: number): { ok: true 
   return { ok: true };
 }
 
+// Documents de source (DEC-10, parcours DATA) : liste volontairement plus
+// large que les images seules, mais toujours un allowlist explicite — pas
+// "n'importe quel fichier" (risque de stocker un exécutable ou autre
+// contenu dangereux). Le .doc binaire historique est accepté au dépôt par
+// tolérance mais n'est pas lisible par la lecture IA (seul .docx l'est,
+// voir lib/ai-document-reader.ts) ni par aucun outil d'extraction ici.
+const ALLOWED_DOCUMENT_TYPES = [
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "text/plain",
+  "text/markdown",
+  "text/csv",
+  "text/html",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+] as const;
+const MAX_DOCUMENT_BYTES = 20 * 1024 * 1024;
+
+export function validateDocumentUpload(mimeType: string, size: number): { ok: true } | { ok: false; error: string } {
+  if (!ALLOWED_DOCUMENT_TYPES.includes(mimeType as (typeof ALLOWED_DOCUMENT_TYPES)[number])) {
+    return { ok: false, error: "Format de fichier non pris en charge." };
+  }
+  if (size > MAX_DOCUMENT_BYTES) {
+    return { ok: false, error: "Fichier trop volumineux (20 Mo maximum)." };
+  }
+  if (size <= 0) {
+    return { ok: false, error: "Fichier vide." };
+  }
+  return { ok: true };
+}
+
+const MIME_EXTENSIONS: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "application/pdf": "pdf",
+  "text/plain": "txt",
+  "text/markdown": "md",
+  "text/csv": "csv",
+  "text/html": "html",
+  "application/msword": "doc",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+};
+
 export function extensionForMimeType(mimeType: string): string {
-  return { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[mimeType] ?? "bin";
+  return MIME_EXTENSIONS[mimeType] ?? "bin";
 }
 
 /**
@@ -62,4 +110,16 @@ export async function downloadImage(pathname: string): Promise<{ stream: Readabl
   } catch {
     return null;
   }
+}
+
+/**
+ * Variante en octets (plutôt qu'en flux) pour les cas où le contenu doit
+ * être manipulé en mémoire — ex: envoi à l'API Anthropic pour la lecture IA
+ * (DEC-10), qui attend un contenu encodé en base64, pas un flux.
+ */
+export async function downloadImageBytes(pathname: string): Promise<{ bytes: Uint8Array; contentType: string | null } | null> {
+  const result = await downloadImage(pathname);
+  if (!result) return null;
+  const buf = await new Response(result.stream).arrayBuffer();
+  return { bytes: new Uint8Array(buf), contentType: result.contentType };
 }

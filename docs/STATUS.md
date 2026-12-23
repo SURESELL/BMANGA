@@ -1,11 +1,63 @@
 # STATUS.md — PREUVIA DUERP
 
-Dernière mise à jour : 2026-12-19 (AIPD + consentement versionné —
-derniers manques sur CORE-16..21 — construits et testés en autonomie
-pendant la nuit, 10e passe ; `safety_observation` juste avant, 9e passe ;
-registre RGPD encore avant, 8e passe ; PRE-F03 `Investigation` encore
-avant, 7e passe — voir résumés ci-dessous ; les sections antérieures
-restent en dessous pour l'historique).
+Dernière mise à jour : 2026-12-23 (DEC-10 : exception scopée à la règle
+PRE-F16/Phase 7 pour la lecture IA des sources du parcours DATA — voir
+§DEC-10 ci-dessous ; les résumés des chantiers intermédiaires entre le
+2026-12-19 et cette date — parcours DATA P0, module Chemical, suppression
+d'utilisateur, revue des mesures en trois états, portail consultant,
+installation des skills/agents V3.1 — ne sont pas encore rédigés ici,
+voir l'historique git et `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` pour leur
+état ; les sections antérieures restent en dessous pour l'historique).
+
+## DEC-10 (2026-12-23) — Exception scopée à la règle PRE-F16/Phase 7 : lecture IA des sources du parcours DATA
+
+**Contexte.** Le parcours DATA (P0, voir plus bas) ne gérait jusqu'ici
+que des sources déposées manuellement (texte collé, aucune récupération
+externe réelle, aucun appel à un modèle d'IA — choix délibéré lors de sa
+construction). Bertrand a demandé l'ajout du dépôt de fichiers
+multi-formats (PDF, Word, images, etc.) et de liens, avec lecture et
+interprétation automatisées par un agent IA pour en extraire le contenu
+et proposer des valeurs de champs.
+
+**Le conflit a été signalé explicitement avant toute écriture** : cette
+demande recoupe exactement le périmètre de la règle absolue documentée
+dans `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` et plus bas dans ce fichier
+(§Phase 7) — *"Phase 7 (PREUVIA COPILOT) doit rester désactivée tant
+qu'un humain n'a pas validé les sources"*. Bertrand a confirmé
+explicitement, après qu'on le lui ait reformulé en ces termes, vouloir
+lever cette règle **dans ce périmètre précis uniquement**.
+
+**Portée exacte de l'exception :**
+- Un agent IA (Claude, Anthropic) peut désormais lire un fichier ou un
+  lien déposé comme `DataSource` et en déduire automatiquement : le
+  contenu brut d'un `DataExtract` et des `DataProposition` associées.
+- Ce que l'IA produit reste à l'état `PENDING`/brouillon exactement comme
+  une saisie manuelle — **l'IA n'a et n'aura jamais accès aux actions de
+  validation** (`PATCH .../propositions/[id]`, levée de quarantaine).
+  Ces actions restent strictement réservées à un humain `ORG_ADMIN`
+  (permission `validate` du module `data`, inchangée).
+- La quarantaine, la revue obligatoire sur extrait illisible, et le
+  caractère définitif d'une décision de validation (voir plus bas, lot
+  P0) s'appliquent à l'identique à un extrait/une proposition d'origine
+  IA qu'à une origine humaine — aucun court-circuit introduit.
+- Tout le reste de Phase 7 (PREUVIA COPILOT conversationnel, décision
+  d'habilitation par IA, CHBIE/SEFGIE/USREF) **reste désactivé** — cette
+  exception ne vaut que pour la lecture de sources du parcours DATA.
+
+**Construction terminée** (schéma `filePathname`/`fileMimeType`/`fileSize` sur
+`DataSource`, `origin`/`aiModel` sur `DataExtract`, `origin` sur
+`DataProposition` ; `lib/ssrf-guard.ts` ; `lib/ai-document-reader.ts` ;
+routes `POST/GET /api/data-sources/[id]/file` et
+`POST /api/data-sources/[id]/ai-read` ; UI de dépôt/lecture avec badges
+"Proposé par IA" ; coupe-circuit dédié `DATA_AI_READING_ENABLED`). 770 tests
+unitaires passent, `tsc`/`eslint` propres, build de production réussi, 22
+tests E2E passent (dont un nouveau couvrant le dépôt réel d'un fichier). Pas
+encore déployée en production : migration Neon préparée mais pas exécutée,
+en attente du retour de Bertrand (voir `docs/HANDOFF.md`). Le véritable appel
+à l'API Anthropic n'a pas pu être observé depuis cette session isolée (aucun
+accès réseau à `api.anthropic.com` ici) — seule la logique environnante est
+vérifiée par test automatisé avec un client simulé ; Bertrand devra
+confirmer lui-même le premier appel réel une fois en production.
 
 ## Résumé exécutif (nuit du 18 au 19/12/2026, 10e passe) — AIPD + consentement versionné (CORE-16..21), travail autonome
 
