@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   canCreatePropositionFromExtract,
   computeSourceFingerprint,
+  isAiReadThrottled,
   isDataAiReadingEnabled,
   isDataParcoursEnabled,
   recordFetchAttempt,
@@ -75,6 +76,24 @@ describe("isDataParcoursEnabled (arrêt par capacité)", () => {
     vi.stubEnv("DATA_PARCOURS_ENABLED", "true");
     expect(isDataParcoursEnabled()).toBe(true);
     vi.unstubAllEnvs();
+  });
+});
+
+describe("isAiReadThrottled (maîtrise des coûts, DEC-10)", () => {
+  it("n'est pas throttlé sans lecture précédente", () => {
+    expect(isAiReadThrottled(null)).toBe(false);
+  });
+
+  it("est throttlé juste après une lecture", () => {
+    const now = new Date("2026-12-23T10:00:10Z");
+    const lastRead = new Date("2026-12-23T10:00:05Z");
+    expect(isAiReadThrottled(lastRead, now)).toBe(true);
+  });
+
+  it("n'est plus throttlé passé le délai", () => {
+    const now = new Date("2026-12-23T10:00:15Z");
+    const lastRead = new Date("2026-12-23T10:00:00Z");
+    expect(isAiReadThrottled(lastRead, now)).toBe(false);
   });
 });
 

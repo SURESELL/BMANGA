@@ -82,3 +82,15 @@ export function canCreatePropositionFromExtract(extract: {
   }
   return { allowed: true };
 }
+
+const AI_READ_THROTTLE_MS = 10_000;
+
+/**
+ * Un appel réel et facturé à l'API Anthropic : un double-clic ou un
+ * rafraîchissement accidentel ne doit pas déclencher deux lectures coup sur
+ * coup sur la même source (DEC-10, maîtrise des coûts).
+ */
+export function isAiReadThrottled(lastReadAt: Date | null, now: Date = new Date()): boolean {
+  if (!lastReadAt) return false;
+  return now.getTime() - lastReadAt.getTime() < AI_READ_THROTTLE_MS;
+}

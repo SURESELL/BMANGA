@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/rbac";
 import type { UserRole } from "@/types";
-import { dataAiReadingDisabledResponse, dataParcoursDisabledResponse, isDataAiReadingEnabled, isDataParcoursEnabled } from "@/lib/data-knowledge";
+import { dataAiReadingDisabledResponse, dataParcoursDisabledResponse, isAiReadThrottled, isDataAiReadingEnabled, isDataParcoursEnabled } from "@/lib/data-knowledge";
 import { downloadImageBytes } from "@/lib/blob-storage";
 import { safeFetchUrl } from "@/lib/ssrf-guard";
 import { readSourceContent } from "@/lib/ai-document-reader";
@@ -34,6 +34,15 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   if (source.deletedAt) return NextResponse.json({ error: "Source invalidée : aucune lecture IA possible." }, { status: 409 });
   if (source.quarantineStatus !== "CLEARED") {
     return NextResponse.json({ error: "Cette source est encore en quarantaine : la quarantaine doit être levée avant toute lecture." }, { status: 409 });
+  }
+
+  const recentRead = await db.auditLog.findFirst({
+    where: { organizationId: orgId, resource: "DataSource", resourceId: source.id, action: "AI_READ_DATA_SOURCE" },
+    orderBy: { createdAt: "desc" },
+    select: { createdAt: true },
+  });
+  if (isAiReadThrottled(recentRead?.createdAt ?? null)) {
+    return NextResponse.json({ error: "Une lecture IA vient déjà d'être lancée sur cette source : patientez quelques secondes avant de réessayer." }, { status: 429 });
   }
 
   let bytes: Uint8Array;
