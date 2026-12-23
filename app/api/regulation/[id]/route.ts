@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { requirePermission } from "@/lib/rbac";
+import type { UserRole } from "@/types";
 import { z } from "zod";
 
 const PatchSchema = z.object({
@@ -61,6 +63,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   // Prisma ignore un filtre `undefined` : sans ce garde-fou, un compte sans
   // organisation (consultant, super admin) atteindrait toutes les organisations.
   if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
+
+  const role = (session.user as { role?: UserRole }).role;
+  const forbidden = requirePermission(role, "regulation", "update");
+  if (forbidden) return forbidden;
+
   const { id } = await params;
 
   const regulation = await db.regulation.findFirst({

@@ -1,5 +1,32 @@
 # HANDOFF.md — reprise de session
 
+## ⚠️ ACTION REQUISE À TON RETOUR — Faille RBAC corrigée sur /regulation (aucune migration, déployable immédiatement)
+
+Pendant ton absence, en travaillant sur la documentation en attente, j'ai
+repéré une vraie faille de sécurité (pas seulement un manque de
+documentation) : les routes `POST /api/regulation` (création) et
+`PATCH /api/regulation/[id]` (modification du statut d'applicabilité/notes
+internes) n'appelaient `requirePermission` pour **aucun rôle** — n'importe
+quel membre authentifié de l'organisation, même un simple VIEWER, pouvait
+créer ou modifier l'annotation de conformité réglementaire de son
+organisation (jamais celle d'une autre organisation : le cloisonnement par
+`organizationId` était correct, seul le contrôle de rôle manquait).
+
+**Corrigé** : `lib/rbac.ts` alignait déjà `regulation.create`/`update` sur
+`SUPER_ADMIN`, mais ce n'était jamais vérifié par aucune route — et ce
+niveau ne correspond pas à l'usage réel (ces actions portent sur la copie
+propre à l'organisation, annotée au quotidien, pas sur le référentiel
+réglementaire global). Recalibré sur `SITE_MANAGER`, aligné sur
+`haccp`/`environment`/`tmd` (même nature d'action), puis câblé avec
+`requirePermission` dans les deux routes. Nouveau test dédié
+`tests/integration/regulation-rbac.test.ts` (VIEWER refusé, SITE_MANAGER
+autorisé, rien écrit en cas de refus) ; les 777 tests passent, `tsc`/`eslint`
+propres, build de production réussi.
+
+**Pas de migration Prisma** : uniquement de la logique applicative. Dès ton
+retour, dis simplement "oui, déploie" (ou équivalent) pour fusionner vers
+`main` — aucune autre étape nécessaire pour ce chantier précis.
+
 ## ⚠️ ACTION REQUISE À TON RETOUR — Dépôt de fichiers + lecture IA du parcours DATA (DEC-10, construit, pas déployé)
 
 Pendant ton absence : construit le chantier demandé (*"intègre l'ajoute de tous

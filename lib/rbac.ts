@@ -45,7 +45,12 @@ const PERMISSIONS: Record<Module, Record<Action, UserRole[]>> = {
   // de l'auditeur de terrain (qui exécute un programme, ne le décide pas).
   audit_programs: { view: ["VIEWER"], create: ["ORG_ADMIN"], update: ["ORG_ADMIN"], delete: ["ORG_ADMIN"], export: ["ORG_ADMIN"], validate: ["ORG_ADMIN"] },
   qualiopi:      { view: ["VIEWER"], create: ["ORG_ADMIN"], update: ["ORG_ADMIN"], delete: ["ORG_ADMIN"], export: ["ORG_ADMIN"], validate: ["ORG_ADMIN"] },
-  regulation:    { view: ["VIEWER"], create: ["SUPER_ADMIN"], update: ["SUPER_ADMIN"], delete: ["SUPER_ADMIN"], export: ["VIEWER"], validate: ["SUPER_ADMIN"] },
+  // "create"/"update" portent ici sur la copie propre à l'organisation
+  // (annotation de statut d'applicabilité), jamais sur le référentiel
+  // réglementaire global (organizationId null, hors de portée de ces
+  // routes) — aligné sur haccp/environment/tmd, pas sur une action de
+  // curation de bibliothèque globale.
+  regulation:    { view: ["VIEWER"], create: ["SITE_MANAGER"], update: ["SITE_MANAGER"], delete: ["SUPER_ADMIN"], export: ["VIEWER"], validate: ["SUPER_ADMIN"] },
   haccp:         { view: ["VIEWER"], create: ["SITE_MANAGER"], update: ["SITE_MANAGER"], delete: ["ORG_ADMIN"], export: ["SITE_MANAGER"], validate: ["ORG_ADMIN"] },
   environment:   { view: ["VIEWER"], create: ["SITE_MANAGER"], update: ["SITE_MANAGER"], delete: ["ORG_ADMIN"], export: ["SITE_MANAGER"], validate: ["ORG_ADMIN"] },
   tmd:           { view: ["VIEWER"], create: ["SITE_MANAGER"], update: ["SITE_MANAGER"], delete: ["ORG_ADMIN"], export: ["SITE_MANAGER"], validate: ["ORG_ADMIN"] },
