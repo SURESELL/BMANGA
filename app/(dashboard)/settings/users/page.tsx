@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { UserPlus, Shield, Mail, ArrowLeft } from "lucide-react";
+import { UserPlus, Shield, Mail, ArrowLeft, Trash2 } from "lucide-react";
 
 const ROLES = [
   { value: "VIEWER",       label: "Lecteur",           description: "Accès lecture seule" },
@@ -48,6 +48,9 @@ export default function SettingsUsersPage() {
   const [formError, setFormError] = useState("");
   const [inviteResult, setInviteResult] = useState<InviteResult | null>(null);
   const [pendingInvite, setPendingInvite] = useState<FormData | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<OrgUser | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   useEffect(() => {
     fetch("/api/users/org")
@@ -94,6 +97,27 @@ export default function SettingsUsersPage() {
       setFormError("Erreur réseau");
     } finally {
       setInviting(false);
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setDeleteError("");
+
+    try {
+      const res = await fetch(`/api/users/${deleteTarget.id}`, { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) {
+        setDeleteError(data.error ?? "Erreur lors de la suppression");
+      } else {
+        setUsers((prev) => prev.filter((u) => u.id !== deleteTarget.id));
+        setDeleteTarget(null);
+      }
+    } catch {
+      setDeleteError("Erreur réseau");
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -161,6 +185,37 @@ export default function SettingsUsersPage() {
               className="px-4 py-2 border border-gray-300 text-gray-600 rounded-lg text-sm hover:bg-gray-50 transition-colors"
             >
               Retour
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmation de suppression — action destructive, jamais sans confirmation explicite */}
+      {deleteTarget && (
+        <div className="bg-white border border-red-400 rounded-xl p-5 space-y-3">
+          <p className="text-sm font-semibold text-gray-900">Confirmer la suppression</p>
+          <p className="text-sm text-gray-700">
+            Vous allez supprimer <strong>{deleteTarget.name ?? deleteTarget.email}</strong>. Son adresse e-mail
+            (<strong>{deleteTarget.email}</strong>) sera libérée et pourra être réutilisée pour une nouvelle
+            invitation plus tard. Ses contributions passées (incidents, audits...) restent conservées pour la
+            traçabilité.
+          </p>
+          {deleteError && <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded p-2">{deleteError}</p>}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={handleConfirmDelete}
+              disabled={deleting}
+              className="bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-red-700 transition-colors disabled:opacity-60"
+            >
+              {deleting ? "Suppression..." : "Confirmer la suppression"}
+            </button>
+            <button
+              type="button"
+              onClick={() => { setDeleteTarget(null); setDeleteError(""); }}
+              className="px-4 py-2 border border-gray-300 text-gray-600 rounded-lg text-sm hover:bg-gray-50 transition-colors"
+            >
+              Annuler
             </button>
           </div>
         </div>
@@ -255,6 +310,14 @@ export default function SettingsUsersPage() {
                   <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${ROLE_COLORS[user.role] ?? "bg-gray-100 text-gray-600"}`}>
                     {ROLES.find((r) => r.value === user.role)?.label ?? user.role}
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => { setDeleteTarget(user); setDeleteError(""); }}
+                    className="text-gray-400 hover:text-red-600 transition-colors p-1"
+                    aria-label={`Supprimer ${user.name ?? user.email}`}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
             ))}
