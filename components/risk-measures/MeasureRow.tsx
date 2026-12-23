@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { compressImage } from "@/lib/image-compression-client";
 import Link from "next/link";
 import {
   DUE_DATE_TYPE_LABELS,
@@ -105,7 +106,8 @@ export function MeasureRow({
   const [form, setForm] = useState(() => initialForm(measure));
   const [plan, setPlan] = useState(() => planToForm(measure.actionPlan, suggestion));
   const [comment, setComment] = useState(measure.comment ?? "");
-  const [photoUrl, setPhotoUrl] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<{ kind: "error" | "info"; text: string } | null>(null);
   // Enregistrements en file : deux champs modifiés coup sur coup ne doivent
   // pas voir leurs réponses arriver dans le désordre.
@@ -185,17 +187,32 @@ export function MeasureRow({
     }
   }
 
-  async function addPhoto() {
-    const res = await callApi<MeasureDTO["evidences"][number]>(`/api/risk-measures/${measure.id}/evidences`, "POST", {
-      fileUrl: photoUrl,
-    });
-    if (!res.ok) {
-      setMessage({ kind: "error", text: res.error });
-      return;
+  async function addPhoto(file: File) {
+    setUploading(true);
+    setMessage(null);
+    try {
+      const compressed = await compressImage(file);
+      const body = new FormData();
+      body.append("file", compressed);
+      const res = await fetch(`/api/risk-measures/${measure.id}/evidences/upload`, { method: "POST", body });
+      const data = (await res.json().catch(() => null)) as
+        | (MeasureDTO["evidences"][number] & { simulated?: boolean; error?: string })
+        | null;
+      if (!res.ok || !data) {
+        setMessage({ kind: "error", text: data?.error ?? "L'envoi de la photo a échoué." });
+        return;
+      }
+      setMessage({
+        kind: "info",
+        text: data.simulated
+          ? "Photo ajoutée (environnement de test : dépôt simulé, aucun fichier réel stocké)."
+          : "Photo ajoutée.",
+      });
+      onSaved({ id: measure.id, evidences: [...measure.evidences, data] });
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
     }
-    setPhotoUrl("");
-    setMessage({ kind: "info", text: "Photo ajoutée." });
-    onSaved({ id: measure.id, evidences: [...measure.evidences, res.data] });
   }
 
   async function remove() {
@@ -519,18 +536,20 @@ export function MeasureRow({
           </label>
           <div>
             <label className={labelClass}>
-              Photo (adresse web)
+              Photo
               <span className="flex items-center gap-2">
                 <input
-                  type="url"
-                  placeholder="https://..."
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={uploading}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void addPhoto(file);
+                  }}
                   className={inputClass}
-                  value={photoUrl}
-                  onChange={(e) => setPhotoUrl(e.target.value)}
                 />
-                <button type="button" disabled={!photoUrl} onClick={() => void addPhoto()} className={secondaryButton}>
-                  Ajouter
-                </button>
+                {uploading && <span className="text-xs text-gray-500">Envoi…</span>}
               </span>
             </label>
             <ul className="mt-1 space-y-0.5 text-xs">
