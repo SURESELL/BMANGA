@@ -1,27 +1,44 @@
 # HANDOFF.md — reprise de session
 
-## ⚠️ ACTION REQUISE À TON RETOUR — Faille RBAC corrigée sur /regulation (aucune migration, déployable immédiatement)
+## ⚠️ ACTION REQUISE À TON RETOUR — 3 failles RBAC corrigées (aucune migration, déployable immédiatement)
 
 Pendant ton absence, en travaillant sur la documentation en attente, j'ai
 repéré une vraie faille de sécurité (pas seulement un manque de
-documentation) : les routes `POST /api/regulation` (création) et
-`PATCH /api/regulation/[id]` (modification du statut d'applicabilité/notes
-internes) n'appelaient `requirePermission` pour **aucun rôle** — n'importe
-quel membre authentifié de l'organisation, même un simple VIEWER, pouvait
-créer ou modifier l'annotation de conformité réglementaire de son
-organisation (jamais celle d'une autre organisation : le cloisonnement par
-`organizationId` était correct, seul le contrôle de rôle manquait).
+documentation), puis étendu l'audit à toutes les routes de mutation sans
+contrôle de rôle. 3 routes corrigées, toutes avec le même profil : le
+cloisonnement par `organizationId` était correct partout (aucune fuite
+entre organisations), seul le contrôle de **rôle** manquait — n'importe
+quel membre authentifié de l'organisation, même un simple VIEWER, pouvait :
 
-**Corrigé** : `lib/rbac.ts` alignait déjà `regulation.create`/`update` sur
-`SUPER_ADMIN`, mais ce n'était jamais vérifié par aucune route — et ce
-niveau ne correspond pas à l'usage réel (ces actions portent sur la copie
-propre à l'organisation, annotée au quotidien, pas sur le référentiel
-réglementaire global). Recalibré sur `SITE_MANAGER`, aligné sur
-`haccp`/`environment`/`tmd` (même nature d'action), puis câblé avec
-`requirePermission` dans les deux routes. Nouveau test dédié
-`tests/integration/regulation-rbac.test.ts` (VIEWER refusé, SITE_MANAGER
-autorisé, rien écrit en cas de refus) ; les 777 tests passent, `tsc`/`eslint`
-propres, build de production réussi.
+1. **`POST`/`PATCH /api/regulation`** : créer ou modifier l'annotation de
+   conformité réglementaire (statut, notes internes) de son organisation.
+   `lib/rbac.ts` déclarait déjà `regulation.create`/`update` à
+   `SUPER_ADMIN`, mais ce n'était vérifié nulle part — et ce niveau ne
+   correspondait pas à l'usage réel (ces actions portent sur la copie
+   propre à l'organisation, annotée au quotidien, jamais sur le référentiel
+   global). Recalibré sur `SITE_MANAGER`, aligné sur
+   `haccp`/`environment`/`tmd` (même nature d'action).
+2. **`POST /api/billing/portal`** : ouvrir le portail client Stripe de son
+   organisation (moyen de paiement, factures, résiliation). Le bouton
+   correspondant dans `/billing` n'était pas non plus masqué pour les rôles
+   non habilités. Gatée sur `billing.update` (`ORG_ADMIN`, déjà la valeur
+   déclarée) et bouton masqué côté affichage.
+3. **`PATCH /api/organizations/me`** : modifier les informations légales de
+   l'organisation (nom, SIRET, adresse, e-mail...). Gatée sur
+   `organizations.update` (`ORG_ADMIN`, déjà la valeur déclarée).
+
+Les autres routes de mutation sans `requirePermission` identifiées pendant
+cet audit (consultant/*, consultation-requests, consent-versions,
+risk-measures/evidences, risks/measures, company/import) ont toutes une
+protection équivalente par un autre mécanisme (`requireRiskActor`, contrôle
+de rôle en ligne, `canAccess`) ou sont légitimement en libre-service (auth,
+webhook Stripe signé, routes "me") — vérifié un par un, rien d'autre à
+corriger dans ce lot.
+
+Tests dédiés : `tests/integration/regulation-rbac.test.ts` et
+`tests/integration/billing-organizations-rbac.test.ts` (rôle insuffisant
+refusé sans rien écrire, rôle suffisant autorisé). 781 tests passent au
+total, `tsc`/`eslint` propres, build de production réussi.
 
 **Pas de migration Prisma** : uniquement de la logique applicative. Dès ton
 retour, dis simplement "oui, déploie" (ou équivalent) pour fusionner vers
