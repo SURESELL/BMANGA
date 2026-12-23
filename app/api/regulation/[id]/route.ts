@@ -17,8 +17,10 @@ export async function GET(_req: NextRequest, { params }: Params) {
   const orgId = (session.user as { organizationId?: string })?.organizationId;
   const { id } = await params;
 
+  // Sans organisation, seul le référentiel global (organizationId null) est
+  // visible : un filtre `undefined` serait ignoré par Prisma.
   const regulation = await db.regulation.findFirst({
-    where: { id, OR: [{ organizationId: orgId ?? undefined }, { organizationId: null }] },
+    where: { id, OR: [...(orgId ? [{ organizationId: orgId }] : []), { organizationId: null }] },
     include: {
       obligations: {
         select: {
@@ -56,10 +58,13 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (!session?.user) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  // Prisma ignore un filtre `undefined` : sans ce garde-fou, un compte sans
+  // organisation (consultant, super admin) atteindrait toutes les organisations.
+  if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
   const { id } = await params;
 
   const regulation = await db.regulation.findFirst({
-    where: { id, organizationId: orgId ?? undefined },
+    where: { id, organizationId: orgId },
   });
   if (!regulation) return NextResponse.json({ error: "Introuvable" }, { status: 404 });
 

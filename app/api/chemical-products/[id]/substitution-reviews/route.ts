@@ -17,12 +17,15 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   if (!session?.user) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  // Prisma ignore un filtre `undefined` : sans ce garde-fou, un compte sans
+  // organisation (consultant, super admin) atteindrait toutes les organisations.
+  if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
   const { id } = await params;
 
   const forbidden = requirePermission((session.user as { role?: UserRole }).role, "chemical", "view");
   if (forbidden) return forbidden;
 
-  const product = await db.chemicalProduct.findFirst({ where: { id, organizationId: orgId ?? undefined } });
+  const product = await db.chemicalProduct.findFirst({ where: { id, organizationId: orgId } });
   if (!product) return NextResponse.json({ error: "Introuvable" }, { status: 404 });
 
   const reviews = await db.substitutionReview.findMany({
@@ -39,12 +42,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!session?.user) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
   const { id } = await params;
 
   const forbidden = requirePermission((session.user as { role?: UserRole }).role, "chemical", "create");
   if (forbidden) return forbidden;
 
-  const product = await db.chemicalProduct.findFirst({ where: { id, organizationId: orgId ?? undefined } });
+  const product = await db.chemicalProduct.findFirst({ where: { id, organizationId: orgId } });
   if (!product) return NextResponse.json({ error: "Introuvable" }, { status: 404 });
 
   const body = await req.json().catch(() => null);

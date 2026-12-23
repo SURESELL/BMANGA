@@ -23,10 +23,13 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   if (!session?.user) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  // Prisma ignore un filtre `undefined` : sans ce garde-fou, un compte sans
+  // organisation (consultant, super admin) atteindrait toutes les organisations.
+  if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
   const { id } = await params;
 
   const permit = await db.workPermit.findFirst({
-    where: { id, organizationId: orgId ?? undefined },
+    where: { id, organizationId: orgId },
     include: {
       externalCompany: { select: { id: true, name: true } },
       site: { select: { id: true, name: true } },
@@ -151,12 +154,13 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   if (!session?.user) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
   const { id } = await params;
 
   const forbidden = requirePermission((session.user as { role?: UserRole }).role, "work_permits", "delete");
   if (forbidden) return forbidden;
 
-  const permit = await db.workPermit.findFirst({ where: { id, organizationId: orgId ?? undefined } });
+  const permit = await db.workPermit.findFirst({ where: { id, organizationId: orgId } });
   if (!permit) return NextResponse.json({ error: "Introuvable" }, { status: 404 });
 
   if (permit.status === "ISSUED" || permit.status === "SUSPENDED") {

@@ -22,13 +22,16 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   if (!session?.user) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  // Prisma ignore un filtre `undefined` : sans ce garde-fou, un compte sans
+  // organisation (consultant, super admin) atteindrait toutes les organisations.
+  if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
   const { id } = await params;
 
   const forbidden = requirePermission((session.user as { role?: UserRole }).role, "safety_observations", "view");
   if (forbidden) return forbidden;
 
   const observation = await db.safetyObservation.findFirst({
-    where: { id, organizationId: orgId ?? undefined },
+    where: { id, organizationId: orgId },
     include: {
       reportedBy: { select: { id: true, name: true, email: true } },
       reviewedBy: { select: { id: true, name: true, email: true } },
@@ -43,12 +46,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!session?.user) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
   const { id } = await params;
 
   const forbidden = requirePermission((session.user as { role?: UserRole }).role, "safety_observations", "update");
   if (forbidden) return forbidden;
 
-  const observation = await db.safetyObservation.findFirst({ where: { id, organizationId: orgId ?? undefined } });
+  const observation = await db.safetyObservation.findFirst({ where: { id, organizationId: orgId } });
   if (!observation) return NextResponse.json({ error: "Introuvable" }, { status: 404 });
 
   const body = await req.json().catch(() => null);
@@ -68,7 +72,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         return NextResponse.json({ error: escalateCheck.reason }, { status: 409 });
       }
       const incident = await db.incident.findFirst({
-        where: { id: escalatedIncidentId ?? observation.escalatedIncidentId ?? undefined, organizationId: orgId ?? undefined },
+        where: { id: escalatedIncidentId ?? observation.escalatedIncidentId ?? undefined, organizationId: orgId },
       });
       if (!incident) {
         return NextResponse.json({ error: "L'incident désigné pour l'escalade est introuvable." }, { status: 400 });
@@ -103,12 +107,13 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   if (!session?.user) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
   const { id } = await params;
 
   const forbidden = requirePermission((session.user as { role?: UserRole }).role, "safety_observations", "delete");
   if (forbidden) return forbidden;
 
-  const observation = await db.safetyObservation.findFirst({ where: { id, organizationId: orgId ?? undefined } });
+  const observation = await db.safetyObservation.findFirst({ where: { id, organizationId: orgId } });
   if (!observation) return NextResponse.json({ error: "Introuvable" }, { status: 404 });
 
   await db.safetyObservation.delete({ where: { id } });

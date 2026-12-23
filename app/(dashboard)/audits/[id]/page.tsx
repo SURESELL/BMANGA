@@ -32,10 +32,13 @@ export default async function AuditDetailPage({ params }: { params: Promise<{ id
   if (!session?.user) redirect("/login");
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  // Prisma ignore un filtre `undefined` : sans ce garde-fou, un compte sans
+  // organisation (consultant, super admin) atteindrait toutes les organisations.
+  if (!orgId) notFound();
   const { id } = await params;
 
   const audit = await db.audit.findFirst({
-    where: { id, organizationId: orgId ?? undefined },
+    where: { id, organizationId: orgId },
     include: {
       site: { select: { name: true } },
       program: { select: { id: true, title: true, year: true } },

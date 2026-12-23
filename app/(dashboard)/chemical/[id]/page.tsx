@@ -12,11 +12,14 @@ export default async function ChemicalProductPage({ params }: { params: Promise<
   if (!session?.user) redirect("/login");
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  // Prisma ignore un filtre `undefined` : sans ce garde-fou, un compte sans
+  // organisation (consultant, super admin) atteindrait toutes les organisations.
+  if (!orgId) notFound();
   const role = (session.user as { role?: UserRole })?.role;
   const { id } = await params;
 
   const product = await db.chemicalProduct.findFirst({
-    where: { id, organizationId: orgId ?? undefined },
+    where: { id, organizationId: orgId },
     include: {
       site: { select: { name: true } },
       safetyDataSheets: { orderBy: { version: "desc" } },

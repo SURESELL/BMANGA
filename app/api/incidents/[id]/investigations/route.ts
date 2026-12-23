@@ -21,9 +21,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   if (!session?.user) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  // Prisma ignore un filtre `undefined` : sans ce garde-fou, un compte sans
+  // organisation (consultant, super admin) atteindrait toutes les organisations.
+  if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
   const { id } = await params;
 
-  const incident = await db.incident.findFirst({ where: { id, organizationId: orgId ?? undefined } });
+  const incident = await db.incident.findFirst({ where: { id, organizationId: orgId } });
   if (!incident) return NextResponse.json({ error: "Incident introuvable." }, { status: 404 });
 
   const investigations = await db.investigation.findMany({
@@ -40,15 +43,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!session?.user) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
   const userId = (session.user as { id?: string })?.id;
   const { id } = await params;
 
   const forbidden = requirePermission((session.user as { role?: UserRole }).role, "incidents", "update");
   if (forbidden) return forbidden;
 
-  const incident = await db.incident.findFirst({ where: { id, organizationId: orgId ?? undefined } });
+  const incident = await db.incident.findFirst({ where: { id, organizationId: orgId } });
   if (!incident) return NextResponse.json({ error: "Incident introuvable." }, { status: 404 });
-  if (!orgId) return NextResponse.json({ error: "Organisation introuvable." }, { status: 400 });
   if (incident.status === "CLOSED" || incident.status === "ARCHIVED") {
     return NextResponse.json({ error: "Impossible d'ouvrir une enquête sur un incident clôturé ou archivé." }, { status: 409 });
   }

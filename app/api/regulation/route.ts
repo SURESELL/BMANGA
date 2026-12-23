@@ -21,8 +21,10 @@ export async function GET() {
 
   const orgId = (session.user as { organizationId?: string }).organizationId;
 
+  // Sans organisation, seul le référentiel global (organizationId null) est
+  // visible : un filtre `undefined` serait ignoré par Prisma.
   const regulations = await db.regulation.findMany({
-    where: { OR: [{ organizationId: orgId ?? undefined }, { organizationId: null }] },
+    where: { OR: [...(orgId ? [{ organizationId: orgId }] : []), { organizationId: null }] },
     include: { obligations: { select: { id: true, complianceLevel: true } } },
     orderBy: [{ domain: "asc" }, { title: "asc" }],
   });

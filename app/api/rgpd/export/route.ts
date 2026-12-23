@@ -31,8 +31,10 @@ export async function GET() {
     }),
   ]);
 
+  // Droit d'accès (art. 15) : aussi ouvert aux comptes sans organisation, sans
+  // risque de fuite car `userId` borne toujours la requête à ses propres traces.
   const auditLogs = await db.auditLog.findMany({
-    where: { userId, organizationId: orgId ?? undefined },
+    where: { userId, ...(orgId ? { organizationId: orgId } : {}) },
     select: { action: true, resource: true, createdAt: true },
     orderBy: { createdAt: "desc" },
     take: 200,

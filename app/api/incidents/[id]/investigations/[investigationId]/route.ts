@@ -20,8 +20,8 @@ const INVESTIGATION_INCLUDE = {
   leadInvestigator: { select: { id: true, name: true, email: true } },
 };
 
-async function loadInvestigation(incidentId: string, investigationId: string, orgId: string | undefined) {
-  const incident = await db.incident.findFirst({ where: { id: incidentId, organizationId: orgId ?? undefined } });
+async function loadInvestigation(incidentId: string, investigationId: string, orgId: string) {
+  const incident = await db.incident.findFirst({ where: { id: incidentId, organizationId: orgId } });
   if (!incident) return { incident: null, investigation: null };
 
   const investigation = await db.investigation.findFirst({
@@ -39,6 +39,9 @@ export async function GET(
   if (!session?.user) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  // Prisma ignore un filtre `undefined` : sans ce garde-fou, un compte sans
+  // organisation (consultant, super admin) atteindrait toutes les organisations.
+  if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
   const { id, investigationId } = await params;
 
   const { incident, investigation } = await loadInvestigation(id, investigationId, orgId);
@@ -56,6 +59,7 @@ export async function PATCH(
   if (!session?.user) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
   const { id, investigationId } = await params;
 
   const forbidden = requirePermission((session.user as { role?: UserRole }).role, "incidents", "update");
@@ -89,7 +93,7 @@ export async function PATCH(
 
   if (leadInvestigatorId) {
     const lead = await db.user.findFirst({
-      where: { id: leadInvestigatorId, organizationId: orgId ?? undefined, isActive: true, deletedAt: null },
+      where: { id: leadInvestigatorId, organizationId: orgId, isActive: true, deletedAt: null },
     });
     if (!lead) {
       return NextResponse.json({ error: "Enquêteur responsable invalide : doit être un membre actif de l'organisation." }, { status: 400 });
