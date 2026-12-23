@@ -2,12 +2,13 @@
 
 Dernière mise à jour : 2026-12-23 (DEC-10 : exception scopée à la règle
 PRE-F16/Phase 7 pour la lecture IA des sources du parcours DATA — voir
-§DEC-10 ci-dessous ; les résumés des chantiers intermédiaires entre le
-2026-12-19 et cette date — parcours DATA P0, module Chemical, suppression
-d'utilisateur, revue des mesures en trois états, portail consultant,
-installation des skills/agents V3.1 — ne sont pas encore rédigés ici,
-voir l'historique git et `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` pour leur
-état ; les sections antérieures restent en dessous pour l'historique).
+§DEC-10 ci-dessous ; les chantiers intermédiaires entre le 2026-12-19 et
+cette date sont résumés dans la section "Rattrapage de la documentation"
+qui suit DEC-10 : parcours DATA P0, module Chemical, suppression
+d'utilisateur, portail consultant (tranche P0 droits et non-régression),
+installation des skills/agents V3.1, plus deux chantiers construits mais
+pas encore déployés (revue des mesures en trois états, relance de fin de
+mandat) ; les sections antérieures restent en dessous pour l'historique).
 
 ## DEC-10 (2026-12-23) — Exception scopée à la règle PRE-F16/Phase 7 : lecture IA des sources du parcours DATA
 
@@ -49,7 +50,8 @@ lever cette règle **dans ce périmètre précis uniquement**.
 `DataProposition` ; `lib/ssrf-guard.ts` ; `lib/ai-document-reader.ts` ;
 routes `POST/GET /api/data-sources/[id]/file` et
 `POST /api/data-sources/[id]/ai-read` ; UI de dépôt/lecture avec badges
-"Proposé par IA" ; coupe-circuit dédié `DATA_AI_READING_ENABLED`). 770 tests
+"Proposé par IA" ; coupe-circuit dédié `DATA_AI_READING_ENABLED` ; garde-fou
+anti-double-clic pour éviter de facturer deux fois le même appel). 773 tests
 unitaires passent, `tsc`/`eslint` propres, build de production réussi, 22
 tests E2E passent (dont un nouveau couvrant le dépôt réel d'un fichier). Pas
 encore déployée en production : migration Neon préparée mais pas exécutée,
@@ -58,6 +60,111 @@ en attente du retour de Bertrand (voir `docs/HANDOFF.md`). Le véritable appel
 accès réseau à `api.anthropic.com` ici) — seule la logique environnante est
 vérifiée par test automatisé avec un client simulé ; Bertrand devra
 confirmer lui-même le premier appel réel une fois en production.
+
+## Rattrapage de la documentation des chantiers intermédiaires (2026-12-19 → 2026-12-23)
+
+Section ajoutée après coup pour combler le manque signalé en tête de ce
+fichier — contenu tiré de `docs/HANDOFF.md` et `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md`
+(déjà à jour), ordre chronologique inverse comme le reste de ce fichier.
+
+### ✅ Parcours DATA — lot P0 (veille et base de connaissances) : clos et vérifié en production (2026-12-23)
+
+Dépôt tracé de sources (interne/externe/web) avec quarantaine obligatoire,
+extraits en contenu inerte jamais interprété comme instruction, propositions
+concurrentes sans écrasement et validation humaine définitive, invalidation
+en cascade, cache de dernière capture visible même en cas d'indisponibilité,
+cloisonnement strict entre organisations. Couvre les scénarios DATA-01 à
+DATA-06 du cahier de recette (tests unitaires + E2E). Fonctionnalité derrière
+le coupe-circuit `DATA_PARCOURS_ENABLED`, désactivé par défaut. Migration
+Neon exécutée par Bertrand, fusion vers `main` autorisée explicitement,
+`DATA_PARCOURS_ENABLED=true` ajouté sur Vercel, **route `/data-sources`
+vérifiée en production** (307 vers `/login` pour un utilisateur non
+authentifié, confirmant que la route existe réellement plutôt que de
+renvoyer 404). Commit `4a2f08a`. La lecture IA des sources déposées est une
+extension ultérieure du même parcours — voir §DEC-10 plus haut.
+
+### ✅ Installation des 13 skills et 6 sous-agents de développement V3.1 (2026-12-23)
+
+Outillage Claude Code uniquement (aucun code applicatif, aucune migration) :
+agents en lecture seule (`pre-architecture`, `pre-index`, `pre-metier`,
+`pre-performance`, `pre-recette`, `pre-revue`) et skills de développement
+(`pre-approfondir`, `pre-budget`, `pre-cadrer`, `pre-coder`, `pre-diffusion`,
+`pre-document`, `pre-reprendre`, `pre-rps`, `pre-secteur`, `pre-sources`,
+`pre-tester`, `pre-veille`, `pre-voix`). Contenu intégré tel que fourni par
+Bertrand (`PREUVIA_19_configurations.json`), intégrité vérifiée par SHA-256
+(19/19 OK). Commit `0e76990`.
+
+### ✅ Audit en lecture seule du nouveau prompt de mission "parcours client" (2026-12-23)
+
+Audit comparant les 8 sections du prompt `PREUVIA_360_PROMPT_CLAUDE_CODE.md`
+(et `DUERP_2026_v2.pdf`) au code existant : portefeuille cabinet/mandats,
+préremplissage SIRET, validation à 3 états, export PDF enrichi, inventaire
+chimique CAS/FDS, plan d'action unifié, prestataires, rappels. 8 décisions
+ADR identifiées à soumettre à Bertrand, découpage proposé en tranches
+P0/P1/P1-suite. Aucun code modifié. Commit `36cb2aa`.
+
+### ✅ Suppression d'utilisateur par un administrateur : clos et vérifié en production (2026-12-23)
+
+Même principe que la suppression RGPD existante (`app/api/rgpd/delete`) :
+données personnelles anonymisées, adresse e-mail libérée immédiatement pour
+permettre une réinvitation ultérieure à la même adresse sans conflit
+d'unicité — demande explicite de Bertrand. Les contributions passées de
+l'utilisateur (incidents, audits...) restent rattachées pour la traçabilité ;
+seules ses données personnelles sont effacées. Garde-fous : impossible de se
+supprimer soi-même depuis cet écran, impossible de supprimer le dernier
+administrateur de l'organisation ; sessions et jetons d'activation en cours
+révoqués immédiatement. Aucune migration Prisma nécessaire (champs
+`deletedAt`/`isActive` déjà existants sur `User`). **Vérifié par Bertrand
+lui-même en production** : suppression de 2 utilisateurs puis réinvitation
+réussie avec la même adresse e-mail. Commits `bbe1b5f`, `e9fadb5`.
+
+### ✅ Tranche P0 "droits et non-régression" : clos et vérifié en production (2026-12-21)
+
+Mandats bornés par dates + granularité module/site sur
+`ConsultantClientAccess`, fin du mot de passe temporaire affiché à l'écran
+(remplacé par un lien d'activation à usage unique), filtres du tableau
+cabinet — détail complet dans `docs/AUDIT_PROMPT_CLAUDE_CODE_2026_12.md` §2.
+Migration Neon exécutée par Bertrand, vérifiée par lecture directe en
+lecture seule, mergée sur autorisation explicite, puis testée par Bertrand
+lui-même en production : formulaire d'invitation sans mot de passe affiché,
+e-mail d'activation réellement reçu avec lien fonctionnel (sujet corrigé de
+"PREUVIA DUERP" en "PREUVIA 360" sur sa demande, commit `8b77580`).
+
+### ✅ Module Chemical (PRE-F12) : clos et vérifié en production (2026-12-21)
+
+Construit sur demande explicite ("Module P2 et la suite. sans mon
+intervention car je vais m'absenter" → choix "Chemical — Risques
+chimiques") : inventaire des produits chimiques, FDS versionnées,
+évaluation d'exposition, verrou de substitution. Migration Neon exécutée
+par Bertrand puis vérifiée par lecture directe de la base de production
+(les 4 tables et la ligne `_prisma_migrations` confirmées présentes — pas
+seulement l'historique de l'éditeur, leçon de l'incident AIPD du
+2026-12-20 décrit plus bas). Fusion vers `main` autorisée explicitement,
+déploiement Vercel déclenché. **Vérifié en navigateur réel par Bertrand**
+sur `/chemical` : création d'un produit, dépôt FDS v1 puis v2 (v1 passée en
+"Remplacée"), évaluation d'exposition ajoutée, revue de substitution
+"Substitution planifiée" (bouton "Marquer substitué" resté désactivé,
+confirmé), seconde revue concluant à "Substitué" (bouton débloqué, clic
+réussi — produit passé au statut `SUBSTITUTED`). Détail complet dans
+`docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` (§5septies).
+
+### Construit mais pas encore déployé — en attente du retour de Bertrand
+
+Deux chantiers sont **construits et testés sur la branche de
+développement**, mais n'ont **pas touché `main` ni la base Neon de
+production** — voir `docs/HANDOFF.md` pour le détail des actions
+restantes (migration Neon à exécuter, test navigateur, autorisation
+explicite de fusion), chacun dans sa propre section "⚠️ ACTION REQUISE
+À TON RETOUR" :
+
+- **§4 "Validation à trois états" des mesures de prévention** : chaque
+  risque porte désormais plusieurs mesures de prévention, chacune avec sa
+  propre revue (Fait / À faire / Non applicable, "À examiner" au départ).
+  Détail et choix d'interprétation : `docs/AUDIT_PROMPT_CLAUDE_CODE_2026_12.md` §4.
+- **P0 extension "relance de fin de mandat"** : bannière cliente J-30 sur
+  `/dashboard`, formulaire de demande de rendez-vous (mode de réunion,
+  créneaux, durée minimale stricte de 2h, aucun tarif inventé), tableau
+  cabinet de confirmation/refus, nouveau modèle `ConsultationRequest`.
 
 ## Résumé exécutif (nuit du 18 au 19/12/2026, 10e passe) — AIPD + consentement versionné (CORE-16..21), travail autonome
 
