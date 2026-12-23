@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { extensionForMimeType, hasBlobCredentials, uploadImage, validateImageUpload } from "@/lib/blob-storage";
+import { downloadImage, extensionForMimeType, hasBlobCredentials, uploadImage, validateImageUpload } from "@/lib/blob-storage";
 
 describe("validateImageUpload", () => {
   it("accepte les formats et tailles autorisés", () => {
@@ -70,6 +70,18 @@ describe("uploadImage", () => {
     vi.stubEnv("BLOB_STORE_ID", "");
     const result = await uploadImage(new Blob(["x"]), "risk-measures/org/measure/file.jpg");
     expect(result.simulated).toBe(true);
-    expect(result.url).toContain("risk-measures/org/measure/file.jpg");
+    expect(result.pathname).toBe("risk-measures/org/measure/file.jpg");
+  });
+});
+
+describe("downloadImage", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("renvoie null sans identifiants Blob (rien de réel à lire)", async () => {
+    vi.stubEnv("BLOB_READ_WRITE_TOKEN", "");
+    vi.stubEnv("BLOB_STORE_ID", "");
+    expect(await downloadImage("risk-measures/org/measure/file.jpg")).toBeNull();
   });
 });

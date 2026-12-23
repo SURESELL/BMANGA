@@ -28,18 +28,38 @@ export function hasBlobCredentials(): boolean {
 }
 
 /**
- * Dépôt d'une image sur Vercel Blob. Sans jeton ni store configurés
- * (environnement de développement/test), le dépôt est simulé et journalisé au
- * lieu d'échouer — même principe que lib/email.ts pour Resend : jamais
- * d'échec silencieux.
+ * Dépôt d'une image sur Vercel Blob. Le store "Preuvia_360_medias" est privé
+ * (photos de sites/risques, pas destinées à une URL publique devinable) : la
+ * lecture passe par downloadImage(), via une route authentifiée de l'appli.
+ * Sans jeton ni store configurés (environnement de développement/test), le
+ * dépôt est simulé et journalisé au lieu d'échouer — même principe que
+ * lib/email.ts pour Resend : jamais d'échec silencieux.
  */
-export async function uploadImage(file: Blob, pathname: string): Promise<{ url: string; simulated: boolean }> {
+export async function uploadImage(file: Blob, pathname: string): Promise<{ pathname: string; simulated: boolean }> {
   if (!hasBlobCredentials()) {
     console.info(`[blob:simulated] pathname=${pathname}`);
-    return { url: `https://simulated-blob.invalid/${pathname}`, simulated: true };
+    return { pathname, simulated: true };
   }
 
   const { put } = await import("@vercel/blob");
-  const blob = await put(pathname, file, { access: "public", addRandomSuffix: true });
-  return { url: blob.url, simulated: false };
+  const blob = await put(pathname, file, { access: "private", addRandomSuffix: true });
+  return { pathname: blob.pathname, simulated: false };
+}
+
+/**
+ * Lecture d'une image privée pour la servir via une route authentifiée.
+ * Retourne null si aucun identifiant n'est configuré (dépôt simulé en
+ * développement/test — rien de réel à lire) ou si le blob est introuvable.
+ */
+export async function downloadImage(pathname: string): Promise<{ stream: ReadableStream; contentType: string | null } | null> {
+  if (!hasBlobCredentials()) return null;
+
+  const { get } = await import("@vercel/blob");
+  try {
+    const result = await get(pathname, { access: "private" });
+    if (!result?.stream) return null;
+    return { stream: result.stream, contentType: result.blob.contentType };
+  } catch {
+    return null;
+  }
 }

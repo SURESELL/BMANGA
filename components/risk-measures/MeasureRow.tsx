@@ -556,12 +556,12 @@ export function MeasureRow({
               {measure.evidences.map((ev) => (
                 <li key={ev.id} className="truncate">
                   <a
-                    href={ev.fileUrl ?? undefined}
+                    href={`/api/risk-measures/${measure.id}/evidences/${ev.id}/view`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-[#145B8C] hover:underline"
                   >
-                    {ev.title} — {ev.fileUrl}
+                    {ev.title}
                   </a>
                 </li>
               ))}

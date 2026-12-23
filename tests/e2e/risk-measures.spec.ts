@@ -95,7 +95,7 @@ test("une mesure passe par les trois états, et un lot « Fait » refuse le risq
   await expect(row.getByRole("status")).toContainText("Enregistré");
   await row.getByLabel("Photo").setInputFiles("tests/e2e/fixtures/test-photo.png");
   await expect(row.getByRole("status")).toContainText("Photo ajoutée");
-  await expect(row.getByRole("link", { name: /Photo — .*\.jpg/ })).toBeVisible();
+  await expect(row.getByRole("link", { name: "Photo" })).toBeVisible();
   await page.reload();
   await expect(status).toHaveText("Fait, efficacité vérifiée");
   await expect(row.getByLabel("Commentaire")).toHaveValue("Vu sur site");

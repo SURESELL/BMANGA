@@ -24,11 +24,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const check = validateImageUpload(file.type, file.size);
   if (!check.ok) return NextResponse.json({ error: check.error }, { status: 400 });
 
-  const pathname = `risk-measures/${actor.orgId}/${measure.id}/${randomUUID()}.${extensionForMimeType(file.type)}`;
-  let url: string;
+  const requestedPathname = `risk-measures/${actor.orgId}/${measure.id}/${randomUUID()}.${extensionForMimeType(file.type)}`;
+  let pathname: string;
   let simulated: boolean;
   try {
-    ({ url, simulated } = await uploadImage(file, pathname));
+    ({ pathname, simulated } = await uploadImage(file, requestedPathname));
   } catch (error) {
     console.error("[risk-measures/evidences/upload] échec du dépôt Blob", error);
     const message = error instanceof Error ? error.message : "Erreur inconnue";
@@ -36,8 +36,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
 
   const evidence = await db.$transaction(async (tx) => {
+    // fileUrl contient le chemin interne du blob privé (pas une URL) : la
+    // lecture passe par /evidences/[evidenceId]/view, jamais un accès direct.
     const created = await tx.evidence.create({
-      data: { fileUrl: url, title: "Photo", mimeType: file.type, type: "PHOTO", organizationId: actor.orgId, riskMeasureId: measure.id },
+      data: { fileUrl: pathname, title: "Photo", mimeType: file.type, type: "PHOTO", organizationId: actor.orgId, riskMeasureId: measure.id },
       select: { id: true, title: true, fileUrl: true, type: true },
     });
     await tx.auditLog.create({
@@ -47,7 +49,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         action: "RISK_MEASURE_EVIDENCE_UPLOAD",
         resource: "RiskMeasure",
         resourceId: measure.id,
-        details: { evidenceId: created.id, fileUrl: created.fileUrl, simulated },
+        details: { evidenceId: created.id, pathname, simulated },
       },
     });
     return created;
