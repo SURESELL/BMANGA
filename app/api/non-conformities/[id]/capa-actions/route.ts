@@ -17,12 +17,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!session?.user) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  // Prisma ignore un filtre `undefined` : sans ce garde-fou, un compte sans
+  // organisation (consultant, super admin) atteindrait toutes les organisations.
+  if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
   const { id } = await params;
 
   const forbidden = requirePermission((session.user as { role?: UserRole }).role, "non_conformities", "update");
   if (forbidden) return forbidden;
 
-  const nc = await db.nonConformity.findFirst({ where: { id, organizationId: orgId ?? undefined } });
+  const nc = await db.nonConformity.findFirst({ where: { id, organizationId: orgId } });
   if (!nc) return NextResponse.json({ error: "Non-conformité introuvable." }, { status: 404 });
   if (nc.status === "DONE" || nc.status === "CANCELED") {
     return NextResponse.json({ error: "Cette non-conformité est clôturée : impossible d'ajouter une action CAPA." }, { status: 409 });

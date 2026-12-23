@@ -22,10 +22,13 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   if (!session?.user) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
   const orgId = (session.user as { organizationId?: string }).organizationId;
+  // Prisma ignore un filtre `undefined` : sans ce garde-fou, un compte sans
+  // organisation (consultant, super admin) atteindrait toutes les organisations.
+  if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
   const { id } = await params;
 
   const ap = await db.actionPlan.findFirst({
-    where: { id, organizationId: orgId ?? undefined },
+    where: { id, organizationId: orgId },
     include: {
       owner: { select: { id: true, name: true, email: true } },
       risk: { select: { hazardDescription: true, riskLevel: true } },
@@ -43,12 +46,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!session?.user) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
   const orgId = (session.user as { organizationId?: string }).organizationId;
+  if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
   const { id } = await params;
 
   const forbidden = requirePermission((session.user as { role?: UserRole }).role, "action_plans", "update");
   if (forbidden) return forbidden;
 
-  const ap = await db.actionPlan.findFirst({ where: { id, organizationId: orgId ?? undefined } });
+  const ap = await db.actionPlan.findFirst({ where: { id, organizationId: orgId } });
   if (!ap) return NextResponse.json({ error: "Introuvable" }, { status: 404 });
 
   const body = await req.json();
@@ -79,12 +83,13 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   if (!session?.user) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
   const orgId = (session.user as { organizationId?: string }).organizationId;
+  if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
   const { id } = await params;
 
   const forbidden = requirePermission((session.user as { role?: UserRole }).role, "action_plans", "delete");
   if (forbidden) return forbidden;
 
-  const ap = await db.actionPlan.findFirst({ where: { id, organizationId: orgId ?? undefined } });
+  const ap = await db.actionPlan.findFirst({ where: { id, organizationId: orgId } });
   if (!ap) return NextResponse.json({ error: "Introuvable" }, { status: 404 });
 
   await db.actionPlan.update({ where: { id }, data: { status: "CANCELED" } });

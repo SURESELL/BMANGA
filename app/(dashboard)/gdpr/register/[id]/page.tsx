@@ -12,12 +12,15 @@ export default async function ProcessingActivityDetailPage({ params }: { params:
   if (!session?.user) redirect("/login");
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  // Prisma ignore un filtre `undefined` : sans ce garde-fou, un compte sans
+  // organisation (consultant, super admin) atteindrait toutes les organisations.
+  if (!orgId) notFound();
   const role = (session.user as { role?: UserRole })?.role;
   const { id } = await params;
 
   if (!role || !canAccess(role, "gdpr", "view")) notFound();
 
-  const activity = await db.processingActivity.findFirst({ where: { id, organizationId: orgId ?? undefined } });
+  const activity = await db.processingActivity.findFirst({ where: { id, organizationId: orgId } });
   if (!activity) notFound();
 
   const canManage = canAccess(role, "gdpr", "update");

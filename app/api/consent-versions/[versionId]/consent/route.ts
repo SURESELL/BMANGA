@@ -3,9 +3,9 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { canConsentToVersion } from "@/lib/consent";
 
-async function getVersionInOrg(versionId: string, orgId: string | undefined) {
+async function getVersionInOrg(versionId: string, orgId: string) {
   return db.consentVersion.findFirst({
-    where: { id: versionId, processingActivity: { organizationId: orgId ?? undefined } },
+    where: { id: versionId, processingActivity: { organizationId: orgId } },
   });
 }
 
@@ -18,6 +18,9 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ ve
   if (!session?.user) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  // Prisma ignore un filtre `undefined` : sans ce garde-fou, un compte sans
+  // organisation (consultant, super admin) atteindrait toutes les organisations.
+  if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
   const userId = (session.user as { id?: string })?.id;
   if (!userId) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
@@ -44,6 +47,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   if (!session?.user) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
   const userId = (session.user as { id?: string })?.id;
   if (!userId) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 

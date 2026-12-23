@@ -15,8 +15,8 @@ const UpsertAipdSchema = z.object({
   status: z.enum(["DRAFT", "VALIDATED"]).optional(),
 });
 
-async function getActivityOrNull(id: string, orgId: string | undefined) {
-  return db.processingActivity.findFirst({ where: { id, organizationId: orgId ?? undefined }, include: { aipd: true } });
+async function getActivityOrNull(id: string, orgId: string) {
+  return db.processingActivity.findFirst({ where: { id, organizationId: orgId }, include: { aipd: true } });
 }
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -24,6 +24,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   if (!session?.user) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  // Prisma ignore un filtre `undefined` : sans ce garde-fou, un compte sans
+  // organisation (consultant, super admin) atteindrait toutes les organisations.
+  if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
   const { id } = await params;
 
   const forbidden = requirePermission((session.user as { role?: UserRole }).role, "gdpr", "view");
@@ -40,6 +43,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!session?.user) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
   const { id } = await params;
 
   const forbidden = requirePermission((session.user as { role?: UserRole }).role, "gdpr", "create");
@@ -78,6 +82,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!session?.user) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
   const { id } = await params;
 
   const forbidden = requirePermission((session.user as { role?: UserRole }).role, "gdpr", "update");

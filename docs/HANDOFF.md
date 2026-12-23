@@ -1,5 +1,60 @@
 # HANDOFF.md — reprise de session
 
+## Faille de cloisonnement des comptes sans organisation — corrigée et déployée seule
+
+43 fichiers sous `app/` (35 routes API, 8 pages) filtraient par
+`organizationId: orgId ?? undefined` ; Prisma ignorait ce filtre, et un compte sans
+organisation (consultant, super administrateur) atteignait les ressources de n'importe
+quelle entreprise. Corrigé, testé indépendamment, et déployé seul sur `main` avant la
+§4 "Validation à trois états" (qui reste sur la branche de développement, en attente de
+sa propre migration Neon) : aucune migration Prisma n'était nécessaire pour ce correctif.
+
+- **Routes** : 400 « Aucune organisation » avant toute lecture. **Pages de détail** :
+  introuvable (404), comme le faisait déjà `duerp/[id]`.
+- **Deux exceptions voulues** : un compte sans organisation lit toujours les textes
+  réglementaires globaux (jamais ceux d'une entreprise), et peut toujours exporter ses
+  propres données (`/api/rgpd/export`, borné à son identifiant).
+- **Changement à connaître** : un super administrateur sans organisation ne peut plus
+  annoter un texte réglementaire via `PATCH /api/regulation/[id]`, y compris un texte
+  global. Cet accès ne tenait qu'à la faille ; s'il est souhaité, il faut une règle explicite.
+- **Faille adjacente repérée, non corrigée** : `PATCH /api/regulation/[id]` n'a aucun
+  contrôle de rôle — n'importe quel membre d'une organisation peut modifier ses textes
+  réglementaires. À traiter séparément si tu le souhaites.
+- **Tests** : 382 ajoutés (`tests/integration/orgless-session-isolation.test.ts`), sur
+  les 43 fichiers. 225 d'entre eux échouent sur l'ancien code.
+
+---
+
+## ⚠️ ACTION REQUISE À TON RETOUR — §4 "Validation à trois états" des mesures (construite, pas déployée, sur la branche de développement)
+
+Chaque risque porte maintenant plusieurs mesures de prévention, chacune avec sa
+propre revue (Fait / À faire / Non applicable, « À examiner » au départ). Détail,
+choix d'interprétation et limites : `docs/AUDIT_PROMPT_CLAUDE_CODE_2026_12.md` §4.
+**Rien n'a touché `main` ni la base Neon de production.**
+
+**Trois choses à faire, dans cet ordre :**
+
+1. **Exécuter le script de migration Neon** `neon_migration_risk_measures.sql`
+   (demande-le-moi, il n'est jamais envoyé tout seul). Il est additif : table
+   `risk_measures`, un type énuméré, 4 colonnes sur `action_plans`, 1 sur
+   `evidences`, puis une mesure « À examiner » par risque ayant déjà un texte
+   « mesures existantes ». Aucune donnée existante n'est modifiée ni supprimée.
+   Validé par rejeu sur une base PostgreSQL jetable, jamais contre Neon. À passer
+   **avant** le déploiement, sans quoi les pages de risques seraient en erreur.
+   Un risque créé entre la migration et le déploiement n'aura pas sa mesure :
+   l'`INSERT INTO "risk_measures"` du script peut être rejoué seul, sans doublon.
+2. **Tester dans un navigateur** une version de la branche reliée à une base migrée :
+   - sur la fiche d'un risque, passer une mesure en Non applicable, À faire puis
+     Fait, et vérifier que l'enregistrement est refusé si un champ obligatoire
+     manque ;
+   - sur **Risques → Revue des mesures**, sélectionner plusieurs mesures, choisir
+     « Fait », puis « Aperçu » avant de confirmer ;
+   - vérifier qu'une mesure d'un risque **critique** est refusée dans ce lot, avec
+     le motif affiché.
+3. **Autoriser explicitement le déploiement vers `main`.**
+
+---
+
 ## ⚠️ ACTION REQUISE À TON RETOUR — P0 extension "relance de fin de mandat" (construite, pas déployée)
 
 Après ton retour terrain sur P0 (captures d'écran : formulaire d'invitation

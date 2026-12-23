@@ -27,10 +27,13 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   if (!session?.user) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  // Prisma ignore un filtre `undefined` : sans organisation (consultant, super
+  // admin), la requête porterait sur les risques de toutes les organisations.
+  if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
   const { id } = await params;
 
   const risk = await db.risk.findFirst({
-    where: { id, organizationId: orgId ?? undefined },
+    where: { id, organizationId: orgId },
     include: {
       site: { select: { name: true } },
       actionPlans: { select: { id: true } },
@@ -50,12 +53,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!session?.user) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  // Prisma ignore un filtre `undefined` : sans organisation (consultant, super
+  // admin), la requête porterait sur les risques de toutes les organisations.
+  if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
   const { id } = await params;
 
   const forbidden = requirePermission((session.user as { role?: UserRole }).role, "risks", "update");
   if (forbidden) return forbidden;
 
-  const risk = await db.risk.findFirst({ where: { id, organizationId: orgId ?? undefined } });
+  const risk = await db.risk.findFirst({ where: { id, organizationId: orgId } });
   if (!risk) return NextResponse.json({ error: "Introuvable" }, { status: 404 });
 
   const body = await req.json();

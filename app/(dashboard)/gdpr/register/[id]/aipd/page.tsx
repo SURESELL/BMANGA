@@ -12,13 +12,16 @@ export default async function AipdPage({ params }: { params: Promise<{ id: strin
   if (!session?.user) redirect("/login");
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  // Prisma ignore un filtre `undefined` : sans ce garde-fou, un compte sans
+  // organisation (consultant, super admin) atteindrait toutes les organisations.
+  if (!orgId) notFound();
   const role = (session.user as { role?: UserRole })?.role;
   const { id } = await params;
 
   if (!role || !canAccess(role, "gdpr", "view")) notFound();
 
   const activity = await db.processingActivity.findFirst({
-    where: { id, organizationId: orgId ?? undefined },
+    where: { id, organizationId: orgId },
     include: { aipd: true },
   });
   if (!activity) notFound();

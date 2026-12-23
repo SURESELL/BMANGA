@@ -9,9 +9,12 @@ export async function GET(_req: NextRequest, { params }: Params) {
   if (!session?.user) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
   const orgId = (session.user as { organizationId?: string }).organizationId;
+  // Prisma ignore un filtre `undefined` : sans ce garde-fou, un compte sans
+  // organisation (consultant, super admin) atteindrait toutes les organisations.
+  if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
   const { id, sessionId } = await params;
 
-  const course = await db.trainingCourse.findFirst({ where: { id, organizationId: orgId ?? undefined } });
+  const course = await db.trainingCourse.findFirst({ where: { id, organizationId: orgId } });
   if (!course) return NextResponse.json({ error: "Introuvable" }, { status: 404 });
 
   const trainingSession = await db.trainingSession.findFirst({

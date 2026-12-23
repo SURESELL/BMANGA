@@ -12,13 +12,16 @@ export default async function SafetyObservationDetailPage({ params }: { params: 
   if (!session?.user) redirect("/login");
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  // Prisma ignore un filtre `undefined` : sans ce garde-fou, un compte sans
+  // organisation (consultant, super admin) atteindrait toutes les organisations.
+  if (!orgId) notFound();
   const role = (session.user as { role?: UserRole })?.role;
   const { id } = await params;
 
   if (!role || !canAccess(role, "safety_observations", "view")) notFound();
 
   const observation = await db.safetyObservation.findFirst({
-    where: { id, organizationId: orgId ?? undefined },
+    where: { id, organizationId: orgId },
     include: { reportedBy: { select: { name: true, email: true } }, reviewedBy: { select: { name: true, email: true } } },
   });
   if (!observation) notFound();

@@ -24,10 +24,13 @@ export default async function IncidentDetailPage({ params }: { params: Promise<{
   if (!session?.user) redirect("/login");
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  // Prisma ignore un filtre `undefined` : sans ce garde-fou, un compte sans
+  // organisation (consultant, super admin) atteindrait toutes les organisations.
+  if (!orgId) notFound();
   const { id } = await params;
 
   const incident = await db.incident.findFirst({
-    where: { id, organizationId: orgId ?? undefined },
+    where: { id, organizationId: orgId },
     include: {
       site: { select: { name: true } },
       reporter: { select: { name: true, email: true } },
