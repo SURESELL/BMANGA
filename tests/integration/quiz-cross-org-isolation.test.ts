@@ -17,6 +17,7 @@ const session = vi.hoisted(() => ({ user: null as null | object }));
 vi.mock("@/lib/auth", () => ({ auth: async () => (session.user ? { user: session.user } : null) }));
 
 import { GET } from "@/app/api/quiz/[id]/route";
+import { POST as attempt } from "@/app/api/quiz/[id]/attempt/route";
 
 const suffix = `test-${Date.now()}`;
 let orgA: { id: string };
@@ -25,6 +26,8 @@ let userA: { id: string };
 let userB: { id: string };
 let privateQuiz: { id: string };
 let publicQuiz: { id: string };
+let privateQuestionId: string;
+let privateAnswerId: string;
 
 function setSession(user: SessionUser | null) {
   session.user = user;
@@ -33,6 +36,14 @@ function setSession(user: SessionUser | null) {
 async function call(id: string) {
   const req = new NextRequest(`http://localhost/api/quiz/${id}`);
   return GET(req, { params: Promise.resolve({ id }) });
+}
+
+async function callAttempt(id: string, answers: Record<string, string>) {
+  const req = new NextRequest(`http://localhost/api/quiz/${id}/attempt`, {
+    method: "POST",
+    body: JSON.stringify({ answers }),
+  });
+  return attempt(req, { params: Promise.resolve({ id }) });
 }
 
 beforeAll(async () => {
@@ -52,13 +63,26 @@ beforeAll(async () => {
   const privateModule = await db.trainingModule.create({
     data: { courseId: privateCourse.id, title: `Module confidentiel ${suffix}` },
   });
-  privateQuiz = await db.quiz.create({
+  const createdPrivateQuiz = await db.quiz.create({
     data: {
       moduleId: privateModule.id,
       title: `Quiz confidentiel ${suffix}`,
-      questions: { create: [{ text: "Question secrète ?", type: "SINGLE_CHOICE", order: 0 }] },
+      passingScore: 50,
+      questions: {
+        create: [{
+          text: "Question secrète ?",
+          type: "SINGLE_CHOICE",
+          order: 0,
+          points: 1,
+          answers: { create: [{ text: "Bonne réponse", isCorrect: true, order: 0 }] },
+        }],
+      },
     },
+    include: { questions: { include: { answers: true } } },
   });
+  privateQuiz = createdPrivateQuiz;
+  privateQuestionId = createdPrivateQuiz.questions[0].id;
+  privateAnswerId = createdPrivateQuiz.questions[0].answers[0].id;
 
   const publicCourse = await db.trainingCourse.create({
     data: { organizationId: null, title: `Cours public ${suffix}`, isPublic: true },
@@ -76,6 +100,8 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await db.quizAttempt.deleteMany({ where: { quiz: { title: { contains: suffix } } } });
+  await db.answer.deleteMany({ where: { question: { quiz: { title: { contains: suffix } } } } });
   await db.question.deleteMany({ where: { quiz: { title: { contains: suffix } } } });
   await db.quiz.deleteMany({ where: { title: { contains: suffix } } });
   await db.trainingModule.deleteMany({ where: { title: { contains: suffix } } });
@@ -115,6 +141,29 @@ describe("GET /api/quiz/[id] tenant isolation (IDOR regression)", () => {
   it("refuse un compte sans organisation", async () => {
     setSession({ id: userA.id, organizationId: null, role: "EMPLOYEE" });
     const res = await call(privateQuiz.id);
+    expect(res.status).toBe(400);
+  });
+});
+
+describe("POST /api/quiz/[id]/attempt tenant isolation + requête Prisma valide (régression)", () => {
+  it("accepte une soumission réelle sans planter (conflit include/select corrigé)", async () => {
+    setSession({ id: userA.id, organizationId: orgA.id, role: "EMPLOYEE" });
+    const res = await callAttempt(privateQuiz.id, { [privateQuestionId]: privateAnswerId });
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.score).toBe(100);
+    expect(body.passed).toBe(true);
+  });
+
+  it("refuse la soumission d'un quiz d'une autre organisation", async () => {
+    setSession({ id: userB.id, organizationId: orgB.id, role: "EMPLOYEE" });
+    const res = await callAttempt(privateQuiz.id, { [privateQuestionId]: privateAnswerId });
+    expect(res.status).toBe(404);
+  });
+
+  it("refuse un compte sans organisation", async () => {
+    setSession({ id: userA.id, organizationId: null, role: "EMPLOYEE" });
+    const res = await callAttempt(privateQuiz.id, { [privateQuestionId]: privateAnswerId });
     expect(res.status).toBe(400);
   });
 });

@@ -14,21 +14,40 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const { id: quizId } = await params;
   const userId = session.user.id!;
 
+  const orgId = (session.user as { organizationId?: string }).organizationId;
+  // Prisma ignore un filtre `undefined` : sans ce garde-fou, un compte sans
+  // organisation (consultant, super admin) atteindrait toutes les organisations.
+  if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
+
   const body = await req.json();
   const parsed = attemptSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Données invalides" }, { status: 400 });
 
+  // `select` et `include` ne peuvent pas être combinés sur la même relation
+  // (questions) — Prisma rejette la requête (voir le même correctif sur
+  // GET /api/quiz/[id]) : tout quiz contenant au moins une question aurait
+  // fait échouer cette route avec une 500, empêchant toute soumission réelle
+  // de quiz en production.
   const quiz = await db.quiz.findUnique({
     where: { id: quizId },
     include: {
       questions: {
-        include: { answers: { where: { isCorrect: true }, select: { id: true } } },
-        select: { id: true, points: true, answers: true },
+        select: {
+          id: true, points: true,
+          answers: { where: { isCorrect: true }, select: { id: true } },
+        },
       },
+      module: { select: { course: { select: { organizationId: true, isPublic: true } } } },
     },
   });
 
-  if (!quiz) return NextResponse.json({ error: "Quiz introuvable" }, { status: 404 });
+  // Même faille de cloisonnement que GET /api/quiz/[id] : sans ce contrôle,
+  // un compte d'une autre organisation pouvait soumettre une tentative sur le
+  // quiz d'une organisation tierce (oracle de corrections, pollution d'un
+  // certificat avec le titre d'une formation d'une autre organisation).
+  if (!quiz || (quiz.module.course.organizationId !== orgId && !quiz.module.course.isPublic)) {
+    return NextResponse.json({ error: "Quiz introuvable" }, { status: 404 });
+  }
 
   // Calculate score
   const totalPoints = quiz.questions.reduce((sum, q) => sum + q.points, 0);
