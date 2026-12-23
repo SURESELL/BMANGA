@@ -3,7 +3,11 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { formatDate } from "@/lib/utils";
-import { RISK_LEVELS, ACTION_STATUS_LABELS, type RiskLevel, type ActionStatus } from "@/types";
+import { RISK_LEVELS, ACTION_STATUS_LABELS, type RiskLevel, type ActionStatus, type UserRole } from "@/types";
+import { canAccess } from "@/lib/rbac";
+import { measureInclude, serializeMeasure } from "@/lib/risk-measures-service";
+import { MeasuresSection } from "@/components/risk-measures/MeasuresSection";
+import type { ActionPlanDTO, MeasureDTO } from "@/components/risk-measures/shared";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -67,12 +71,14 @@ function CotationCard({
 export default async function RiskDetailPage({ params }: PageProps) {
   const { id } = await params;
   const session = await auth();
-  const orgId = (session?.user as { organizationId?: string })?.organizationId;
+  const { organizationId: orgId, role } = (session?.user ?? {}) as { organizationId?: string; role?: UserRole };
 
-  if (!orgId) notFound();
+  if (!orgId || !role) notFound();
 
   const risk = await db.risk.findFirst({
-    where: { id },
+    // Isolation par l'organisation du risque lui-même : l'unité de travail est
+    // facultative, un risque sans unité doit rester consultable et révisable.
+    where: { id, organizationId: orgId },
     include: {
       workUnit: { include: { site: true } },
       hazard: true,
@@ -80,16 +86,41 @@ export default async function RiskDetailPage({ params }: PageProps) {
         include: {
           owner: true,
           evidences: true,
+          riskMeasure: { select: { id: true } },
         },
         orderBy: { dueDate: "asc" },
       },
+      measures: { include: measureInclude, orderBy: [{ position: "asc" }, { createdAt: "asc" }] },
     },
   });
 
   if (!risk) notFound();
 
-  // Verify org isolation via workUnit.site.organizationId
-  if (risk.workUnit?.site?.organizationId !== orgId) notFound();
+  const canUpdate = canAccess(role, "risks", "update");
+  const users = canUpdate
+    ? await db.user.findMany({
+        where: { organizationId: orgId, isActive: true, deletedAt: null },
+        select: { id: true, name: true },
+        orderBy: { name: "asc" },
+      })
+    : [];
+  // Actions ouvertes de ce risque, encore rattachables à une mesure "À faire".
+  const availablePlans: ActionPlanDTO[] = risk.actionPlans
+    .filter((ap) => !ap.riskMeasure && ap.status !== "DONE" && ap.status !== "CANCELED")
+    .map((ap) => ({
+      id: ap.id,
+      title: ap.title,
+      status: ap.status,
+      priority: ap.priority,
+      priorityReason: ap.priorityReason,
+      ownerId: ap.ownerId,
+      owner: ap.owner ? { id: ap.owner.id, name: ap.owner.name } : null,
+      dueDate: ap.dueDate?.toISOString() ?? null,
+      dueDateType: ap.dueDateType,
+      budget: ap.budget,
+      resources: ap.resources,
+      successCriteria: ap.successCriteria,
+    }));
 
   const grossScore = risk.grossRisk;
   const grossLevel = risk.riskLevel; // gross level approximated by riskLevel
@@ -132,7 +163,7 @@ export default async function RiskDetailPage({ params }: PageProps) {
           </dl>
         </div>
         <div>
-          <h2 className="text-lg font-semibold text-[#145B8C] mb-4">Mesures existantes</h2>
+          <h2 className="text-lg font-semibold text-[#145B8C] mb-4">Mesures existantes (historique)</h2>
           {risk.existingMeasures ? (
             <p className="text-sm text-gray-800 whitespace-pre-wrap">{risk.existingMeasures}</p>
           ) : (
@@ -163,6 +194,16 @@ export default async function RiskDetailPage({ params }: PageProps) {
           />
         </div>
       </section>
+
+      <MeasuresSection
+        riskId={risk.id}
+        initialMeasures={JSON.parse(JSON.stringify(risk.measures.map(serializeMeasure))) as MeasureDTO[]}
+        users={users}
+        availablePlans={availablePlans}
+        canUpdate={canUpdate}
+        canValidate={canAccess(role, "risks", "validate")}
+        canDelete={canAccess(role, "risks", "delete")}
+      />
 
       {/* Action Plans */}
       <section className="bg-white rounded-xl shadow border border-gray-200 p-6">

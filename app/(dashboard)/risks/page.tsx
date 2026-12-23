@@ -40,12 +40,20 @@ export default async function RisksPage({
           <h1 className="text-2xl font-bold text-[#0B1F33]">Évaluation des risques</h1>
           <p className="text-gray-500 text-sm mt-1">{risks.length} risque(s) identifié(s)</p>
         </div>
-        <Link
-          href="/risks/new"
-          className="bg-[#145B8C] text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-[#0B1F33] transition-colors"
-        >
-          + Nouveau risque
-        </Link>
+        <div className="flex items-center gap-3">
+          <Link
+            href="/risks/measures"
+            className="border border-[#145B8C] text-[#145B8C] px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors"
+          >
+            Revue des mesures
+          </Link>
+          <Link
+            href="/risks/new"
+            className="bg-[#145B8C] text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-[#0B1F33] transition-colors"
+          >
+            + Nouveau risque
+          </Link>
+        </div>
       </div>
 
       {/* Filters */}

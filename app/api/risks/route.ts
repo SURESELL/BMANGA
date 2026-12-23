@@ -98,6 +98,12 @@ export async function POST(req: NextRequest) {
       residualRisk: grossRisk,
       riskLevel,
       ...rest,
+      // Le texte libre du formulaire alimente aussi une mesure structurée
+      // "À examiner" : sans cela, les mesures saisies à la création d'un
+      // risque échapperaient à la revue (existingMeasures est historique).
+      ...(rest.existingMeasures?.trim()
+        ? { measures: { create: { organizationId: orgId, description: rest.existingMeasures.trim() } } }
+        : {}),
       ...(currentDuerp ? { duerps: { connect: { id: currentDuerp.id } } } : {}),
     },
   });

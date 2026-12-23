@@ -62,6 +62,15 @@ enum RiskLevel {
   CRITICAL
 }
 
+// Revue à trois états d'une mesure de prévention (Fait / À faire / NA).
+// TO_REVIEW ("À examiner") est l'état initial : jamais de présélection.
+enum MeasureReviewStatus {
+  TO_REVIEW
+  DONE
+  TODO
+  NOT_APPLICABLE
+}
+
 enum ActionStatus {
   DRAFT
   TODO
@@ -256,6 +265,7 @@ model Organization {
   sites                Site[]
   workUnits            WorkUnit[]
   risks                Risk[]
+  riskMeasures         RiskMeasure[]
   duerps               DUERP[]
   actionPlans          ActionPlan[]
   incidents            Incident[]
@@ -384,12 +394,12 @@ model ConsultantClientAccess {
   // validUntil, le mandat est traité comme révoqué sans supprimer l'historique
   // (voir lib/consultant/access.ts#isConsultantAccessActive). null = pas de
   // date de fin fixée.
-  validUntil     DateTime?
+  validUntil             DateTime?
   // Périmètre du mandat : tableau vide = tous les modules/sites autorisés.
   // allowedModules référence lib/rbac.ts#Module ; allowedSiteIds référence
   // Site.id (pas de contrainte FK — liste de portée, pas une relation forte).
-  allowedModules String[] @default([])
-  allowedSiteIds String[] @default([])
+  allowedModules         String[]               @default([])
+  allowedSiteIds         String[]               @default([])
   revokedByUserId        String?
   revokedAt              DateTime?
 
@@ -472,6 +482,9 @@ model User {
   consentRecords              ConsentRecord[]
   consultationRequestsMade    ConsultationRequest[] @relation("ConsultationRequestedBy")
   consultationRequestsHandled ConsultationRequest[] @relation("ConsultationRespondedBy")
+  riskMeasuresCompleted       RiskMeasure[]         @relation("RiskMeasureCompletedBy")
+  riskMeasuresVerified        RiskMeasure[]         @relation("RiskMeasureEfficacyVerifiedBy")
+  riskMeasuresNaDecided       RiskMeasure[]         @relation("RiskMeasureNaDecidedBy")
 
   @@map("users")
 }
@@ -538,19 +551,19 @@ model ConsultationRequest {
   meetingMode            ConsultationMeetingMode
   // Créneaux proposés par le client (au moins un), chacun une date ISO.
   // Le consultant choisit/ajuste la date finale (scheduledAt) à la confirmation.
-  proposedSlots   Json
-  durationMinutes Int
+  proposedSlots          Json
+  durationMinutes        Int
   // "Les frais varient selon le mode d'intervention et seront confirmés par
   // le consultant" — aucun tarif n'est calculé ni stocké ici (pas de donnée
   // chiffrée fournie par Bertrand à ce stade).
-  context           String?   @db.Text
-  scheduledAt       DateTime?
-  respondedByUserId String?
-  respondedAt       DateTime?
-  declineReason     String?
-  cancelledAt       DateTime?
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  context                String?                   @db.Text
+  scheduledAt            DateTime?
+  respondedByUserId      String?
+  respondedAt            DateTime?
+  declineReason          String?
+  cancelledAt            DateTime?
+  createdAt              DateTime                  @default(now())
+  updatedAt              DateTime                  @updatedAt
 
   organization         Organization         @relation(fields: [organizationId], references: [id])
   consultancyWorkspace ConsultancyWorkspace @relation(fields: [consultancyWorkspaceId], references: [id])
@@ -656,6 +669,8 @@ model Risk {
   hazardDescription  String
   situationDangereux String?
   exposedPersons     String?
+  // Historique, remplacé par RiskMeasure (relation `measures`) : conservé en
+  // lecture (export PDF du DUERP, fiche risque) pour ne perdre aucune donnée.
   existingMeasures   String?
 
   // Cotation brute
@@ -677,14 +692,65 @@ model Risk {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id])
-  site         Site?        @relation(fields: [siteId], references: [id])
-  workUnit     WorkUnit?    @relation(fields: [workUnitId], references: [id])
-  hazard       Hazard?      @relation(fields: [hazardId], references: [id])
+  organization Organization  @relation(fields: [organizationId], references: [id])
+  site         Site?         @relation(fields: [siteId], references: [id])
+  workUnit     WorkUnit?     @relation(fields: [workUnitId], references: [id])
+  hazard       Hazard?       @relation(fields: [hazardId], references: [id])
   actionPlans  ActionPlan[]
-  duerps       DUERP[]      @relation("DUERPRisks")
+  measures     RiskMeasure[]
+  duerps       DUERP[]       @relation("DUERPRisks")
 
   @@map("risks")
+}
+
+// Mesure de prévention rattachée à un risque, chacune avec sa propre revue
+// (cahier des charges §4) — règles dans lib/risk-measures.ts. Trois notions
+// volontairement distinctes : présence du danger (hazardPresent), réalisation
+// de la mesure (reviewStatus) et efficacité (efficacyVerified). L'historique
+// des décisions est tracé dans AuditLog (resource "RiskMeasure").
+model RiskMeasure {
+  id             String @id @default(cuid())
+  riskId         String
+  organizationId String
+  description    String
+  position       Int    @default(0)
+
+  reviewStatus  MeasureReviewStatus @default(TO_REVIEW)
+  hazardPresent Boolean? // null = non évalué
+  comment       String?
+
+  // Branche DONE ("Fait")
+  completedAt              DateTime?
+  completedByUserId        String?
+  completionJustification  String?
+  verificationRequired     Boolean   @default(false)
+  efficacyVerified         Boolean   @default(false)
+  efficacyVerifiedAt       DateTime?
+  efficacyVerifiedByUserId String?
+
+  // Branche TODO ("À faire")
+  actionPlanId String? @unique
+
+  // Branche NOT_APPLICABLE ("Non applicable")
+  naJustification   String?
+  naReviewDate      DateTime?
+  naDecidedAt       DateTime?
+  naDecidedByUserId String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  risk                   Risk         @relation(fields: [riskId], references: [id], onDelete: Cascade)
+  organization           Organization @relation(fields: [organizationId], references: [id])
+  completedByUser        User?        @relation("RiskMeasureCompletedBy", fields: [completedByUserId], references: [id])
+  efficacyVerifiedByUser User?        @relation("RiskMeasureEfficacyVerifiedBy", fields: [efficacyVerifiedByUserId], references: [id])
+  naDecidedByUser        User?        @relation("RiskMeasureNaDecidedBy", fields: [naDecidedByUserId], references: [id])
+  actionPlan             ActionPlan?  @relation(fields: [actionPlanId], references: [id])
+  evidences              Evidence[]
+
+  @@index([riskId])
+  @@index([organizationId, reviewStatus])
+  @@map("risk_measures")
 }
 
 model DUERP {
@@ -723,29 +789,35 @@ model DUERP {
 }
 
 model ActionPlan {
-  id             String       @id @default(cuid())
-  organizationId String
-  riskId         String?
-  incidentId     String?
-  auditId        String?
-  title          String
-  description    String?
-  type           String       @default("CORRECTIVE") // CORRECTIVE, PREVENTIVE, IMPROVEMENT
-  priority       Int          @default(3) // 1=critique, 5=faible
-  status         ActionStatus @default(TODO)
-  ownerId        String?
-  dueDate        DateTime?
-  completedAt    DateTime?
-  budget         Float?
-  notes          String?
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  id              String       @id @default(cuid())
+  organizationId  String
+  riskId          String?
+  incidentId      String?
+  auditId         String?
+  title           String
+  description     String?
+  type            String       @default("CORRECTIVE") // CORRECTIVE, PREVENTIVE, IMPROVEMENT
+  priority        Int          @default(3) // 1=critique, 5=faible
+  status          ActionStatus @default(TODO)
+  ownerId         String?
+  dueDate         DateTime?
+  // RECOMMENDED = délai conseillé, MANDATORY = date imposée (porte sur dueDate)
+  dueDateType     String       @default("RECOMMENDED")
+  priorityReason  String?
+  resources       String?
+  successCriteria String?
+  completedAt     DateTime?
+  budget          Float?
+  notes           String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id])
   risk         Risk?        @relation(fields: [riskId], references: [id])
   incident     Incident?    @relation(fields: [incidentId], references: [id])
   audit        Audit?       @relation(fields: [auditId], references: [id])
   owner        User?        @relation("ActionPlanOwner", fields: [ownerId], references: [id])
+  riskMeasure  RiskMeasure?
   evidences    Evidence[]
 
   @@map("action_plans")
@@ -2126,6 +2198,8 @@ model Evidence {
   verificationId  String?
   obligation      Obligation?           @relation(fields: [obligationId], references: [id])
   obligationId    String?
+  riskMeasure     RiskMeasure?          @relation(fields: [riskMeasureId], references: [id], onDelete: Cascade)
+  riskMeasureId   String?
 
   createdAt DateTime @default(now())
 

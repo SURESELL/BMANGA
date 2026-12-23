@@ -33,11 +33,58 @@ de fichier.
 
 ## §4 — Validation à trois états (Fait / À faire / NA)
 
-🔴 **Manquant.** `Risk` (`prisma/schema.prisma:561-602`) ne porte que des cotations
-numériques (`grossMastery`/`residualMastery`, `riskLevel` calculé). Aucun champ à
-trois états, aucune distinction présence du danger / réalisation de la mesure /
-efficacité vérifiée, aucune justification NA ni réexamen. Le workflow de revue
-complet de la §4 est entièrement à construire.
+🟢 **Construit et testé localement (2026-12-23)** — pas encore déployé : migration
+Neon et fusion vers `main` en attente de Bertrand (voir `docs/HANDOFF.md`).
+Option retenue par Bertrand : plusieurs mesures par risque, chacune avec sa revue.
+
+| Exigence | Réalisation | Preuve |
+|---|---|---|
+| Une ligne par mesure, trois choix, sans présélection | Modèle `RiskMeasure`, état initial `TO_REVIEW` (« À examiner ») | migration `20261223095354_p1_risk_measure_review`, `components/risk-measures/MeasureRow.tsx` |
+| Présence du danger / réalisation / efficacité distinctes | `hazardPresent` (null = non évalué), `reviewStatus`, `efficacyVerified` | `prisma/schema.prisma` |
+| Fait | Date, auteur, justificatif obligatoire ; « Réalisé, à vérifier » | `lib/risk-measures.ts` : `validateMeasureUpdate`, `measureDisplayLabel` |
+| Seule une efficacité vérifiée autorise la baisse du risque | `canLowerResidualRisk`, appliquée par `PATCH /api/risks/[id]` à la cotation résiduelle et au niveau | `app/api/risks/[id]/route.ts` |
+| À faire | Action créée ou rattachée ; priorité proposée et motivée, pilote, coût, ressources, critère, délai conseillé / date imposée ; « Affectation manquante » signalée (`missingAssignment`) | `lib/risk-measures-service.ts` |
+| Non applicable | Justification et date future de réexamen obligatoires ; « Réexamen à faire » à l'échéance | idem |
+| Correction, annulation tracée, historique | `AuditLog` : état complet avant/après à chaque modification | action `RISK_MEASURE_REVIEW_UPDATE` |
+| Filtres, traitement groupé avec aperçu, urgences d'abord | Page `/risks/measures` ; risques élevés/critiques sans aucune mesure affichés en tête | `app/(dashboard)/risks/measures/page.tsx`, `app/api/risk-measures/bulk/route.ts` |
+| Pas de validation massive des risques critiques | Refus serveur, motif affiché dans l'aperçu | `canBulkReview` |
+| Avancement de la revue ≠ maîtrise effective | Deux indicateurs séparés | `components/risk-measures/MeasureProgressBars.tsx` |
+
+Tests : `tests/unit/risk-measures.test.ts`, `tests/integration/risk-measures.test.ts`
+(vraies routes API et vraie base, seule la session est simulée),
+`tests/e2e/risk-measures.spec.ts`.
+
+**Reprise des données** : l'`INSERT` en fin de `migration.sql` crée une mesure
+`TO_REVIEW` par risque dont `existingMeasures` est non vide. Ce champ est conservé
+(« historique ») et reste utilisé par l'export PDF. Le texte saisi à la création d'un
+nouveau risque alimente aussi une mesure à examiner.
+
+**Choix d'interprétation assumés :**
+- Sauvegarde immédiate champ par champ une fois l'état enregistré ; le passage à un
+  nouvel état demande un clic « Enregistrer », car ses champs sont obligatoires. Une
+  saisie non enregistrée est perdue si la page est quittée (pas de brouillon).
+- Photo par URL (`Evidence.fileUrl`), affichée en lien : aucun dépôt de fichier, et
+  pas encore de bouton pour retirer une photo.
+- NA traité au niveau de la mesure, sans lien avec `Obligation`/`Regulation`.
+- Cocher « Efficacité vérifiée » exige `risks:validate` (responsable de site ou
+  plus) ; le reste de la revue, NA compris, exige `risks:update` (employé ou plus).
+- Le blocage en lot des risques critiques couvre « Fait » **et** « Non applicable »,
+  qui clôt tout autant la revue. « À faire » et « À examiner » restent permis.
+- Un lot contenant une mesure refusée est rejeté en bloc (400, rien n'est écrit) ;
+  l'interface ne confirme que les mesures éligibles de l'aperçu.
+- Si la dernière efficacité vérifiée d'un risque est annulée ou supprimée, sa
+  cotation résiduelle revient à la brute (journalisé, `RISK_RESIDUAL_RESET`). Une
+  cotation brute relevée entraîne de même la résiduelle.
+- Suppression définitive d'une mesure, contenu consigné dans `AuditLog`.
+
+**Hors périmètre, pour une tranche future :**
+- Dépôt réel de photos ; brouillon avec reprise multi-appareil.
+- Arbitrage NA lié aux obligations réglementaires (dépend de la §3).
+- Écran de saisie de la cotation résiduelle : la règle est appliquée par l'API, mais
+  aucun écran ne permet aujourd'hui de modifier cette cotation.
+- Consultation de l'historique d'une mesure à l'écran (présent en base uniquement ;
+  `/admin/audit-logs` est réservé au super administrateur).
+- Mesures structurées dans l'export PDF du DUERP (§5), rappels de réexamen (§8).
 
 ## §5 — Export DUERP enrichi
 
