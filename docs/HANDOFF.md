@@ -1,6 +1,6 @@
 # HANDOFF.md — reprise de session
 
-## ⚠️ ACTION REQUISE À TON RETOUR — Fuite inter-organisations sur les quiz, corrigée (pas encore déployée)
+## ⚠️ ACTION REQUISE À TON RETOUR — Les quiz étaient cassés et fuyaient entre organisations, corrigé (pas encore déployé)
 
 Pendant la nuit, en étendant l'audit RBAC aux routes de lecture :
 **`GET /api/quiz/[id]` ne filtrait par aucune organisation.** Le quiz n'a
@@ -12,18 +12,28 @@ l'organisation propriétaire de la formation (avec l'exception du catalogue
 public), même principe que `GET /api/training/[id]`.
 
 En écrivant le test de régression contre une vraie base, j'ai aussi trouvé
-un **second bug, indépendant et pré-existant** : la requête combinait deux
-options Prisma incompatibles sur la relation questions — tout quiz
-contenant au moins une question **aurait fait planter cette route en
-production (erreur 500)**. Jamais détecté avant, car aucun test
-d'intégration ne l'avait appelée sur un vrai quiz avec de vraies questions
-(seulement via un client simulé). Si des apprenants ont déjà rencontré une
-erreur en ouvrant un quiz, c'est probablement cette cause — maintenant
-corrigée.
+un **second bug, indépendant et pré-existant, bien plus grave en pratique** :
+la requête combinait deux options Prisma incompatibles sur la relation
+questions — **tout quiz contenant au moins une question faisait planter
+cette route en production (erreur 500)**. Jamais détecté avant, car aucun
+test d'intégration ne l'avait appelée sur un vrai quiz avec de vraies
+questions (seulement via un client simulé). Si des apprenants ont déjà
+rencontré une erreur en ouvrant un quiz, c'est très probablement cette
+cause.
 
-786 tests passent, `tsc`/`eslint` propres, build de production réussi.
+**En balayant tout le dépôt pour ce même anti-motif Prisma, j'ai trouvé une
+deuxième occurrence identique dans `POST /api/quiz/[id]/attempt`** (la
+soumission d'un quiz, celle qui calcule le score) : même plantage
+systématique sur un vrai quiz, et la même absence de cloisonnement par
+organisation. **Autrement dit : avant cette nuit, aucun apprenant n'a
+probablement jamais pu ouvrir ni soumettre un quiz contenant une vraie
+question en production, quelle que soit l'organisation.** Les deux routes
+sont corrigées (requête Prisma valide + vérification d'organisation).
+
+789 tests passent, `tsc`/`eslint` propres, build de production réussi.
 **Pas de migration Prisma** : uniquement de la logique applicative. Dès ton
-retour, dis "oui, déploie" pour fusionner vers `main`.
+retour, dis "oui, déploie" pour fusionner vers `main`, puis teste
+toi-même l'ouverture et la soumission d'un quiz réel pour confirmer.
 
 ## ✅ 3 failles RBAC corrigées et déployées (2026-12-24)
 
