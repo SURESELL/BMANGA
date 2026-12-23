@@ -1,6 +1,31 @@
 # HANDOFF.md — reprise de session
 
-## ⚠️ ACTION REQUISE À TON RETOUR — §4 "Validation à trois états" des mesures (construite, pas déployée)
+## Faille de cloisonnement des comptes sans organisation — corrigée et déployée seule
+
+43 fichiers sous `app/` (35 routes API, 8 pages) filtraient par
+`organizationId: orgId ?? undefined` ; Prisma ignorait ce filtre, et un compte sans
+organisation (consultant, super administrateur) atteignait les ressources de n'importe
+quelle entreprise. Corrigé, testé indépendamment, et déployé seul sur `main` avant la
+§4 "Validation à trois états" (qui reste sur la branche de développement, en attente de
+sa propre migration Neon) : aucune migration Prisma n'était nécessaire pour ce correctif.
+
+- **Routes** : 400 « Aucune organisation » avant toute lecture. **Pages de détail** :
+  introuvable (404), comme le faisait déjà `duerp/[id]`.
+- **Deux exceptions voulues** : un compte sans organisation lit toujours les textes
+  réglementaires globaux (jamais ceux d'une entreprise), et peut toujours exporter ses
+  propres données (`/api/rgpd/export`, borné à son identifiant).
+- **Changement à connaître** : un super administrateur sans organisation ne peut plus
+  annoter un texte réglementaire via `PATCH /api/regulation/[id]`, y compris un texte
+  global. Cet accès ne tenait qu'à la faille ; s'il est souhaité, il faut une règle explicite.
+- **Faille adjacente repérée, non corrigée** : `PATCH /api/regulation/[id]` n'a aucun
+  contrôle de rôle — n'importe quel membre d'une organisation peut modifier ses textes
+  réglementaires. À traiter séparément si tu le souhaites.
+- **Tests** : 382 ajoutés (`tests/integration/orgless-session-isolation.test.ts`), sur
+  les 43 fichiers. 225 d'entre eux échouent sur l'ancien code.
+
+---
+
+## ⚠️ ACTION REQUISE À TON RETOUR — §4 "Validation à trois états" des mesures (construite, pas déployée, sur la branche de développement)
 
 Chaque risque porte maintenant plusieurs mesures de prévention, chacune avec sa
 propre revue (Fait / À faire / Non applicable, « À examiner » au départ). Détail,
@@ -28,21 +53,8 @@ choix d'interprétation et limites : `docs/AUDIT_PROMPT_CLAUDE_CODE_2026_12.md` 
      le motif affiché.
 3. **Autoriser explicitement le déploiement vers `main`.**
 
-**Faille de cloisonnement préexistante — corrigée et testée** : les 43 autres fichiers
-sous `app/` (35 routes API, 8 pages) qui filtraient par
-`organizationId: orgId ?? undefined` sont corrigés ; le motif n'existe plus. Pour un
-compte sans organisation (consultant, super administrateur), Prisma ignorait ce filtre.
-
-- **Routes** : 400 « Aucune organisation » avant toute lecture. **Pages de détail** :
-  introuvable (404), comme le faisait déjà `duerp/[id]`.
-- **Deux exceptions voulues** : un compte sans organisation lit toujours les textes
-  réglementaires globaux (jamais ceux d'une entreprise), et peut toujours exporter ses
-  propres données (`/api/rgpd/export`, borné à son identifiant).
-- **Changement à connaître** : un super administrateur sans organisation ne peut plus
-  annoter un texte réglementaire via `PATCH /api/regulation/[id]`, y compris un texte
-  global. Cet accès ne tenait qu'à la faille ; s'il est souhaité, il faut une règle explicite.
-- **Tests** : 382 ajoutés (`tests/integration/orgless-session-isolation.test.ts`), sur
-  les 43 fichiers. 225 d'entre eux échouent sur l'ancien code. Aucune migration.
+(La faille de cloisonnement préexistante, trouvée en construisant cette tranche, a été
+corrigée et déployée séparément — voir le bloc en tête de ce fichier.)
 
 ---
 
