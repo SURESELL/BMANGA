@@ -115,7 +115,8 @@ validation : ton seul rôle est de rapporter, via l'outil fourni, une transcript
 contenu pertinent et un petit nombre de propositions de valeurs de champs, chacune avec sa
 justification. Une personne humaine décidera ensuite, séparément, de valider ou rejeter chaque
 proposition. N'invente aucune donnée absente du document : propose uniquement ce que le contenu
-fourni permet réellement d'établir.`;
+fourni permet réellement d'établir. Réponds uniquement en appelant l'outil "report_extraction" —
+jamais par du texte libre.`;
 
 const TOOL_NAME = "report_extraction";
 
@@ -175,7 +176,14 @@ export async function readSourceContent(input: AiReadInput): Promise<AiReadOutco
       max_tokens: 4096,
       system: SYSTEM_PROMPT,
       tools: [buildTool()],
-      tool_choice: { type: "tool", name: TOOL_NAME },
+      // "tool"/"any" force le modèle à répondre par cet outil, mais l'API
+      // Anthropic refuse ce forçage pour certains modèles (erreur 400
+      // "tool_choice: type 'tool' and 'any' are not supported for this
+      // model" — constaté en production le 2026-12-24). "auto" fonctionne
+      // partout ; le prompt système exige déjà explicitement l'appel de
+      // l'outil, et l'absence de tool_use est gérée plus bas (ligne
+      // "Le modèle n'a pas renvoyé de résultat structuré.").
+      tool_choice: { type: "auto" },
       messages: [
         {
           role: "user",

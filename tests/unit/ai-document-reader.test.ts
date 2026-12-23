@@ -59,7 +59,9 @@ describe("readSourceContent", () => {
     const userContent = call.messages[0].content;
     expect(userContent[1].type).toBe("document");
     expect(userContent[1].source.media_type).toBe("application/pdf");
-    expect(call.tool_choice).toEqual({ type: "tool", name: "report_extraction" });
+    // "auto", pas "tool" : l'API Anthropic refuse le forçage "tool"/"any"
+    // pour certains modèles (voir le commentaire dans lib/ai-document-reader.ts).
+    expect(call.tool_choice).toEqual({ type: "auto" });
   });
 
   it("lit une image en tant que bloc image", async () => {
