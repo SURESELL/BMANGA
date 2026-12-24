@@ -201,6 +201,29 @@ nécessite pas sa validation. Deux chantiers menés à bien jusqu'ici :
   24 E2E toujours propres. **Commité sur la branche de développement, pas
   encore déployé.**
 
+- **Filets de sécurité manquants : aucun `error.tsx`/`not-found.tsx`/
+  `loading.tsx` nulle part dans tout le dépôt.** Avant ce chantier, la
+  moindre erreur serveur sur une page du tableau de bord (bug futur, souci
+  DB ponctuel) aurait fait planter l'app sur l'écran d'erreur générique de
+  Next.js, et une ressource inexistante/supprimée affichait un "404" nu
+  sans aucune image de marque. Ajout de `app/(dashboard)/error.tsx`
+  (bouton "Réessayer" + retour au tableau de bord, sidebar/en-tête restent
+  visibles puisque l'erreur ne remonte que jusqu'au layout du tableau de
+  bord), `app/(dashboard)/not-found.tsx` (même traitement, déclenché par
+  tout appel à `notFound()` existant dans le dépôt — déjà utilisé par
+  plusieurs pages de détail), `app/not-found.tsx` (page 404 de secours
+  hors tableau de bord, hors du périmètre normalement intercepté par le
+  middleware) et `app/global-error.tsx` (dernier filet si le layout racine
+  lui-même plante). **Effet de bord découvert en testant** :
+  `tests/e2e/consultant-rights.spec.ts` vérifiait l'isolation
+  inter-cabinets en cherchant le texte brut `"404"` affiché par la page
+  d'erreur par défaut de Next.js — mis à jour pour chercher
+  `"Page introuvable"` à la place (le comportement de sécurité vérifié,
+  lui, est inchangé : l'accès reste bien bloqué). Vérifié visuellement
+  dans un vrai navigateur (sidebar/en-tête intacts pendant l'état "page
+  introuvable"). 813 tests + 24 E2E passent, build propre. **Commité sur
+  la branche de développement, pas encore déployé.**
+
 ## DEC-10 (2026-12-23) — Exception scopée à la règle PRE-F16/Phase 7 : lecture IA des sources du parcours DATA
 
 **Contexte.** Le parcours DATA (P0, voir plus bas) ne gérait jusqu'ici

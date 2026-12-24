@@ -139,7 +139,7 @@ test("mandats bornés, lien d'activation à usage unique et isolation inter-cabi
   // Cabinet B n'a aucun mandat sur le client de Cabinet A : accès refusé même
   // en forçant l'URL directement (pas de fuite via simple devinette d'ID).
   await pageB.goto(`/consultant/clients/${clientA!.id}`);
-  await expect(pageB.getByText("404")).toBeVisible();
+  await expect(pageB.getByText("Page introuvable")).toBeVisible();
 
   const clientBName = `E2E Org ${suffix} Client B`;
   const clientBAdminEmail = `e2e-adminb-${suffix}@clientb.test`;
@@ -161,7 +161,7 @@ test("mandats bornés, lien d'activation à usage unique et isolation inter-cabi
   // Mandat révoqué == traité comme révoqué immédiatement : plus aucun accès à
   // la fiche détaillée, même en connaissant toujours l'identifiant.
   await pageA.goto(`/consultant/clients/${clientA!.id}`);
-  await expect(pageA.getByText("404")).toBeVisible();
+  await expect(pageA.getByText("Page introuvable")).toBeVisible();
 
   await contextA.close();
 });
