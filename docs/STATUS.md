@@ -432,6 +432,23 @@ menés à bien :
   security vulnerabilities list --scope suresells-projects --repository
   SURESELL/Preuvia-360 --git-branch main`.
 
+- **Gestion du clavier sur les menus déroulants de l'en-tête et le tiroir
+  mobile** : le menu profil, les notifications et le tiroir de navigation
+  mobile se fermaient uniquement au clic en dehors (une div invisible
+  plein écran) — rien ne les fermait à la touche Échap. Pour un
+  utilisateur au clavier qui ouvre un de ces menus, impossible de
+  l'annuler sans tabuler à travers tout son contenu. Ajouté un
+  `useEffect` qui écoute `keydown` tant que le menu est ouvert et ferme
+  sur Échap, dans `components/layout/header.tsx` (profil + notifications)
+  et `components/layout/sidebar.tsx` (tiroir mobile). Vérifié avec un
+  test Playwright jetable (ouverture puis Échap, fermeture confirmée),
+  supprimé après coup comme d'habitude. En même temps, vérifié qu'aucune
+  donnée sensible (`passwordHash`, `mfaSecret`) ne fuit ni côté client ni
+  dans une réponse API — tous les retours construisent une liste
+  explicite de champs, aucun objet Prisma brut n'est renvoyé tel quel ;
+  confirmé non-trouvé, rien à corriger. 813 tests + 24 E2E passent, build
+  propre.
+
   Suite de la même recherche sur toute l'app
   (`if (res.ok) {...}` sans `else`) : un troisième cas réel trouvé dans
   `training/[id]/sessions/[sessionId]/page.tsx` (inscription et

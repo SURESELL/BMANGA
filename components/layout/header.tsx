@@ -34,6 +34,18 @@ export function DashboardHeader({ user }: { user: HeaderUser }) {
   const userRole = ((user as { role?: string }).role ?? "EMPLOYEE") as UserRole;
 
   useEffect(() => {
+    if (!dropdownOpen && !notificationsOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setDropdownOpen(false);
+        setNotificationsOpen(false);
+      }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [dropdownOpen, notificationsOpen]);
+
+  useEffect(() => {
     let cancelled = false;
     fetch("/api/notifications")
       .then((res) => (res.ok ? res.json() : null))

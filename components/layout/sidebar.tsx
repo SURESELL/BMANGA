@@ -10,7 +10,7 @@ import {
   GraduationCap, Lock, Eye, Beaker, Database
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 interface NavGroup {
   title: string;
@@ -128,6 +128,15 @@ export function DashboardSidebar({ role }: { role?: string }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setMobileOpen(false);
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [mobileOpen]);
 
   const visibleGroups = NAV_GROUPS.filter((g) => !g.roles || (role && g.roles.includes(role)));
 
