@@ -4,13 +4,12 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { slugify } from "@/lib/utils";
 import { getUserConsultancyWorkspaceId } from "@/lib/consultant/access";
+import { getConsultantPortfolio } from "@/lib/consultant/portfolio";
 import {
   createActivationToken,
   generateUncommunicatedPasswordHash,
   sendActivationEmail,
 } from "@/lib/activation";
-
-const RENEWAL_WINDOW_MS = 30 * 24 * 60 * 60 * 1000; // 30 jours
 
 const createClientSchema = z.object({
   name: z.string().min(2).max(200),
@@ -33,66 +32,10 @@ export async function GET() {
     return NextResponse.json({ error: "Aucun espace consultant associé à ce compte." }, { status: 403 });
   }
 
-  // Filtre strictement par la table de liaison — jamais par un organizationId
-  // fourni côté client — pour garantir qu'un cabinet ne voit que SES clients
-  // dont le mandat est actif et non expiré.
-  const access = await db.consultantClientAccess.findMany({
-    where: {
-      consultancyWorkspaceId: workspaceId,
-      status: "ACTIVE",
-      OR: [{ validUntil: null }, { validUntil: { gt: new Date() } }],
-    },
-    include: {
-      organization: {
-        select: { id: true, name: true, siret: true, sector: true, createdAt: true },
-      },
-    },
-    orderBy: { grantedAt: "desc" },
-  });
-
-  const now = new Date();
-  const renewalCutoff = new Date(now.getTime() + RENEWAL_WINDOW_MS);
-
-  // Tableau cabinet avec filtres (§2) : urgences, renouvellements, invitations
-  // en attente, dossiers incomplets, dernière revue — calculés par client.
-  const clients = await Promise.all(
-    access.map(async (a) => {
-      const organizationId = a.organization.id;
-      const [openIncidentCount, upcomingVerificationCount, expiringCertificateCount, pendingInvitationCount, siteCount, latestDuerp] =
-        await Promise.all([
-          db.incident.count({
-            where: { organizationId, status: { in: ["DECLARED", "UNDER_INVESTIGATION"] } },
-          }),
-          db.periodicVerification.count({
-            where: { organizationId, nextVerificationAt: { lte: renewalCutoff, gte: now } },
-          }),
-          db.certificate.count({
-            where: { expiresAt: { lte: renewalCutoff, gte: now }, user: { organizationId } },
-          }),
-          db.activationToken.count({
-            where: { usedAt: null, revokedAt: null, expiresAt: { gt: now }, user: { organizationId } },
-          }),
-          db.site.count({ where: { organizationId, deletedAt: null } }),
-          db.dUERP.findFirst({
-            where: { organizationId },
-            orderBy: [{ year: "desc" }, { version: "desc" }],
-            select: { validatedAt: true },
-          }),
-        ]);
-
-      return {
-        ...a.organization,
-        accessGrantedAt: a.grantedAt,
-        validUntil: a.validUntil,
-        allowedModules: a.allowedModules,
-        openIncidentCount,
-        upcomingRenewalCount: upcomingVerificationCount + expiringCertificateCount,
-        pendingInvitationCount,
-        incomplete: siteCount === 0,
-        lastReviewAt: latestDuerp?.validatedAt ?? null,
-      };
-    })
-  );
+  // getConsultantPortfolio filtre strictement par la table de liaison —
+  // jamais par un organizationId fourni côté client — pour garantir qu'un
+  // cabinet ne voit que SES clients dont le mandat est actif et non expiré.
+  const clients = await getConsultantPortfolio(workspaceId);
 
   return NextResponse.json(clients);
 }
