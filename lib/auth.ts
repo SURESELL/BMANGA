@@ -21,6 +21,9 @@ const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT_MAX_ATTEMPTS = 10;
 const MFA_MAX_ATTEMPTS = 5;
 const MFA_RATE_LIMIT_WINDOW_MS = 5 * 60 * 1000;
+// Intervalle de revérification du jeton contre la base (voir callbacks plus
+// bas). 0 en test : chaque appel revérifie, pour un comportement déterministe.
+const SESSION_REVALIDATE_INTERVAL_MS = Number(process.env.SESSION_REVALIDATE_INTERVAL_MS ?? 5 * 60 * 1000);
 
 // Sans ces deux variables, next-auth plante dès son initialisation (toute
 // authentification, y compris par mot de passe, devient impossible) : le
@@ -182,6 +185,73 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       },
     }),
   ],
-  // jwt/session callbacks viennent de authConfig (lib/auth.config.ts),
-  // partagées avec le middleware Edge Runtime.
+  // Callbacks propres à cette instance Node (Prisma indisponible en Edge
+  // Runtime, voir lib/auth.config.ts) : remplacent délibérément celles
+  // d'authConfig plutôt que de les réutiliser, pour ajouter la
+  // revérification périodique ci-dessous sans jamais risquer de charger
+  // Prisma dans le middleware Edge (qui garde la version simple partagée).
+  callbacks: {
+    async jwt({ token, user }) {
+      if (user) {
+        token.role = (user as { role?: string }).role;
+        token.organizationId = (user as { organizationId?: string }).organizationId;
+        token.mustChangePassword = (user as { mustChangePassword?: boolean }).mustChangePassword ?? false;
+        token.mfaEnabled = (user as { mfaEnabled?: boolean }).mfaEnabled ?? false;
+        (token as { revalidatedAt?: number }).revalidatedAt = Date.now();
+        return token;
+      }
+
+      // Revérification périodique contre la base : sans elle, un compte
+      // désactivé ou supprimé (voir deleteOrganizationUser, lib/users.ts),
+      // un changement de rôle ou la désactivation du MFA par un
+      // administrateur ne prendraient effet qu'à l'expiration naturelle du
+      // jeton — 30 jours par défaut en l'absence de maxAge explicite — et
+      // non à l'action elle-même. Sous la stratégie JWT (session.strategy),
+      // supprimer les lignes Session en base (comme le fait
+      // deleteOrganizationUser) n'invalide rien par soi-même : le jeton
+      // déjà émis reste valide tant qu'il n'est pas revérifié. Trouvé le
+      // 2026-12-24 lors de l'audit de sécurité nocturne.
+      const revalidatedAt = (token as { revalidatedAt?: number }).revalidatedAt ?? 0;
+      if (Date.now() - revalidatedAt < SESSION_REVALIDATE_INTERVAL_MS) {
+        return token;
+      }
+
+      if (!token.sub) return token;
+
+      const dbUser = await db.user.findUnique({
+        where: { id: token.sub },
+        select: { isActive: true, deletedAt: true, role: true, organizationId: true, mustChangePassword: true, mfaEnabled: true },
+      });
+
+      if (!dbUser || !dbUser.isActive || dbUser.deletedAt) {
+        (token as { revoked?: boolean }).revoked = true;
+        return token;
+      }
+
+      token.role = dbUser.role;
+      token.organizationId = dbUser.organizationId;
+      token.mustChangePassword = dbUser.mustChangePassword;
+      token.mfaEnabled = dbUser.mfaEnabled;
+      (token as { revalidatedAt?: number }).revalidatedAt = Date.now();
+      return token;
+    },
+    async session({ session, token }) {
+      if ((token as { revoked?: boolean }).revoked) {
+        // Jeton revérifié et rejeté (compte désactivé/supprimé) : annuler la
+        // session plutôt que de la compléter, pour que les ~200 routes qui
+        // vérifient `if (!session?.user) ...` à travers l'application
+        // traitent cet appel comme non authentifié, sans qu'aucune d'elles
+        // n'ait à connaître ce mécanisme.
+        return { ...session, user: undefined } as unknown as typeof session;
+      }
+      if (session.user) {
+        session.user.id = token.sub!;
+        (session.user as { role?: string }).role = token.role as string;
+        (session.user as { organizationId?: string }).organizationId = token.organizationId as string;
+        (session.user as { mustChangePassword?: boolean }).mustChangePassword = token.mustChangePassword as boolean;
+        (session.user as { mfaEnabled?: boolean }).mfaEnabled = token.mfaEnabled as boolean;
+      }
+      return session;
+    },
+  },
 });

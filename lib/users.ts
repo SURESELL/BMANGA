@@ -55,6 +55,11 @@ export async function deleteOrganizationUser(
       },
     });
 
+    // Nettoyage des lignes Session : sous la stratégie JWT (session.strategy,
+    // voir lib/auth.config.ts), NextAuth ne consulte jamais cette table pour
+    // valider une session, donc ceci ne révoque rien par soi-même. La
+    // révocation réelle vient de isActive/deletedAt mis à jour ci-dessus,
+    // revérifiés périodiquement dans le callback jwt de lib/auth.ts.
     await tx.session.deleteMany({ where: { userId: targetUserId } });
 
     await tx.auditLog.create({

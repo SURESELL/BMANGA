@@ -1,5 +1,47 @@
 # HANDOFF.md — reprise de session
 
+## ⚠️ ACTION REQUISE À TON RETOUR — Révocation de session JWT corrigée, PAS ENCORE DÉPLOYÉE (2026-12-24)
+
+En poursuivant l'audit de sécurité sur ta demande ("Continuer l'audit
+sécurité"), et en vérifiant ce que révoque vraiment la suppression d'un
+utilisateur que tu as demandée plus tôt cette nuit
+(`deleteOrganizationUser`), j'ai trouvé la faille la plus significative de
+la nuit : **désactiver/supprimer un compte, changer son rôle, ou
+désactiver son MFA ne coupait pas l'accès d'une session déjà ouverte.**
+
+La session utilise la stratégie JWT (`lib/auth.config.ts`) : un jeton déjà
+émis est auto-suffisant et reste valide par sa seule signature jusqu'à
+expiration naturelle (~30 jours par défaut, aucune limite explicite
+trouvée). Le code qui vide la table `Session` lors d'une suppression
+d'utilisateur ne révoque donc rien sous cette stratégie — NextAuth ne la
+consulte jamais. Concrètement : si tu supprimais un utilisateur (la
+fonctionnalité demandée cette nuit), son navigateur, s'il était déjà
+connecté, aurait pu continuer à accéder à l'application pendant des
+semaines malgré la suppression.
+
+**Corrigé** : `lib/auth.ts` revérifie maintenant le compte contre la base
+(actif/supprimé/rôle/organisation/MFA) toutes les 5 minutes — un compte
+désactivé perd l'accès à ses pages/routes protégées dès la revérification
+suivante, et non plus seulement à l'expiration du jeton. Testé en
+conditions réelles contre un vrai navigateur (`tests/e2e/auth.spec.ts`) :
+connexion réelle, désactivation directe en base, vérification que la page
+protégée suivante rejette bien l'accès. Ce changement touchant le cœur de
+l'authentification, il a aussi fallu corriger une boucle de redirection
+infinie qu'il provoquait entre le middleware (qui ne revérifie jamais la
+base) et le tableau de bord — voir `docs/SECURITY.md` §1 pour le détail
+technique complet.
+
+794 tests unitaires/intégration + 24 tests E2E passent (dont le nouveau
+test de régression), `tsc`/`eslint` propres, build de production réussi.
+**Poussé sur la branche de développement, mais volontairement PAS ENCORE
+DÉPLOYÉ EN PRODUCTION** : ce correctif touche le mécanisme
+d'authentification central utilisé par toute l'application, et malgré une
+suite de tests qui passe intégralement, je préfère que tu en sois informé
+avant la mise en production plutôt que de la déployer de façon autonome
+comme les 4 autres correctifs de cette nuit (voir section suivante).
+**Dis "oui, déploie" pour le mettre en production**, ou pose-moi des
+questions d'abord si tu veux revoir le détail.
+
 ## ✅ 4 failles de l'audit nocturne corrigées et déployées (2026-12-24)
 
 Pendant la nuit, en étendant l'audit RBAC aux routes de lecture :

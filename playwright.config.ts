@@ -47,6 +47,10 @@ export default defineConfig({
         // /change-password imposé après une invitation) partent vers un
         // port mort et échouent en ERR_CONNECTION_REFUSED. On force ici la
         // valeur exacte utilisée par cette suite.
-        env: { NEXTAUTH_URL: BASE_URL },
+        // 0 : chaque requête authentifiée revérifie le compte contre la base
+        // (voir lib/auth.ts) plutôt que d'attendre l'intervalle de
+        // production — rend le comportement de révocation déterministe et
+        // testable sans devoir simuler l'écoulement du temps.
+        env: { NEXTAUTH_URL: BASE_URL, SESSION_REVALIDATE_INTERVAL_MS: "0" },
       },
 });

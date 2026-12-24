@@ -33,6 +33,53 @@ trouvées et corrigées.
 instance**. Il ne partage pas d'état entre plusieurs instances serveur. À
 remplacer par un store partagé (Redis) avant tout déploiement multi-instance.
 
+**Révocation de session (trouvée et corrigée le 2026-12-24)** : la session
+utilise la stratégie **JWT** (`session.strategy: "jwt"`,
+`lib/auth.config.ts`) — un jeton, une fois émis, est auto-suffisant et
+vérifié uniquement par signature cryptographique ; NextAuth ne consulte
+jamais la table `Session` sous cette stratégie. Le callback `jwt` d'origine
+ne lisait les champs `role`/`organizationId`/`mustChangePassword`/
+`mfaEnabled` que `if (user)`, c'est-à-dire **uniquement à la connexion** :
+désactiver un compte (`deleteOrganizationUser`, `lib/users.ts`), changer son
+rôle, ou désactiver son MFA ne changeait donc rien pour une session déjà
+ouverte tant que le jeton n'expirait pas naturellement (par défaut ~30
+jours, aucun `maxAge` explicite trouvé dans `lib/auth.config.ts` ni
+`lib/auth.ts`). L'appel `tx.session.deleteMany(...)` dans
+`deleteOrganizationUser` ne révoquait donc rien par lui-même — code mort
+pour cet usage sous stratégie JWT.
+
+**Correctif** : `lib/auth.ts` (instance Node, utilisée par tous les Server
+Components et toutes les routes API — jamais par le middleware Edge, qui
+reste volontairement sur la version simple d'`authConfig`, Prisma étant
+incompatible avec l'Edge Runtime) revérifie maintenant périodiquement
+`isActive`/`deletedAt`/`role`/`organizationId`/`mustChangePassword`/
+`mfaEnabled` contre la base (`SESSION_REVALIDATE_INTERVAL_MS`, 5 min par
+défaut, 0 en test E2E pour un comportement déterministe). Un compte
+désactivé/supprimé fait échouer cette revérification : la session
+(`session.user`) devient alors `undefined`, ce que les ~200 points de
+contrôle `if (!session?.user) ...` de l'application traitent déjà comme
+« non authentifié ». Le layout du tableau de bord
+(`app/(dashboard)/layout.tsx`) qui détecte ce cas redirige vers
+`/api/auth/revoked-logout` plutôt que directement vers `/login` : un Server
+Component ne peut pas effacer de cookie, et sans réellement vider le
+cookie de jeton, le middleware (qui ne revérifie jamais la base) continuerait
+de croire la session valide et renverrait aussitôt `/login` vers
+`/dashboard` — boucle de redirection infinie, constatée et corrigée pendant
+le développement de ce correctif. Testé en conditions réelles
+(`tests/e2e/auth.spec.ts`, « un compte désactivé perd l'accès à sa session
+déjà ouverte ») : connexion réelle, désactivation directe en base, puis
+vérification que la page protégée suivante redirige bien vers `/login`.
+
+**Limite résiduelle assumée** : le middleware Edge Runtime (redirections
+MFA/changement de mot de passe obligatoires) continue de lire les
+revendications du jeton telles quelles, sans revérification — mais il ne
+constitue qu'une commodité de redirection UX ici, jamais la frontière de
+sécurité réelle : chaque Server Component protégé et chaque route API
+revérifient indépendamment via `lib/auth.ts`. Un compte revoqué peut donc
+entrevoir brièvement la coquille du tableau de bord avant d'être
+redirigé — sans qu'aucune donnée protégée ne soit jamais effectivement
+rendue, le layout faisant lui-même ce contrôle avant le rendu.
+
 ## 2. Autorisation (RBAC)
 
 - `lib/rbac.ts` définit la hiérarchie de rôles et la matrice

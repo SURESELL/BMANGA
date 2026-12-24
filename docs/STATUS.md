@@ -69,11 +69,40 @@ reste (dont `text/html`) est désormais forcé en téléchargement. Les photos
 d'évidence (risk-measures) n'étaient pas concernées (upload limité à
 jpeg/png/webp). Détail complet : `docs/SECURITY.md` §3bis.
 
-**État : corrigé, testé (794 tests unitaires/intégration + 23 E2E
-passent, `tsc`/`eslint` propres, build de production réussi) et DÉPLOYÉ EN
-PRODUCTION** sur l'autorisation explicite de Bertrand ("déploie ce qui est
-prêt", 2026-12-24) — santé de production vérifiée après déploiement
-(`GET /login` → 200). Détail complet : `docs/HANDOFF.md`.
+**État (failles 1 à 5) : corrigé, testé (794 tests unitaires/intégration +
+23 E2E passent, `tsc`/`eslint` propres, build de production réussi) et
+DÉPLOYÉ EN PRODUCTION** sur l'autorisation explicite de Bertrand ("déploie
+ce qui est prêt", 2026-12-24) — santé de production vérifiée après
+déploiement (`GET /login` → 200). Détail complet : `docs/HANDOFF.md`.
+
+**6. Révocation de session sous stratégie JWT — la plus significative de
+la nuit.** En vérifiant ce que révoque réellement `deleteOrganizationUser`
+(suite à la demande de Bertrand de pouvoir supprimer un utilisateur) :
+sous `session.strategy: "jwt"`, un jeton déjà émis reste valide par sa
+seule signature jusqu'à expiration naturelle (~30 jours par défaut, aucun
+`maxAge` explicite) — désactiver un compte, changer son rôle ou
+désactiver son MFA ne coupait donc pas l'accès d'une session déjà ouverte.
+`tx.session.deleteMany(...)` dans `deleteOrganizationUser` ne révoquait
+rien par lui-même (la table `Session` n'est jamais consultée sous cette
+stratégie). **Corrigé** : `lib/auth.ts` revérifie maintenant
+`isActive`/`deletedAt`/rôle/organisation/MFA contre la base toutes les 5
+minutes (configurable, 0 en test) ; un compte désactivé perd l'accès à ses
+pages/routes protégées dès la revérification suivante, testé en
+conditions réelles (nouveau test E2E : connexion, désactivation directe en
+base, vérification du rejet immédiat). A aussi fallu corriger une boucle
+de redirection infinie que ce changement provoquait entre le middleware
+(Edge, ne revérifie jamais la base) et le layout du tableau de bord : voir
+`app/api/auth/revoked-logout/route.ts`. Détail complet :
+`docs/SECURITY.md` §1.
+
+**État (faille 6) : corrigé et testé (794 tests + 24 E2E passent,
+`tsc`/`eslint` propres, build réussi), poussé sur la branche de
+développement — PAS ENCORE DÉPLOYÉ EN PRODUCTION.** Volontairement : ce
+correctif touche le mécanisme d'authentification central de toute
+l'application (utilisé par chaque route API et chaque page protégée) ;
+malgré une suite de tests qui passe intégralement, une revue par Bertrand
+avant mise en production est jugée justifiée vu l'ampleur de ce qui est
+modifié. Dis "oui, déploie" pour le mettre en production.
 
 ## DEC-10 (2026-12-23) — Exception scopée à la règle PRE-F16/Phase 7 : lecture IA des sources du parcours DATA
 
