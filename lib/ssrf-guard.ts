@@ -1,4 +1,6 @@
 import dns from "node:dns/promises";
+import http from "node:http";
+import https from "node:https";
 import { isIP } from "node:net";
 
 /**
@@ -50,16 +52,35 @@ function isPrivateOrReservedIp(ip: string): boolean {
   return true; // ni IPv4 ni IPv6 reconnu : refuser par prudence
 }
 
+// Un hôte IPv6 littéral dans une URL est entouré de crochets ("[::1]") :
+// à retirer avant toute validation (isIP) ou résolution DNS, sans quoi
+// ni l'une ni l'autre ne reconnaît l'adresse pour ce qu'elle est.
+function stripBrackets(hostname: string): string {
+  if (hostname.startsWith("[") && hostname.endsWith("]")) return hostname.slice(1, -1);
+  return hostname;
+}
+
 export interface UrlSafetyCheck {
   safe: boolean;
   reason?: string;
+  /**
+   * IP validée (littérale, ou choisie parmi les adresses résolues par DNS)
+   * à utiliser pour la connexion réelle. Portée par le résultat pour que
+   * `safeFetchUrl` ne refasse jamais de résolution DNS après coup : c'est
+   * cette seconde résolution implicite (un simple `fetch(url)`) qui ouvre
+   * la fenêtre de contournement par DNS rebinding — un nom d'hôte qui
+   * répond une IP publique à la vérification peut répondre une IP privée
+   * à la connexion réelle si le TTL est nul et le second lookup relancé.
+   */
+  resolvedIp?: string;
 }
 
 /**
  * Valide le schéma, le nom d'hôte et les adresses IP résolues d'une URL
  * avant toute tentative réelle de récupération. N'effectue aucune requête
- * HTTP — à appeler avant chaque tentative (y compris après une redirection)
- * pour éviter un contournement par DNS rebinding.
+ * HTTP — à appeler avant chaque tentative (y compris après une redirection).
+ * Le `resolvedIp` retourné doit être réutilisé tel quel pour la connexion :
+ * voir `safeFetchUrl`.
  */
 export async function checkUrlSafety(rawUrl: string): Promise<UrlSafetyCheck> {
   let parsed: URL;
@@ -73,7 +94,7 @@ export async function checkUrlSafety(rawUrl: string): Promise<UrlSafetyCheck> {
     return { safe: false, reason: "Seuls les liens http/https sont acceptés." };
   }
 
-  const hostname = parsed.hostname.toLowerCase();
+  const hostname = stripBrackets(parsed.hostname.toLowerCase());
   if (BLOCKED_HOSTNAMES.has(hostname)) {
     return { safe: false, reason: "Cette adresse n'est pas autorisée." };
   }
@@ -81,7 +102,7 @@ export async function checkUrlSafety(rawUrl: string): Promise<UrlSafetyCheck> {
   // Un hôte littéralement une IP : valider directement, sans résolution DNS.
   if (isIP(hostname)) {
     if (isPrivateOrReservedIp(hostname)) return { safe: false, reason: "Cette adresse n'est pas autorisée." };
-    return { safe: true };
+    return { safe: true, resolvedIp: hostname };
   }
 
   let addresses: string[];
@@ -95,7 +116,7 @@ export async function checkUrlSafety(rawUrl: string): Promise<UrlSafetyCheck> {
   if (addresses.some(isPrivateOrReservedIp)) {
     return { safe: false, reason: "Cette adresse pointe vers un réseau interne, non autorisée." };
   }
-  return { safe: true };
+  return { safe: true, resolvedIp: addresses[0] };
 }
 
 const MAX_REDIRECTS = 5;
@@ -113,48 +134,105 @@ export interface SafeFetchError {
   reason: string;
 }
 
+function headerValue(value: string | string[] | undefined): string | null {
+  if (Array.isArray(value)) return value[0] ?? null;
+  return value ?? null;
+}
+
+class ResponseTooLargeError extends Error {}
+
+/**
+ * Effectue la requête HTTP(S) réelle en se connectant directement à l'IP
+ * déjà validée par `checkUrlSafety` (`pinnedIp`), jamais au nom d'hôte —
+ * c'est ce qui ferme la fenêtre de DNS rebinding : `fetch(url)` laisserait
+ * le moteur HTTP résoudre le nom une seconde fois, après la vérification,
+ * et un DNS contrôlé par l'attaquant (TTL nul) peut répondre différemment
+ * la seconde fois. Le nom d'hôte d'origine est conservé dans l'en-tête
+ * `Host` et, en HTTPS, comme `servername` (SNI) : le certificat présenté
+ * est donc toujours vérifié contre le vrai nom, jamais contre l'IP.
+ */
+function requestPinned(
+  url: URL,
+  pinnedIp: string,
+  isLiteralIp: boolean,
+  signal: AbortSignal
+): Promise<{ statusCode: number; headers: http.IncomingHttpHeaders; body: Buffer }> {
+  return new Promise((resolve, reject) => {
+    const isHttps = url.protocol === "https:";
+    const transport = isHttps ? https : http;
+    const options: https.RequestOptions = {
+      hostname: pinnedIp,
+      port: url.port ? Number(url.port) : isHttps ? 443 : 80,
+      path: `${url.pathname}${url.search}`,
+      method: "GET",
+      headers: { Host: url.host },
+      signal,
+      ...(isHttps && !isLiteralIp ? { servername: url.hostname } : {}),
+    };
+
+    const req = transport.request(options, (res) => {
+      const chunks: Buffer[] = [];
+      let total = 0;
+      res.on("data", (chunk: Buffer) => {
+        total += chunk.length;
+        if (total > MAX_RESPONSE_BYTES) {
+          req.destroy();
+          reject(new ResponseTooLargeError());
+          return;
+        }
+        chunks.push(chunk);
+      });
+      res.on("end", () => {
+        resolve({ statusCode: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks) });
+      });
+      res.on("error", reject);
+    });
+    req.on("error", reject);
+    req.end();
+  });
+}
+
 /**
  * Récupère une URL fournie par l'utilisateur en revalidant la sécurité à
- * chaque redirection (jamais de simple `fetch(url)` qui suivrait des
- * redirections vers un réseau interne sans second contrôle).
+ * chaque redirection, et en épinglant chaque connexion réelle sur l'IP
+ * déjà validée (voir `requestPinned`) pour empêcher tout contournement par
+ * DNS rebinding entre la vérification et la connexion.
  */
 export async function safeFetchUrl(rawUrl: string): Promise<SafeFetchResult | SafeFetchError> {
   let currentUrl = rawUrl;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     const check = await checkUrlSafety(currentUrl);
-    if (!check.safe) return { ok: false, reason: check.reason ?? "URL non autorisée." };
+    if (!check.safe || !check.resolvedIp) return { ok: false, reason: check.reason ?? "URL non autorisée." };
+
+    const parsedUrl = new URL(currentUrl);
+    const isLiteralIp = isIP(stripBrackets(parsedUrl.hostname)) !== 0;
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-    let res: Response;
+    let res: { statusCode: number; headers: http.IncomingHttpHeaders; body: Buffer };
     try {
-      res = await fetch(currentUrl, { redirect: "manual", signal: controller.signal });
-    } catch {
+      res = await requestPinned(parsedUrl, check.resolvedIp, isLiteralIp, controller.signal);
+    } catch (error) {
       clearTimeout(timeout);
+      if (error instanceof ResponseTooLargeError) {
+        return { ok: false, reason: "Contenu trop volumineux (20 Mo maximum)." };
+      }
       return { ok: false, reason: "Échec de la récupération du lien." };
     }
     clearTimeout(timeout);
 
-    if (res.status >= 300 && res.status < 400) {
-      const location = res.headers.get("location");
+    if (res.statusCode >= 300 && res.statusCode < 400) {
+      const location = headerValue(res.headers.location);
       if (!location) return { ok: false, reason: "Redirection sans destination." };
       currentUrl = new URL(location, currentUrl).toString();
       continue;
     }
 
-    if (!res.ok) return { ok: false, reason: `Le lien a répondu avec le statut ${res.status}.` };
-
-    const contentLength = res.headers.get("content-length");
-    if (contentLength && Number(contentLength) > MAX_RESPONSE_BYTES) {
-      return { ok: false, reason: "Contenu trop volumineux (15 Mo maximum)." };
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      return { ok: false, reason: `Le lien a répondu avec le statut ${res.statusCode}.` };
     }
 
-    const buf = await res.arrayBuffer();
-    if (buf.byteLength > MAX_RESPONSE_BYTES) {
-      return { ok: false, reason: "Contenu trop volumineux (15 Mo maximum)." };
-    }
-
-    return { ok: true, contentType: res.headers.get("content-type"), bytes: new Uint8Array(buf), finalUrl: currentUrl };
+    return { ok: true, contentType: headerValue(res.headers["content-type"]), bytes: new Uint8Array(res.body), finalUrl: currentUrl };
   }
   return { ok: false, reason: "Trop de redirections." };
 }

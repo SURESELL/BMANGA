@@ -263,6 +263,55 @@ build de production propre, `npm audit --omit=dev` : 0 vulnérabilité
 défaut d'un message générique a changé, jamais affiché aux utilisateurs
 puisque ce dépôt écrit toujours ses propres messages).
 
+## 3sexies. Garde-fou SSRF — fenêtre de DNS rebinding (parcours DATA)
+
+**Faille trouvée en construisant le garde-fou SSRF initial, corrigée le
+2026-12-24 sur demande explicite de Bertrand** ("corrige la faille SSRF
+restante") : `checkUrlSafety()` validait le nom d'hôte et l'IP résolue,
+mais la requête réelle qui suivait (`fetch(url)`) laissait le moteur
+HTTP refaire sa propre résolution DNS quelques instants plus tard — un
+attaquant contrôlant un DNS à TTL quasi nul pouvait répondre une IP
+publique au moment du contrôle puis une IP interne
+(`169.254.169.254`, etc.) au moment de la connexion réelle.
+
+**Corrigé** en épinglant la connexion réelle sur l'IP déjà validée,
+jamais sur le nom d'hôte : `checkUrlSafety()` retourne maintenant cette
+IP (`resolvedIp`), et `safeFetchUrl()` se connecte directement dessus
+via `node:http`/`node:https` (plus de `fetch()` global, qui ne permet
+pas de choisir l'adresse de connexion indépendamment du nom résolu).
+L'en-tête `Host` et, en HTTPS, le `servername` (SNI) restent fixés sur
+le vrai nom d'hôte d'origine — le certificat présenté est donc toujours
+vérifié contre le vrai nom, jamais contre l'IP littérale ; la technique
+est la même que `curl --resolve`. Chaque redirection revalide la
+sécurité et répète l'épinglage sur sa propre IP (comportement déjà
+existant, inchangé).
+
+**Bug secondaire trouvé et corrigé au passage** : une IP IPv6 littérale
+dans l'URL (`http://[::1]/`, crochets inclus dans `URL.hostname`) ne
+passait jamais par la validation de littéral — elle tombait dans la
+branche de résolution DNS, qui échouait sur ce texte invalide et
+renvoyait `safe: false` par accident (pour la mauvaise raison), pas
+parce que l'adresse privée était reconnue. `tests/unit/ssrf-guard.test.ts`
+le confirmait sans s'en rendre compte (le mock `dns.lookup` n'était
+jamais configuré pour ce cas, l'erreur venait de là). Corrigé en
+retirant les crochets avant `isIP()`/la résolution DNS ; nouveau test
+qui vérifie explicitement que `dns.lookup` n'est **pas** appelé pour un
+littéral IPv6.
+
+**Vérifié** : `tsc --noEmit`/`eslint` propres, 807/807 tests (dont 6
+nouveaux, avec mock de `node:http`/`node:https` prouvant que la
+connexion réelle cible l'IP épinglée et pas le nom d'hôte, que
+`Host`/`servername` restent sur le vrai nom, qu'une redirection vers un
+réseau interne est refusée, et que le plafond de taille coupe bien la
+connexion), 24/24 E2E, build propre. **Testé aussi en conditions
+réelles** (DNS + TLS + redirection HTTP→HTTPS véritables, contre
+`preuvia-360.vercel.app` — seul hôte externe accessible depuis cet
+environnement de développement) : résolution DNS réelle vers une IP
+publique, connexion épinglée réussie avec un vrai certificat TLS
+vérifié par SNI, redirection suivie correctement — ce que la session
+précédente n'avait pas pu vérifier en conditions réelles et avait
+noté comme blocage explicite.
+
 ## 4. Secrets
 
 - Aucun secret commité. `.env.example` et `.env.test.example` ne contiennent
@@ -378,23 +427,8 @@ Voir aussi `docs/STATUS.md`.
 6. Sauvegarde/restauration de la base : non testées dans cette session
    (voir `docs/RUNBOOKS.md` pour la procédure documentée mais non exercée
    en conditions réelles).
-7. **Garde-fou SSRF (`lib/ssrf-guard.ts`, parcours DATA) : protection
-   partielle contre le DNS rebinding.** `checkUrlSafety()` résout le nom
-   d'hôte et valide l'IP, mais le `fetch()` qui suit (première requête, pas
-   les redirections suivantes — celles-là sont revalidées à chaque saut)
-   effectue sa **propre** résolution DNS indépendante quelques instants
-   plus tard. Un attaquant contrôlant un serveur DNS à TTL quasi nul
-   pourrait théoriquement répondre une IP publique au moment du contrôle
-   puis une IP interne (`169.254.169.254`, etc.) au moment du `fetch()` réel
-   — fenêtre de course nécessitant un DNS malveillant et un minutage précis.
-   Risque réduit en pratique : l'action exige un compte authentifié avec la
-   permission `data.update` de l'organisation visée (pas un attaquant
-   anonyme), et les cas d'usage évidents (IP littérale, hôtes bloqués,
-   toute redirection) sont déjà bloqués sans course possible. Correctif
-   complet : épingler l'IP validée et forcer `fetch()` à s'y connecter
-   directement (Host/SNI toujours sur le nom d'hôte d'origine) plutôt que
-   de laisser une seconde résolution DNS implicite — nécessite un agent
-   HTTP personnalisé, non fait faute de pouvoir le tester en conditions
-   réelles (DNS rebinding) dans cet environnement.
+7. ~~Garde-fou SSRF (`lib/ssrf-guard.ts`) : protection partielle contre le
+   DNS rebinding.~~ **Fait** (2026-12-24, sur demande explicite de
+   Bertrand — voir §3sexies).
 8. ~~`npm audit` signale `zod` en faille haute.~~ **Fait** (2026-12-24,
    sur demande explicite de Bertrand) : voir §3quinquies.
