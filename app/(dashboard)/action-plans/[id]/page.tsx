@@ -42,6 +42,7 @@ export default function ActionPlanDetailPage() {
   const [updating, setUpdating] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editNotes, setEditNotes] = useState("");
+  const [error, setError] = useState("");
 
   useEffect(() => {
     fetch(`/api/action-plans/${id}`)
@@ -52,29 +53,35 @@ export default function ActionPlanDetailPage() {
 
   async function updateStatus(status: string) {
     setUpdating(true);
+    setError("");
     const res = await fetch(`/api/action-plans/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status }),
     });
+    const data = await res.json();
     if (res.ok) {
-      const updated = await res.json();
-      setAp((prev) => prev ? { ...prev, ...updated } : updated);
+      setAp((prev) => prev ? { ...prev, ...data } : data);
+    } else {
+      setError(data.error ?? "Erreur lors de la mise à jour du statut.");
     }
     setUpdating(false);
   }
 
   async function saveNotes() {
     setUpdating(true);
+    setError("");
     const res = await fetch(`/api/action-plans/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ notes: editNotes }),
     });
+    const data = await res.json();
     if (res.ok) {
-      const updated = await res.json();
-      setAp((prev) => prev ? { ...prev, notes: updated.notes } : updated);
+      setAp((prev) => prev ? { ...prev, notes: data.notes } : data);
       setEditing(false);
+    } else {
+      setError(data.error ?? "Erreur lors de l'enregistrement des notes.");
     }
     setUpdating(false);
   }
@@ -88,6 +95,10 @@ export default function ActionPlanDetailPage() {
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
+      {error && (
+        <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{error}</div>
+      )}
+
       {/* Breadcrumb */}
       <div>
         <div className="flex items-center gap-2 text-sm text-gray-500 mb-2">

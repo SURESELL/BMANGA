@@ -31,6 +31,7 @@ export default function DocumentDetailPage() {
   const [updating, setUpdating] = useState(false);
   const [revising, setRevising] = useState(false);
   const [reviseError, setReviseError] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
 
   useEffect(() => {
     fetch(`/api/documents/${id}`)
@@ -41,14 +42,17 @@ export default function DocumentDetailPage() {
 
   async function updateStatus(status: string) {
     setUpdating(true);
+    setStatusError(null);
     const res = await fetch(`/api/documents/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status }),
     });
+    const data = await res.json();
     if (res.ok) {
-      const updated = await res.json();
-      setDoc((prev) => prev ? { ...prev, ...updated } : updated);
+      setDoc((prev) => prev ? { ...prev, ...data } : data);
+    } else {
+      setStatusError(data.error ?? "Erreur lors de la mise à jour du statut.");
     }
     setUpdating(false);
   }
@@ -75,6 +79,10 @@ export default function DocumentDetailPage() {
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
+      {statusError && (
+        <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{statusError}</div>
+      )}
+
       <div>
         <div className="flex items-center gap-2 text-sm text-gray-500 mb-2">
           <Link href="/documents" className="hover:underline">Documents</Link>

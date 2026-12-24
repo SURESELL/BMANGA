@@ -387,6 +387,17 @@ menés à bien :
   build propre. **DÉPLOYÉ EN PRODUCTION** le 2026-12-24 (même
   autorisation).
 
+- **Échecs silencieux sur deux pages de détail** : `updateStatus` dans
+  `action-plans/[id]/page.tsx` et `documents/[id]/page.tsx` ignorait
+  totalement une réponse HTTP en erreur (permission refusée, validation
+  échouée...) — le bouton de changement de statut ne faisait simplement
+  rien, sans aucun message, laissant l'utilisateur sans explication.
+  Trouvé en comparant avec le même type de fonction dans
+  `non-conformities/[id]/page.tsx`, qui elle gère déjà correctement
+  l'erreur — repris ce même motif (état d'erreur + bandeau rouge) sur
+  les deux pages concernées. 813 tests + 24 E2E passent, build propre.
+  **DÉPLOYÉ EN PRODUCTION** le 2026-12-24 (même autorisation).
+
 ## DEC-10 (2026-12-23) — Exception scopée à la règle PRE-F16/Phase 7 : lecture IA des sources du parcours DATA
 
 **Contexte.** Le parcours DATA (P0, voir plus bas) ne gérait jusqu'ici
