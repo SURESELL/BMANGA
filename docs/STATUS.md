@@ -415,7 +415,11 @@ menés à bien :
   pas activée). Vérifié que ce commit précis fait bien repasser CI au
   vert avant de le pousser (voir ci-dessous) — c'est la seule façon de
   vraiment savoir, la CI GitHub Actions ne peut pas être exécutée
-  localement à l'identique.
+  localement à l'identique. **Confirmé après coup directement sur
+  GitHub Actions** : le job "verify" du commit `8d5e427` (celui qui
+  porte ce correctif) est passé à `success` — la CI est de nouveau
+  réellement verte depuis au moins cette nuit, probablement pour la
+  première fois depuis DEC-10.
 
   **Second constat, non corrigé** : le check "Vercel Security Review"
   échoue aussi, depuis au moins aussi longtemps (déjà rouge sur un
