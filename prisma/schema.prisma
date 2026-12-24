@@ -340,6 +340,7 @@ model Site {
   safetyObservations   SafetyObservation[]
   chemicalProducts     ChemicalProduct[]
 
+  @@index([organizationId])
   @@map("sites")
 }
 
@@ -359,6 +360,7 @@ model WorkUnit {
   risks        Risk[]
   duerps       DUERP[]      @relation("DUERPWorkUnits")
 
+  @@index([organizationId])
   @@map("work_units")
 }
 
@@ -489,6 +491,7 @@ model User {
   riskMeasuresVerified        RiskMeasure[]         @relation("RiskMeasureEfficacyVerifiedBy")
   riskMeasuresNaDecided       RiskMeasure[]         @relation("RiskMeasureNaDecidedBy")
 
+  @@index([organizationId])
   @@map("users")
 }
 
@@ -703,6 +706,7 @@ model Risk {
   measures     RiskMeasure[]
   duerps       DUERP[]       @relation("DUERPRisks")
 
+  @@index([organizationId])
   @@map("risks")
 }
 
@@ -788,6 +792,7 @@ model DUERP {
   previousVersion DUERP?       @relation("DUERPRevisions", fields: [previousVersionId], references: [id])
   revisions       DUERP[]      @relation("DUERPRevisions")
 
+  @@index([organizationId])
   @@map("duerps")
 }
 
@@ -823,6 +828,7 @@ model ActionPlan {
   riskMeasure  RiskMeasure?
   evidences    Evidence[]
 
+  @@index([organizationId])
   @@map("action_plans")
 }
 
@@ -860,6 +866,7 @@ model Incident {
   investigations            Investigation[]
   escalatedFromObservations SafetyObservation[]
 
+  @@index([organizationId])
   @@map("incidents")
 }
 
@@ -905,6 +912,7 @@ model Investigation {
   organization     Organization @relation(fields: [organizationId], references: [id])
   leadInvestigator User?        @relation("InvestigationLead", fields: [leadInvestigatorId], references: [id])
 
+  @@index([organizationId])
   @@map("investigations")
 }
 
@@ -956,6 +964,7 @@ model ProcessingActivity {
   aipd            DataProtectionImpactAssessment?
   consentVersions ConsentVersion[]
 
+  @@index([organizationId])
   @@map("processing_activities")
 }
 
@@ -1075,6 +1084,7 @@ model SafetyObservation {
   reviewedBy        User?        @relation("SafetyObservationReviewer", fields: [reviewedById], references: [id])
   escalatedIncident Incident?    @relation(fields: [escalatedIncidentId], references: [id])
 
+  @@index([organizationId])
   @@map("safety_observations")
 }
 
@@ -1119,6 +1129,7 @@ model ChemicalProduct {
   exposureAssessments ExposureAssessment[]
   substitutionReviews SubstitutionReview[]
 
+  @@index([organizationId])
   @@map("chemical_products")
 }
 
@@ -1230,6 +1241,7 @@ model EPIItem {
   site         Site?        @relation(fields: [siteId], references: [id])
   evidences    Evidence[]
 
+  @@index([organizationId])
   @@map("epi_items")
 }
 
@@ -1253,6 +1265,7 @@ model PeriodicVerification {
   site         Site?        @relation(fields: [siteId], references: [id])
   evidences    Evidence[]
 
+  @@index([organizationId])
   @@map("periodic_verifications")
 }
 
@@ -1278,6 +1291,7 @@ model ExternalCompany {
   preventionPlans PreventionPlan[]
   workPermits     WorkPermit[]
 
+  @@index([organizationId])
   @@map("external_companies")
 }
 
@@ -1302,6 +1316,7 @@ model PreventionPlan {
   externalCompany ExternalCompany @relation(fields: [externalCompanyId], references: [id])
   site            Site?           @relation(fields: [siteId], references: [id])
 
+  @@index([organizationId])
   @@map("prevention_plans")
 }
 
@@ -1331,6 +1346,7 @@ model WorkPermit {
   externalCompany ExternalCompany? @relation(fields: [externalCompanyId], references: [id])
   site            Site?            @relation(fields: [siteId], references: [id])
 
+  @@index([organizationId])
   @@map("work_permits")
 }
 
@@ -1353,6 +1369,7 @@ model JobRiskSheet {
   organization Organization @relation(fields: [organizationId], references: [id])
   site         Site?        @relation(fields: [siteId], references: [id])
 
+  @@index([organizationId])
   @@map("job_risk_sheets")
 }
 
@@ -1383,6 +1400,7 @@ model Skill {
   jobRequirements JobRequirement[]
   workerSkills    WorkerSkill[]
 
+  @@index([organizationId])
   @@map("skills")
 }
 
@@ -1423,6 +1441,7 @@ model WorkerSkill {
   creator      User         @relation("WorkerSkillCreator", fields: [createdBy], references: [id])
   validator    User?        @relation("WorkerSkillValidator", fields: [validatedBy], references: [id])
 
+  @@index([organizationId])
   @@map("worker_skills")
 }
 
@@ -1511,6 +1530,7 @@ model ReportSchedule {
 
   organization Organization @relation(fields: [organizationId], references: [id])
 
+  @@index([organizationId])
   @@map("report_schedules")
 }
 
@@ -1536,6 +1556,7 @@ model SafetyCommunication {
   organization Organization @relation(fields: [organizationId], references: [id])
   site         Site?        @relation(fields: [siteId], references: [id])
 
+  @@index([organizationId])
   @@map("safety_communications")
 }
 
@@ -1570,6 +1591,7 @@ model TrainingCourse {
   sessions     TrainingSession[]
   enrollments  TrainingEnrollment[]
 
+  @@index([organizationId])
   @@map("training_courses")
 }
 
@@ -1616,6 +1638,7 @@ model TrainingSession {
   enrollments      TrainingEnrollment[]
   attendanceSheets AttendanceSheet[]
 
+  @@index([organizationId])
   @@map("training_sessions")
 }
 
@@ -1802,6 +1825,7 @@ model QualiopiEvidence {
 
   indicator QualiopiIndicator @relation(fields: [indicatorId], references: [id])
 
+  @@index([organizationId])
   @@map("qualiopi_evidences")
 }
 
@@ -1846,6 +1870,7 @@ model Audit {
   actionPlans     ActionPlan[]
   evidences       Evidence[]
 
+  @@index([organizationId])
   @@map("audits")
 }
 
@@ -1869,6 +1894,7 @@ model AuditProgram {
   organization Organization @relation(fields: [organizationId], references: [id])
   audits       Audit[]
 
+  @@index([organizationId])
   @@map("audit_programs")
 }
 
@@ -1929,6 +1955,7 @@ model NonConformity {
   capaActions           CapaAction[]
   effectivenessReviewer User?        @relation("NCEffectivenessReviewer", fields: [effectivenessReviewedBy], references: [id])
 
+  @@index([organizationId])
   @@map("non_conformities")
 }
 
@@ -1969,6 +1996,7 @@ model HACCPPlan {
   ccps         CCP[]
   prpos        PRPo[]
 
+  @@index([organizationId])
   @@map("haccp_plans")
 }
 
@@ -2024,6 +2052,7 @@ model EnvironmentalAspect {
 
   organization Organization @relation(fields: [organizationId], references: [id])
 
+  @@index([organizationId])
   @@map("environmental_aspects")
 }
 
@@ -2043,6 +2072,7 @@ model ICPEItem {
 
   organization Organization @relation(fields: [organizationId], references: [id])
 
+  @@index([organizationId])
   @@map("icpe_items")
 }
 
@@ -2062,6 +2092,7 @@ model TMDItem {
 
   organization Organization @relation(fields: [organizationId], references: [id])
 
+  @@index([organizationId])
   @@map("tmd_items")
 }
 
@@ -2084,6 +2115,7 @@ model ESGIndicator {
 
   organization Organization @relation(fields: [organizationId], references: [id])
 
+  @@index([organizationId])
   @@map("esg_indicators")
 }
 
@@ -2109,6 +2141,7 @@ model Regulation {
 
   organization Organization? @relation(fields: [organizationId], references: [id])
 
+  @@index([organizationId])
   @@map("regulations")
 }
 
@@ -2133,6 +2166,7 @@ model Obligation {
   regulation Regulation @relation(fields: [regulationId], references: [id])
   evidences  Evidence[]
 
+  @@index([organizationId])
   @@map("obligations")
 }
 
@@ -2234,6 +2268,7 @@ model DataExtract {
   source       DataSource        @relation(fields: [sourceId], references: [id])
   propositions DataProposition[]
 
+  @@index([organizationId])
   @@map("data_extracts")
 }
 
@@ -2261,6 +2296,7 @@ model DataProposition {
   organization Organization @relation(fields: [organizationId], references: [id])
   extract      DataExtract? @relation(fields: [extractId], references: [id])
 
+  @@index([organizationId])
   @@map("data_propositions")
 }
 
@@ -2298,6 +2334,7 @@ model Document {
 
   organization Organization @relation(fields: [organizationId], references: [id])
 
+  @@index([organizationId])
   @@map("documents")
 }
 
@@ -2334,6 +2371,7 @@ model Evidence {
 
   createdAt DateTime @default(now())
 
+  @@index([organizationId])
   @@map("evidences")
 }
 
@@ -2365,6 +2403,7 @@ model Subscription {
 
   organization Organization @relation(fields: [organizationId], references: [id])
 
+  @@index([organizationId])
   @@map("subscriptions")
 }
 
@@ -2382,6 +2421,7 @@ model WebhookEvent {
   createdAt      DateTime  @default(now())
 
   @@index([type])
+  @@index([organizationId])
   @@map("webhook_events")
 }
 
@@ -2403,6 +2443,7 @@ model Invoice {
 
   organization Organization @relation(fields: [organizationId], references: [id])
 
+  @@index([organizationId])
   @@map("invoices")
 }
 
@@ -2425,6 +2466,7 @@ model Notification {
   user         User?         @relation(fields: [userId], references: [id])
 
   @@index([userId, createdAt])
+  @@index([organizationId])
   @@map("notifications")
 }
 
@@ -2443,6 +2485,7 @@ model AuditLog {
   organization Organization? @relation(fields: [organizationId], references: [id])
   user         User?         @relation("UserAuditLogs", fields: [userId], references: [id])
 
+  @@index([organizationId])
   @@map("audit_logs")
 }
 
@@ -2459,5 +2502,6 @@ model SupportTicket {
 
   organization Organization? @relation(fields: [organizationId], references: [id])
 
+  @@index([organizationId])
   @@map("support_tickets")
 }

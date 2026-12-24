@@ -1,16 +1,41 @@
 # HANDOFF.md — reprise de session
 
-## ⚠️ ACTION REQUISE À TON RETOUR — Migration Neon en attente (index Notification)
+## ⚠️ ACTION REQUISE À TON RETOUR — 2 migrations Neon en attente (index uniquement, rien de bloquant)
 
-Le centre de notifications construit cette nuit ajoute un index
-(`@@index([userId, createdAt])`) sur la table `notifications`, nécessaire
-puisque les nouvelles routes l'interrogent désormais par utilisateur.
-Migration préparée et testée en local
-(`prisma/migrations/20261224164315_notification_user_index/migration.sql`
-— une seule instruction `CREATE INDEX`, sans risque, non bloquante),
-**jamais appliquée à Neon production**. À exécuter toi-même dans
-l'éditeur SQL Neon avant que je déploie ce chantier, comme pour les
-migrations précédentes.
+Sur ton autorisation explicite ("continue sans me demander et une fois
+l'audit fini, déploie tout"), tout le code de cette nuit est déjà
+**déployé en production** (centre de notifications, suppression de
+`/users`, pages d'erreur, correctif Qualiopi). Ces deux migrations sont
+des ajouts d'index purs — aucune n'est bloquante, l'application
+fonctionne normalement sans elles, juste un peu moins vite sur les
+requêtes concernées à mesure que les tables grossissent. À exécuter
+toi-même dans l'éditeur SQL Neon quand tu veux (je n'exécute jamais de
+SQL d'écriture sur la base de production moi-même) :
+
+1. **Index `notifications(userId, createdAt)`**
+   (`prisma/migrations/20261224164315_notification_user_index/migration.sql`)
+   — une seule instruction, sans risque.
+
+2. **Index `organizationId` sur 44 tables**
+   (`prisma/migrations/20261224175508_add_organization_id_indexes/migration.sql`)
+   — 43 instructions `CREATE INDEX`. Trouvaille plus large : un audit
+   mécanique de tout le schéma a montré que la quasi-totalité des tables
+   n'avaient **aucun index sur `organizationId`**, alors que c'est le
+   filtre le plus systématique de toute l'app (cloisonnement
+   multi-organisation). Détail complet dans `docs/STATUS.md`. C'est la
+   plus grosse migration préparée jusqu'ici dans ce projet — purement
+   additive et sans risque de correction (vérifié : build + 813 tests +
+   24 E2E inchangés après application en local), mais par prudence vu sa
+   taille : si une des 44 tables contient déjà beaucoup de lignes en
+   production, chaque `CREATE INDEX` verrouille brièvement les écritures
+   sur CETTE table le temps de la construire (lecture jamais bloquée).
+   Avec le volume actuel de PREUVIA 360, ça devrait être quasi instantané
+   partout — mais si tu veux être rassuré avant de lancer, tu peux
+   exécuter les 43 lignes une par une plutôt que tout le fichier d'un
+   coup, ou me demander de les reformuler en `CREATE INDEX CONCURRENTLY`
+   (impossible à l'intérieur d'une transaction, donc à exécuter chacune
+   séparément dans l'éditeur Neon — dis-le-moi si tu préfères cette
+   version, je la prépare).
 
 ## 🔵 À DÉCIDER — Bouton "Partager" un certificat sans page de vérification publique (pas touché, besoin de ton choix)
 

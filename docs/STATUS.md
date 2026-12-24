@@ -249,6 +249,39 @@ nécessite pas sa validation. Deux chantiers menés à bien jusqu'ici :
   **jamais appliquée à Neon production**, à exécuter par Bertrand comme
   les migrations précédentes du même chantier.
 
+- **Absence quasi généralisée d'index sur `organizationId`** : audit
+  mécanique de tout `prisma/schema.prisma` (chaque modèle avec un champ
+  `organizationId`, recherche d'un `@@index`/`@@unique` le couvrant en
+  première position) — **44 modèles sur l'ensemble du schéma n'avaient
+  aucun index sur ce champ**, alors que c'est, de loin, le filtre le plus
+  systématique de toute l'application (cloisonnement multi-organisation :
+  quasiment toutes les requêtes `findMany`/`findFirst` de chaque page du
+  tableau de bord filtrent par `organizationId`). Explique pourquoi
+  seule une minorité de modèles (ceux ajoutés plus récemment, voir les
+  index déjà présents sur `RiskMeasure`, `PeriodicVerification`, etc.)
+  avaient déjà ce filet. Ajout de `@@index([organizationId])` aux 44
+  modèles concernés (`Site`, `WorkUnit`, `User`, `Risk`, `DUERP`,
+  `ActionPlan`, `Incident`, `Investigation`, `ProcessingActivity`,
+  `SafetyObservation`, `ChemicalProduct`, `EPIItem`,
+  `PeriodicVerification`, `ExternalCompany`, `PreventionPlan`,
+  `WorkPermit`, `JobRiskSheet`, `Skill`, `WorkerSkill`, `ReportSchedule`,
+  `SafetyCommunication`, `TrainingCourse`, `TrainingSession`,
+  `QualiopiEvidence`, `Audit`, `AuditProgram`, `NonConformity`,
+  `HACCPPlan`, `EnvironmentalAspect`, `ICPEItem`, `TMDItem`,
+  `ESGIndicator`, `Regulation`, `Obligation`, `DataExtract`,
+  `DataProposition`, `Document`, `Evidence`, `Subscription`,
+  `WebhookEvent`, `Invoice`, `Notification`, `AuditLog`,
+  `SupportTicket`). Migration préparée localement
+  (`prisma/migrations/20261224175508_add_organization_id_indexes/`,
+  43 instructions `CREATE INDEX`, purement additive — aucune colonne
+  modifiée, aucun comportement applicatif changé, `tsc`/813 tests/24 E2E/
+  build tous inchangés après application en local). **Jamais appliquée à
+  Neon production** — contrairement au code applicatif (qui ne dépend
+  d'aucun de ces index pour fonctionner correctement, seulement pour sa
+  performance), c'est une migration de schéma et reste donc réservée à
+  Bertrand. Vu sa taille inhabituelle (43 tables), détail et
+  recommandations dans `docs/HANDOFF.md`.
+
 - **Sweep complémentaire (sous-agent dédié)** des ~96 pages du tableau de
   bord restantes, à la recherche des mêmes classes de défauts que
   ci-dessus. Deux trouvailles :
