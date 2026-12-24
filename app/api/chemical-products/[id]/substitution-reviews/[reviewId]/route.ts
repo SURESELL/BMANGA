@@ -32,7 +32,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const body = await req.json().catch(() => null);
   const parsed = UpdateSubstitutionReviewSchema.safeParse(body);
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: "Données invalides", details: parsed.error.flatten() }, { status: 400 });
 
   // Conclure à SUBSTITUTED est une décision de prévention engageante :
   // réservée au même rôle que le passage du produit au statut SUBSTITUTED.

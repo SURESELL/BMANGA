@@ -70,7 +70,7 @@ export default function QualiopiEvidenceNewPage() {
 
       if (!res.ok) {
         const data = await res.json();
-        setError(data.error?.message ?? JSON.stringify(data.error) ?? "Erreur");
+        setError(data.error?.message ?? data.error ?? "Erreur");
       } else {
         router.back();
         router.refresh();

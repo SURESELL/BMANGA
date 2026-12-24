@@ -74,7 +74,7 @@ export default function TMDNewPage() {
 
       if (!res.ok) {
         const data = await res.json();
-        setError(data.error?.message ?? JSON.stringify(data.error) ?? "Erreur lors de la création");
+        setError(data.error?.message ?? data.error ?? "Erreur lors de la création");
       } else {
         router.push("/environment");
         router.refresh();

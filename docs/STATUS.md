@@ -449,6 +449,41 @@ menés à bien :
   confirmé non-trouvé, rien à corriger. 813 tests + 24 E2E passent, build
   propre.
 
+- **Trouvaille la plus sérieuse de la nuit : 55 routes API pouvaient planter
+  silencieusement n'importe quel formulaire au premier champ rejeté
+  seulement côté serveur.** Repérée en creusant le motif `JSON.stringify`
+  trouvé dans 3 pages (`environment/tmd/new`, `qualiopi/.../evidence/new`,
+  `documents/new`) — ce `JSON.stringify` était lui-même un indice qu'un
+  développeur précédent avait déjà rencontré le problème et contourné le
+  symptôme au lieu de la cause. En creusant : `parsed.error.flatten()` (la
+  sortie de validation Zod) est un **objet** (`{fieldErrors, formErrors}`),
+  pas une chaîne. 55 routes le renvoyaient directement comme `error` —
+  `return NextResponse.json({ error: parsed.error.flatten() }, ...)` — au
+  lieu du motif déjà correct utilisé ailleurs dans la même app (18 routes,
+  dont `/api/external-companies`) : `{ error: "Données invalides", details:
+  parsed.error.flatten() }`. Côté front, le motif établi et correct (utilisé
+  par `skills/new`, `safety-observations/new`, `external-companies/new`,
+  etc.) est `setError(data.error?.message ?? data.error ?? "...")` — qui
+  suppose que `data.error` est une chaîne. Avec les 55 routes fautives,
+  `data.error` était un objet, et `{error}` rendu tel quel dans le JSX
+  provoque un plantage React (« Objects are not valid as a React child »).
+  **Prouvé en conditions réelles**, pas juste déduit : requête API directe
+  avec une donnée qui échoue uniquement à la validation serveur (ex.
+  `POST /api/skills` avec `name: ""`, aucun contrôle HTML5 ne bloque un
+  champ vide côté client sur ce formulaire) → confirmé que `error` était
+  bien l'objet brut avant correction. Le déclencheur réel le plus probable
+  en production : un écart entre une contrainte serveur (regex SIRET,
+  longueur, format date...) et ce que le HTML du formulaire valide déjà
+  côté client — rare, mais pas improbable sur 55 routes, et le résultat
+  aurait été un écran blanc incompréhensible plutôt qu'un message clair.
+  Corrigé mécaniquement : script Python remplaçant exactement le même
+  motif dans les 58 fichiers concernés (55 routes, certaines avec 2
+  gestionnaires) + nettoyage des 3 `JSON.stringify` désormais inutiles,
+  remplacés par le motif standard. 813 tests + 24 E2E passent, build
+  propre ; vérifié avec un test Playwright jetable (requête API directe)
+  que la réponse est bien `{ error: "Données invalides", details: {...} }`
+  avant suppression du test.
+
   Suite de la même recherche sur toute l'app
   (`if (res.ok) {...}` sans `else`) : un troisième cas réel trouvé dans
   `training/[id]/sessions/[sessionId]/page.tsx` (inscription et

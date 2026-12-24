@@ -43,7 +43,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   const body = await req.json();
   const parsed = EnrollSchema.safeParse(body);
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: "Données invalides", details: parsed.error.flatten() }, { status: 400 });
 
   const existing = await db.trainingEnrollment.findFirst({
     where: { sessionId, userId: parsed.data.learnerId },
@@ -76,7 +76,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const { id, sessionId } = await params;
   const body = await req.json();
   const parsed = UpdateStatusSchema.safeParse(body);
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: "Données invalides", details: parsed.error.flatten() }, { status: 400 });
 
   const { enrollmentId, status } = parsed.data;
 
