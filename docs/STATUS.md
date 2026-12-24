@@ -1,14 +1,68 @@
 # STATUS.md — PREUVIA DUERP
 
-Dernière mise à jour : 2026-12-23 (DEC-10 : exception scopée à la règle
-PRE-F16/Phase 7 pour la lecture IA des sources du parcours DATA — voir
-§DEC-10 ci-dessous ; les chantiers intermédiaires entre le 2026-12-19 et
-cette date sont résumés dans la section "Rattrapage de la documentation"
-qui suit DEC-10 : parcours DATA P0, module Chemical, suppression
-d'utilisateur, portail consultant (tranche P0 droits et non-régression),
-installation des skills/agents V3.1, plus deux chantiers construits mais
-pas encore déployés (revue des mesures en trois états, relance de fin de
-mandat) ; les sections antérieures restent en dessous pour l'historique).
+Dernière mise à jour : 2026-12-24 (audit de sécurité nocturne — voir
+§Audit de sécurité ci-dessous, juste en dessous de cette note ; avant ça,
+DEC-10 : exception scopée à la règle PRE-F16/Phase 7 pour la lecture IA
+des sources du parcours DATA — voir §DEC-10 ; les chantiers intermédiaires
+entre le 2026-12-19 et le 2026-12-23 sont résumés dans la section
+"Rattrapage de la documentation" qui suit DEC-10 : parcours DATA P0,
+module Chemical, suppression d'utilisateur, portail consultant (tranche P0
+droits et non-régression), installation des skills/agents V3.1, plus deux
+chantiers construits mais pas encore déployés (revue des mesures en trois
+états, relance de fin de mandat) ; les sections antérieures restent en
+dessous pour l'historique).
+
+## Audit de sécurité nocturne (2026-12-24, pendant l'absence de Bertrand)
+
+Pendant la nuit, sur instruction explicite de continuer sans attendre de
+retour ("continue toute la nuit sans moi"), deux balayages systématiques
+et bornés du dépôt (jamais de nouveau module, jamais de déploiement sans
+autorisation explicite) :
+
+**1. Contrôles de rôle manquants sur les routes de mutation** (reprise de
+l'audit déjà en cours avant la nuit — voir le détail dans `docs/HANDOFF.md`
+pour le détail des 3 corrections : `regulation`, `billing/portal`,
+`organizations/me`).
+
+**2. Cloisonnement inter-organisations sur les routes utilisant un
+identifiant fourni par l'appelant.** Méthode : repérer, par un script,
+chaque `findUnique`/`findFirst` sur un `id` d'URL dans `app/api` (29 puis
+51 occurrences), vérifier une par une si l'organisation propriétaire est
+contrôlée avant de servir/modifier la ressource. Trois failles réelles
+trouvées et corrigées :
+- `GET /api/quiz/[id]` et `POST /api/quiz/[id]/attempt` : aucun filtre
+  d'organisation (le quiz n'a pas d'`organizationId` direct, porté par
+  module → formation) — n'importe quel compte pouvait lire ou soumettre le
+  quiz d'une autre organisation.
+- `POST /api/training/[id]/enroll` : même défaut, pour l'inscription à une
+  formation confidentielle d'une autre organisation.
+
+**3. Bug indépendant, bien plus grave en pratique, trouvé en écrivant les
+tests de régression ci-dessus contre une vraie base** (jamais détecté par
+les tests unitaires, qui n'appellent ces routes qu'avec un client Prisma
+simulé) : `GET /api/quiz/[id]` et `POST /api/quiz/[id]/attempt`
+combinaient tous les deux `include` et `select` sur la relation
+`questions`, une combinaison que Prisma rejette. **Tout quiz contenant au
+moins une question faisait donc planter ces deux routes en production
+(erreur 500)** — autrement dit, avant cette nuit, personne n'a
+probablement jamais pu ouvrir ni soumettre un vrai quiz. Un script dédié a
+balayé tout le dépôt pour cet anti-motif Prisma : aucune autre occurrence.
+
+**4. Première couverture E2E du passage d'un quiz**
+(`tests/e2e/quiz-player.spec.ts`) — c'est précisément l'absence de ce test
+qui avait laissé passer le bug ci-dessus sans être jamais détecté.
+
+Un second balayage (51 occurrences de `findMany` sur un modèle avec
+`organizationId`, scoping vérifié une par une) n'a trouvé aucune faille
+supplémentaire — toutes déjà correctement bornées par une vérification
+préalable ou un champ d'appartenance.
+
+**État : corrigé et testé (791 tests unitaires/intégration + 23 E2E
+passent, `tsc`/`eslint` propres, build de production réussi), poussé sur
+la branche de développement, PAS ENCORE DÉPLOYÉ** — en attente du retour
+de Bertrand et de son autorisation explicite ("oui, déploie"), conformément
+à la règle de ce projet qui ne pré-autorise jamais de déploiement en
+production. Détail complet et action requise : `docs/HANDOFF.md`.
 
 ## DEC-10 (2026-12-23) — Exception scopée à la règle PRE-F16/Phase 7 : lecture IA des sources du parcours DATA
 
