@@ -395,8 +395,15 @@ menés à bien :
   Trouvé en comparant avec le même type de fonction dans
   `non-conformities/[id]/page.tsx`, qui elle gère déjà correctement
   l'erreur — repris ce même motif (état d'erreur + bandeau rouge) sur
-  les deux pages concernées. 813 tests + 24 E2E passent, build propre.
-  **DÉPLOYÉ EN PRODUCTION** le 2026-12-24 (même autorisation).
+  les deux pages concernées. Suite de la même recherche sur toute l'app
+  (`if (res.ok) {...}` sans `else`) : un troisième cas réel trouvé dans
+  `training/[id]/sessions/[sessionId]/page.tsx` (inscription et
+  changement de statut d'un inscrit à une session), corrigé pareil ; les
+  deux autres candidats (`MeasureRow.tsx`, `MeasuresReview.tsx`) gèrent
+  déjà l'erreur correctement, juste avec un `else` sur une autre ligne
+  que celle recherchée — faux positifs confirmés par lecture. 813 tests
+  + 24 E2E passent, build propre. **DÉPLOYÉ EN PRODUCTION** le
+  2026-12-24 (même autorisation).
 
 ## DEC-10 (2026-12-23) — Exception scopée à la règle PRE-F16/Phase 7 : lecture IA des sources du parcours DATA
 

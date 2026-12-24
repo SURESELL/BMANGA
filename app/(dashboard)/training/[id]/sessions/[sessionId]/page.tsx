@@ -39,6 +39,7 @@ export default function TrainingSessionDetailPage() {
   const [orgUsers, setOrgUsers] = useState<Learner[]>([]);
   const [search, setSearch] = useState("");
   const [enrolling, setEnrolling] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     fetch(`/api/training/${id}/sessions/${sessionId}`)
@@ -56,30 +57,36 @@ export default function TrainingSessionDetailPage() {
 
   async function enroll(learnerId: string) {
     setEnrolling(true);
+    setError("");
     const res = await fetch(`/api/training/${id}/sessions/${sessionId}/enrollments`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ learnerId }),
     });
+    const data = await res.json();
     if (res.ok) {
-      const enrollment = await res.json();
-      setSess((prev) => prev ? { ...prev, enrollments: [...prev.enrollments, enrollment], _count: { enrollments: prev._count.enrollments + 1 } } : prev);
+      setSess((prev) => prev ? { ...prev, enrollments: [...prev.enrollments, data], _count: { enrollments: prev._count.enrollments + 1 } } : prev);
+    } else {
+      setError(data.error ?? "Erreur lors de l'inscription.");
     }
     setEnrolling(false);
   }
 
   async function updateEnrollmentStatus(enrollmentId: string, status: string) {
+    setError("");
     const res = await fetch(`/api/training/${id}/sessions/${sessionId}/enrollments`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ enrollmentId, status }),
     });
+    const data = await res.json();
     if (res.ok) {
-      const updated = await res.json();
       setSess((prev) => prev ? {
         ...prev,
-        enrollments: prev.enrollments.map((e) => e.id === enrollmentId ? updated : e),
+        enrollments: prev.enrollments.map((e) => e.id === enrollmentId ? data : e),
       } : prev);
+    } else {
+      setError(data.error ?? "Erreur lors de la mise à jour de l'inscription.");
     }
   }
 
@@ -98,6 +105,10 @@ export default function TrainingSessionDetailPage() {
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
+      {error && (
+        <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{error}</div>
+      )}
+
       <div>
         <div className="flex items-center gap-2 text-sm text-gray-500 mb-2">
           <Link href="/training" className="hover:underline">Formations</Link>
