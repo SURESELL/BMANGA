@@ -165,9 +165,9 @@ nécessite pas sa validation. Deux chantiers menés à bien jusqu'ici :
   nombre de clients du portefeuille, via `groupBy` Prisma. Nouveau test
   d'intégration dédié (`tests/integration/consultant-portfolio.test.ts`)
   prouvant l'absence de fuite entre clients. 808 tests + 24 E2E passent,
-  build propre. **Commité sur la branche de développement, pas encore
-  déployé** (changement non urgent, non sécuritaire — déploiement à
-  demander explicitement le moment venu).
+  build propre. **DÉPLOYÉ EN PRODUCTION** le 2026-12-24, sur
+  l'autorisation explicite de Bertrand ("continue sans me demander et
+  une fois l'audit fini, déploie tout") — santé vérifiée après coup.
 
 - **Centre de notifications réel** (remplace un bouton de cloche mort,
   sans `aria-label` ni `onClick`, affichant un point rouge "non lu"
@@ -187,8 +187,10 @@ nécessite pas sa validation. Deux chantiers menés à bien jusqu'ici :
   Vérifié visuellement dans un vrai navigateur (Playwright piloté
   manuellement) : état vide, état avec notification réelle, menu compte,
   navigation effective vers `/settings/profile`. 813 tests + 24 E2E
-  passent, build propre. **Commité sur la branche de développement, pas
-  encore déployé.**
+  passent, build propre. **DÉPLOYÉ EN PRODUCTION** le 2026-12-24 (même
+  autorisation que ci-dessus) — santé vérifiée : `GET /api/notifications`
+  sans session répond 401 (confirmant le nouveau code en place), pas de
+  régression constatée.
 
 - **Suppression d'une page "Utilisateurs" morte et dupliquée**
   (`app/(dashboard)/users/page.tsx`, liée depuis le menu "Général") : une
@@ -198,8 +200,8 @@ nécessite pas sa validation. Deux chantiers menés à bien jusqu'ici :
   `tests/e2e/skills-validation.spec.ts`). Aucune restriction de rôle ne
   distinguait les deux routes — simple doublon mort laissé par
   l'historique. Supprimée avec son entrée de menu ; build et 813 tests +
-  24 E2E toujours propres. **Commité sur la branche de développement, pas
-  encore déployé.**
+  24 E2E toujours propres. **DÉPLOYÉ EN PRODUCTION** le 2026-12-24 (même
+  autorisation).
 
 - **Filets de sécurité manquants : aucun `error.tsx`/`not-found.tsx`/
   `loading.tsx` nulle part dans tout le dépôt.** Avant ce chantier, la
@@ -221,8 +223,8 @@ nécessite pas sa validation. Deux chantiers menés à bien jusqu'ici :
   `"Page introuvable"` à la place (le comportement de sécurité vérifié,
   lui, est inchangé : l'accès reste bien bloqué). Vérifié visuellement
   dans un vrai navigateur (sidebar/en-tête intacts pendant l'état "page
-  introuvable"). 813 tests + 24 E2E passent, build propre. **Commité sur
-  la branche de développement, pas encore déployé.**
+  introuvable"). 813 tests + 24 E2E passent, build propre. **DÉPLOYÉ EN
+  PRODUCTION** le 2026-12-24 (même autorisation).
 
   **Tenté puis abandonné volontairement** : un `app/(dashboard)/loading.tsx`
   (spinner générique pendant le chargement d'une page) a d'abord semblé
@@ -267,8 +269,11 @@ nécessite pas sa validation. Deux chantiers menés à bien jusqu'ici :
   - Confirmé par le même sweep : aucune autre paire de routes dupliquées
     dans `sidebar.tsx` au-delà de `/users`/`/settings/users` déjà
     corrigée, et aucun autre badge/pourcentage figé trouvé.
-  813 tests + 24 E2E passent, build propre. **Commité sur la branche de
-  développement, pas encore déployé.**
+  813 tests + 24 E2E passent, build propre. **DÉPLOYÉ EN PRODUCTION**
+  le 2026-12-24 (même autorisation). L'index `Notification` reste lui
+  non appliqué à Neon (migration de schéma réservée à Bertrand, voir
+  ci-dessus) — sans impact fonctionnel, seulement une optimisation de
+  performance en attente.
 
 ## DEC-10 (2026-12-23) — Exception scopée à la règle PRE-F16/Phase 7 : lecture IA des sources du parcours DATA
 
