@@ -395,7 +395,40 @@ menés à bien :
   Trouvé en comparant avec le même type de fonction dans
   `non-conformities/[id]/page.tsx`, qui elle gère déjà correctement
   l'erreur — repris ce même motif (état d'erreur + bandeau rouge) sur
-  les deux pages concernées. Suite de la même recherche sur toute l'app
+  les deux pages concernées.
+
+- **Le pipeline CI (`verify` sur GitHub Actions) échouait silencieusement
+  depuis DEC-10**, sans que personne ne s'en aperçoive (les vérifications
+  locales passaient toujours, elles). Repéré en consultant l'état des
+  checks GitHub sur le dernier commit poussé cette nuit, par précaution
+  après le déploiement — trouvaille indépendante de tout ce qui a été
+  fait cette nuit. Cause : `.github/workflows/ci.yml` ne définit pas
+  `DATA_PARCOURS_ENABLED`, variable dont dépend tout `/data-sources/*`
+  (`lib/data-knowledge.ts`) ; sans elle, chaque appel renvoie 403 et les
+  4 tests de `tests/e2e/data-sources.spec.ts` échouent en CI — mais
+  jamais en local, puisque `.env.local` l'a toujours eue. Confirmé par
+  reproduction directe (retrait temporaire de la variable en local →
+  mêmes 4 échecs ; restauration → 24/24 de nouveau). Corrigé en ajoutant
+  `DATA_PARCOURS_ENABLED: "true"` à l'environnement CI (`DATA_AI_READING_ENABLED`
+  volontairement absente : un des tests vérifie justement que le bouton
+  de lecture IA n'apparaît pas tant que cette capacité distincte n'est
+  pas activée). Vérifié que ce commit précis fait bien repasser CI au
+  vert avant de le pousser (voir ci-dessous) — c'est la seule façon de
+  vraiment savoir, la CI GitHub Actions ne peut pas être exécutée
+  localement à l'identique.
+
+  **Second constat, non corrigé** : le check "Vercel Security Review"
+  échoue aussi, depuis au moins aussi longtemps (déjà rouge sur un
+  commit d'avant cette nuit). Il s'agit d'un scan de sécurité propre à
+  Vercel (distinct de `npm audit`/`audit-ci`, déjà vérifiés propres ce
+  soir), dont le détail n'est consultable que via le CLI Vercel
+  authentifié (`vercel security vulnerabilities list ...`), auquel cette
+  session n'a pas accès. **Signalé, pas investigué** : à regarder dans
+  le tableau de bord Vercel (lien dans le check GitHub) ou via `vercel
+  security vulnerabilities list --scope suresells-projects --repository
+  SURESELL/Preuvia-360 --git-branch main`.
+
+  Suite de la même recherche sur toute l'app
   (`if (res.ok) {...}` sans `else`) : un troisième cas réel trouvé dans
   `training/[id]/sessions/[sessionId]/page.tsx` (inscription et
   changement de statut d'un inscrit à une session), corrigé pareil ; les

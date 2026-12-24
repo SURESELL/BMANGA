@@ -37,6 +37,21 @@ SQL d'écriture sur la base de production moi-même) :
    séparément dans l'éditeur Neon — dis-le-moi si tu préfères cette
    version, je la prépare).
 
+## 🔵 À DÉCIDER — Check GitHub "Vercel Security Review" en échec (pas investigué, besoin de ton accès Vercel)
+
+En vérifiant l'état des checks GitHub après un des déploiements de cette
+nuit, j'ai remarqué que "Vercel Security Review" échoue (et ce depuis au
+moins avant cette nuit — pas une régression de mes changements). C'est
+un scan de sécurité propre à Vercel, distinct de `npm audit`/`audit-ci`
+(ceux-là, vérifiés propres ce soir). Son détail n'est consultable que
+via le tableau de bord Vercel ou le CLI Vercel authentifié avec ton
+compte — cette session n'y a pas accès. Peux-tu jeter un œil à
+https://vercel.com/suresells-projects/preuvia-360/security/vulnerabilities?branch=main
+(lien donné par le check lui-même) ou lancer `vercel security
+vulnerabilities list --scope suresells-projects --repository
+SURESELL/Preuvia-360 --git-branch main` ? Je corrigerai volontiers une
+fois qu'on sait ce qu'il signale.
+
 ## 🔵 À DÉCIDER — 27 pages de liste sans pagination (pas touché, besoin de ton choix)
 
 Pendant l'audit "ultra parfait", j'ai vérifié toutes les pages de liste

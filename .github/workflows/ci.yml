@@ -35,6 +35,12 @@ jobs:
       NEXTAUTH_URL: http://localhost:3012
       AUTH_TRUST_HOST: "1"
       CRON_SECRET: ci-only-cron-secret-not-used-in-production-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+      # Sans cette variable, tout /data-sources/* répond 403 (lib/data-knowledge.ts)
+      # et les 4 tests DATA de tests/e2e/data-sources.spec.ts échouent en CI depuis
+      # DEC-10, alors qu'ils passent toujours en local (.env.local l'a). DATA_AI_READING_ENABLED
+      # reste volontairement absente : un des tests vérifie que le bouton de lecture IA
+      # n'apparaît pas tant que cette capacité distincte n'est pas activée.
+      DATA_PARCOURS_ENABLED: "true"
 
     steps:
       - uses: actions/checkout@v4
