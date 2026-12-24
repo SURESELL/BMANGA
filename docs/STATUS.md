@@ -370,6 +370,23 @@ menés à bien :
   `docs/HANDOFF.md` pour arbitrage de Bertrand plutôt que construit à
   l'aveugle.
 
+- **Suppression d'un brouillon RGPD sans confirmation** : audit de tous
+  les boutons déclenchant un `fetch(..., { method: "DELETE" })` dans
+  `app/`. Six des sept trouvés demandent déjà une confirmation (soit
+  `confirm()`, soit une modale dédiée à deux étapes) — seul le bouton
+  "Supprimer le brouillon" de `ProcessingActivityEditor.tsx` (fiche
+  d'un traitement RGPD à l'état brouillon) appelait la suppression
+  **directement au clic**, sans aucune confirmation, contrairement à
+  tous les autres boutons de suppression de l'app. Suppression
+  confirmée irréversible côté API (restreinte aux traitements en
+  brouillon, jamais publiés). Ajout d'un `confirm()` simple, même
+  motif que `work-units`/`sites`. (Le septième cas,
+  `ConsentVersionsPanel.tsx`, est un retrait de consentement
+  réversible en un clic — pas une suppression définitive — donc
+  délibérément laissé sans confirmation.) 813 tests + 24 E2E passent,
+  build propre. **DÉPLOYÉ EN PRODUCTION** le 2026-12-24 (même
+  autorisation).
+
 ## DEC-10 (2026-12-23) — Exception scopée à la règle PRE-F16/Phase 7 : lecture IA des sources du parcours DATA
 
 **Contexte.** Le parcours DATA (P0, voir plus bas) ne gérait jusqu'ici

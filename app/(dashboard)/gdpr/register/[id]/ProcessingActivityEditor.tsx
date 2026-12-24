@@ -115,6 +115,7 @@ export function ProcessingActivityEditor({
   }
 
   async function remove() {
+    if (!confirm("Supprimer définitivement ce brouillon de traitement ?")) return;
     setError("");
     setSaving(true);
     try {
