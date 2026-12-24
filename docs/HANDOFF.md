@@ -1,5 +1,27 @@
 # HANDOFF.md — reprise de session
 
+## 🔵 À DÉCIDER — Page "Documents" entièrement décorative (pas touché, besoin de ton choix)
+
+Pendant l'audit "ultra parfait" demandé, j'ai trouvé que toute la page
+`/documents` (section Reporting) est purement visuelle : le bouton
+"Ajouter un document", et les boutons "Voir"/"Télécharger" sur chaque
+ligne, n'ont aucune action du tout. Le modèle `Document` existe déjà en
+base (titre, type, catégorie, statut, version, taille, date d'expiration)
+mais rien ne permet de téléverser, consulter ou télécharger un vrai
+fichier — exactement le même genre de bouton mort que j'ai corrigé cette
+nuit dans l'en-tête, mais ici c'est une fonctionnalité entière, pas un
+petit raccourci.
+
+Je n'ai PAS construit cette fonctionnalité maintenant, parce qu'elle
+demande le même type de décision que pour la photo des mesures de
+prévention plus tôt dans ce projet : quel stockage de fichiers utiliser
+(Vercel Blob, probablement, puisqu'il est déjà en place pour les photos et
+les sources du parcours DATA — mais à confirmer), et quelle volumétrie tu
+anticipes. C'est un chantier à part entière (upload, aperçu/visionneuse,
+téléchargement sécurisé, suivi des versions), pas une correction
+ponctuelle — donc je te le signale plutôt que de l'entreprendre seul.
+Dis-moi si tu veux que je le construise, et avec quel stockage.
+
 ## ✅ Faille SSRF (DNS rebinding) corrigée et déployée (2026-12-24)
 
 Sur ta demande explicite ("corrige la faille SSRF restante"), la fenêtre
