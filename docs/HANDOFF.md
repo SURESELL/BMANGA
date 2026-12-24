@@ -30,9 +30,23 @@ probablement jamais pu ouvrir ni soumettre un quiz contenant une vraie
 question en production, quelle que soit l'organisation.** Les deux routes
 sont corrigées (requête Prisma valide + vérification d'organisation).
 
-789 tests passent, `tsc`/`eslint` propres, build de production réussi.
-**Pas de migration Prisma** : uniquement de la logique applicative. Dès ton
-retour, dis "oui, déploie" pour fusionner vers `main`, puis teste
+**En poursuivant le même balayage** (toute route utilisant un identifiant
+fourni par l'appelant sans vérifier l'organisation), j'ai trouvé une
+troisième occurrence du même défaut de cloisonnement, cette fois sans
+plantage : `POST /api/training/[id]/enroll` permettait de s'inscrire à la
+formation confidentielle d'une autre organisation en connaissant son
+identifiant. Corrigée avec la même convention. Toutes les autres routes de
+ce type (29 occurrences de `findUnique` sur un id d'URL, auditées une par
+une) sont déjà correctement protégées.
+
+**Ajouté aussi la toute première couverture E2E du passage d'un quiz**
+(`tests/e2e/quiz-player.spec.ts`, navigateur réel contre l'application
+buildée) — c'est précisément l'absence de ce test qui avait laissé passer
+les deux bugs ci-dessus sans être jamais détectés. 23 tests E2E passent,
+791 tests unitaires/intégration passent, `tsc`/`eslint` propres, build de
+production réussi. **Pas de migration Prisma** : uniquement de la logique
+applicative. Dès ton retour, dis "oui, déploie" pour fusionner vers
+`main`, puis teste
 toi-même l'ouverture et la soumission d'un quiz réel pour confirmer.
 
 ## ✅ 3 failles RBAC corrigées et déployées (2026-12-24)
