@@ -101,6 +101,24 @@ l'autorisation explicite de Bertrand ("Oui, déploie", 2026-12-24) — santé
 de production vérifiée après déploiement (`GET /login` → 200). Aucune
 migration Prisma impliquée.
 
+**Suite ("Continue l'audit")** : deux trouvailles supplémentaires,
+mineures, corrigées et testées (798 tests passent) mais **pas encore
+déployées** (poussées sur la branche de développement) :
+- **7. Comparaison de `CRON_SECRET` non en temps constant**
+  (`app/api/cron/analytics-reports/route.ts`) : `!==` direct sur une
+  chaîne, fuite de temps théorique (CWE-208). Ajout de `safeCompare()`
+  (`lib/api-utils.ts`, `crypto.timingSafeEqual`), testé.
+- **8. Lecture IA des sources (DEC-10) sans plafond agrégé** : chaque
+  lecture coûte un vrai appel Anthropic payant ; seul un garde-fou par
+  source existait, pas de plafond global. Un compte `SITE_MANAGER`+ (ou
+  compromis) pouvait créer de nombreuses sources et toutes les lire sans
+  limite — déni de service financier réel, Bertrand finançant ces appels
+  personnellement. Ajout d'un plafond par organisation (60/heure),
+  généreux pour ne jamais gêner une migration légitime de client par lot.
+
+Détail complet des deux : `docs/SECURITY.md` §3ter et §1 (zod non traité,
+toujours documenté §8 point 8).
+
 ## DEC-10 (2026-12-23) — Exception scopée à la règle PRE-F16/Phase 7 : lecture IA des sources du parcours DATA
 
 **Contexte.** Le parcours DATA (P0, voir plus bas) ne gérait jusqu'ici
