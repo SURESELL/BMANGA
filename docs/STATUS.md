@@ -150,6 +150,46 @@ dernière fois. **DÉPLOYÉ EN PRODUCTION** sur l'autorisation explicite de
 Bertrand ("Oui, déploie", 2026-12-24) — santé vérifiée (`GET /login` →
 200). Détail complet : `docs/SECURITY.md` §3sexies.
 
+**Puis ("continue dans toutes les actions ne nécessitant pas ma
+validation, structure à la perfection le saas...")** : mandat large et
+ouvert de Bertrand pour poursuivre de façon autonome tout ce qui ne
+nécessite pas sa validation. Deux chantiers menés à bien jusqu'ici :
+
+- **Déduplication + regroupement des requêtes du portefeuille
+  consultant** (`app/(dashboard)/consultant/page.tsx` et
+  `app/api/consultant/clients/route.ts` dupliquaient exactement la même
+  logique d'agrégation par client — 6 requêtes DB par client du
+  portefeuille, soit `1 + 6N` requêtes). Extrait en une fonction partagée
+  `lib/consultant/portfolio.ts` (`getConsultantPortfolio`) qui regroupe
+  les mêmes six métriques en **8 requêtes fixes**, quel que soit le
+  nombre de clients du portefeuille, via `groupBy` Prisma. Nouveau test
+  d'intégration dédié (`tests/integration/consultant-portfolio.test.ts`)
+  prouvant l'absence de fuite entre clients. 808 tests + 24 E2E passent,
+  build propre. **Commité sur la branche de développement, pas encore
+  déployé** (changement non urgent, non sécuritaire — déploiement à
+  demander explicitement le moment venu).
+
+- **Centre de notifications réel** (remplace un bouton de cloche mort,
+  sans `aria-label` ni `onClick`, affichant un point rouge "non lu"
+  factice et permanent, et deux boutons de menu "Mon profil"/"Paramètres"
+  sans aucune action — le modèle Prisma `Notification` existait déjà et
+  était déjà alimenté par `app/api/consultation-requests/route.ts`, mais
+  aucune route ne permettait de le lire nulle part dans l'interface).
+  Ajout de `GET /api/notifications` (liste + compteur non lu, strictement
+  scopé à `session.user.id`), `PATCH /api/notifications/[id]/read` et
+  `PATCH /api/notifications/read-all`, tous bornés par propriété comme le
+  pattern RGPD existant ailleurs dans le dépôt. `components/layout/header.tsx`
+  réécrit : cloche fonctionnelle avec vrai badge et liste déroulante,
+  "Mon profil"/"Paramètres" naviguent réellement (`next/link`) vers les
+  pages déjà existantes. Nouveau test d'intégration
+  (`tests/integration/notifications.test.ts`) prouvant qu'un utilisateur
+  ne peut jamais lire ni marquer comme lue la notification d'un autre.
+  Vérifié visuellement dans un vrai navigateur (Playwright piloté
+  manuellement) : état vide, état avec notification réelle, menu compte,
+  navigation effective vers `/settings/profile`. 813 tests + 24 E2E
+  passent, build propre. **Commité sur la branche de développement, pas
+  encore déployé.**
+
 ## DEC-10 (2026-12-23) — Exception scopée à la règle PRE-F16/Phase 7 : lecture IA des sources du parcours DATA
 
 **Contexte.** Le parcours DATA (P0, voir plus bas) ne gérait jusqu'ici
