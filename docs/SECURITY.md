@@ -40,7 +40,9 @@ remplacer par un store partagé (Redis) avant tout déploiement multi-instance.
 - `requirePermission(role, module, action)` est branché sur **toutes** les
   routes de mutation (POST/PATCH/DELETE) : risks, duerp, action-plans,
   incidents, sites, users, documents, audits, qualiopi, haccp, environment,
-  tmd, esg, non-conformities, epi, training (cours/modules/sessions/inscriptions).
+  tmd, esg, non-conformities, epi, training (cours/modules/sessions/inscriptions),
+  regulation, billing, organizations (ces 3 derniers modules ont eu un
+  contrôle de rôle manquant corrigé le 2026-12-24, voir §3).
 - Les actions de validation/verrouillage (ex. faire passer un DUERP ou un
   document au statut validé/approuvé) exigent une permission `validate`
   distincte, plus élevée que `update`.
@@ -88,6 +90,40 @@ tenant passée explicitement) avant l'`update()`. Testé dans
 `tests/unit/api-utils.test.ts`. Aucune autre route du dépôt ne suit ce
 pattern `data: { ...body }` (vérifié par recherche exhaustive) ; les autres
 routes PATCH construisent leur objet `data` champ par champ.
+
+**Troisième faille trouvée et corrigée (2026-12-24, contrôle de rôle manquant)** :
+`POST`/`PATCH /api/regulation`, `POST /api/billing/portal` et
+`PATCH /api/organizations/me` n'appelaient `requirePermission` pour aucun
+rôle — n'importe quel membre authentifié de l'organisation, même `VIEWER`,
+pouvait modifier l'annotation de conformité réglementaire, ouvrir le
+portail client Stripe (moyen de paiement, factures, résiliation), ou
+changer les informations légales de l'organisation. Le cloisonnement par
+`organizationId` était correct partout (aucune fuite entre organisations) ;
+seul le contrôle de **rôle** manquait. Trouvé par recherche exhaustive de
+toute route de mutation sans `requirePermission`. Corrigé (`SITE_MANAGER`/
+`ORG_ADMIN` selon la route). Régression couverte par
+`tests/integration/regulation-rbac.test.ts` et
+`tests/integration/billing-organizations-rbac.test.ts`.
+
+**Quatrième faille trouvée et corrigée (2026-12-24, IDOR sur identifiant
+d'URL sans vérification d'organisation)** : `GET /api/quiz/[id]`,
+`POST /api/quiz/[id]/attempt` et `POST /api/training/[id]/enroll` ne
+filtraient par aucune organisation — le quiz n'a pas d'`organizationId`
+direct (porté par module → formation). N'importe quel compte authentifié,
+de n'importe quelle organisation, pouvait lire ou soumettre le quiz d'une
+autre organisation, ou s'inscrire à sa formation confidentielle, en
+connaissant l'identifiant. Trouvé par un script balayant systématiquement
+chaque `findUnique`/`findFirst` sur un `id` d'URL dans `app/api` (29
+occurrences, une par une) — les 26 autres étaient déjà correctement
+protégées. Corrigé en vérifiant l'organisation propriétaire (avec
+l'exception du catalogue public `isPublic`), même convention que
+`GET /api/training/[id]`. Un second script a balayé les 51 `findMany` sur
+un modèle à `organizationId` : aucune autre faille. Régression couverte par
+`tests/integration/quiz-cross-org-isolation.test.ts` et
+`tests/integration/training-enroll-cross-org.test.ts`. En écrivant ces
+tests contre une vraie base, un bug Prisma indépendant (non lié à la
+sécurité, voir `docs/STATUS.md` §Audit de sécurité nocturne) a aussi été
+découvert et corrigé sur les deux routes quiz.
 
 ## 4. Secrets
 
