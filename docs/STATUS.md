@@ -224,6 +224,21 @@ nécessite pas sa validation. Deux chantiers menés à bien jusqu'ici :
   introuvable"). 813 tests + 24 E2E passent, build propre. **Commité sur
   la branche de développement, pas encore déployé.**
 
+  **Tenté puis abandonné volontairement** : un `app/(dashboard)/loading.tsx`
+  (spinner générique pendant le chargement d'une page) a d'abord semblé
+  une amélioration évidente, mais a cassé 3 tests E2E de façon révélatrice
+  — pas un faux positif. Next.js active le streaming dès qu'un segment a
+  un `loading.tsx` ; le code HTTP de la réponse est alors envoyé (200) *avant*
+  qu'un `notFound()` plus profond dans l'arbre ait pu la faire passer à
+  404. Conséquence concrète : `response?.status()` valait 200 au lieu de
+  404 pour un accès refusé entre organisations (`DATA-04`), alors même que
+  le contenu affiché restait bien "Page introuvable" — un décalage entre
+  ce que l'utilisateur voit et ce qu'un vérificateur HTTP (ou un outil de
+  sécurité externe) constate, sur une app dont l'isolation inter-organisations
+  est précisément le sujet sensible. **Retiré** plutôt que contourné : le
+  confort visuel d'un spinner ne justifie pas ce risque sur une
+  sémantique HTTP dont dépend un test de sécurité réel.
+
 ## DEC-10 (2026-12-23) — Exception scopée à la règle PRE-F16/Phase 7 : lecture IA des sources du parcours DATA
 
 **Contexte.** Le parcours DATA (P0, voir plus bas) ne gérait jusqu'ici
