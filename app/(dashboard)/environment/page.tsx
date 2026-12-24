@@ -131,7 +131,8 @@ export default async function EnvironmentPage() {
             <p className="text-gray-400 text-sm">Aucun aspect enregistré</p>
           </div>
         ) : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b border-gray-100">
               <tr>
                 <th className="text-left px-4 py-3 font-medium text-gray-600">Activité / Aspect</th>
@@ -174,7 +175,8 @@ export default async function EnvironmentPage() {
                 );
               })}
             </tbody>
-          </table>
+            </table>
+          </div>
         )}
       </div>
 
@@ -189,7 +191,8 @@ export default async function EnvironmentPage() {
             <p className="text-gray-400 text-sm">Aucune rubrique ICPE enregistrée</p>
           </div>
         ) : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b border-gray-100">
               <tr>
                 <th className="text-left px-4 py-3 font-medium text-gray-600">Rubrique</th>
@@ -235,7 +238,8 @@ export default async function EnvironmentPage() {
                 );
               })}
             </tbody>
-          </table>
+            </table>
+          </div>
         )}
       </div>
 
@@ -255,7 +259,8 @@ export default async function EnvironmentPage() {
             <p className="text-gray-400 text-sm">Aucune matière dangereuse enregistrée</p>
           </div>
         ) : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b border-gray-100">
               <tr>
                 <th className="text-left px-4 py-3 font-medium text-gray-600">N° ONU</th>
@@ -288,7 +293,8 @@ export default async function EnvironmentPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+            </table>
+          </div>
         )}
       </div>
     </div>

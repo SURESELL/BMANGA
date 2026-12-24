@@ -154,7 +154,8 @@ export default function AdminOrganizationDetailPage() {
         <div className="px-6 py-4 border-b border-gray-200">
           <h2 className="font-semibold text-[#145B8C]">Utilisateurs</h2>
         </div>
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
           <thead className="bg-gray-50 border-b border-gray-200">
             <tr>
               <th className="px-6 py-3 text-left font-semibold text-gray-600">Nom</th>
@@ -195,7 +196,8 @@ export default function AdminOrganizationDetailPage() {
               ))
             )}
           </tbody>
-        </table>
+          </table>
+        </div>
       </div>
 
       <div className="bg-red-50 border border-red-200 rounded-xl p-5">

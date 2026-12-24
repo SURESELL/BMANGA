@@ -141,6 +141,8 @@ export function DashboardSidebar({ role }: { role?: string }) {
       {/* Mobile toggle button */}
       <button
         onClick={() => setMobileOpen(!mobileOpen)}
+        aria-label={mobileOpen ? "Fermer le menu" : "Ouvrir le menu"}
+        aria-expanded={mobileOpen}
         className="fixed top-3 left-3 z-50 lg:hidden p-2 bg-[#145B8C] text-white rounded-lg shadow-md"
       >
         {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}

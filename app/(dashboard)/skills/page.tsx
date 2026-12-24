@@ -100,7 +100,8 @@ export default async function SkillsPage() {
             <p className="text-gray-400 text-sm">Aucune compétence définie</p>
           </div>
         ) : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b border-gray-100">
               <tr>
                 <th className="text-left px-4 py-3 font-medium text-gray-600">Compétence</th>
@@ -137,7 +138,8 @@ export default async function SkillsPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+            </table>
+          </div>
         )}
       </div>
 
@@ -152,7 +154,8 @@ export default async function SkillsPage() {
             <p className="text-gray-400 text-sm">Aucune exigence définie</p>
           </div>
         ) : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b border-gray-100">
               <tr>
                 <th className="text-left px-4 py-3 font-medium text-gray-600">Poste</th>
@@ -175,7 +178,8 @@ export default async function SkillsPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+            </table>
+          </div>
         )}
       </div>
 
@@ -191,7 +195,8 @@ export default async function SkillsPage() {
             <p className="text-gray-400 text-sm">Aucune attribution enregistrée</p>
           </div>
         ) : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b border-gray-100">
               <tr>
                 <th className="text-left px-4 py-3 font-medium text-gray-600">Collaborateur</th>
@@ -245,7 +250,8 @@ export default async function SkillsPage() {
                 );
               })}
             </tbody>
-          </table>
+            </table>
+          </div>
         )}
       </div>
     </div>

@@ -146,7 +146,8 @@ export default async function HACCPPage() {
                       <ShieldAlert className="w-3.5 h-3.5" /> Points Critiques de Contrôle (CCP)
                     </p>
                   </div>
-                  <table className="w-full text-sm">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
                     <thead className="bg-gray-50 border-b border-gray-100">
                       <tr>
                         <th className="text-left px-4 py-2.5 font-medium text-gray-600">Étape</th>
@@ -178,7 +179,8 @@ export default async function HACCPPage() {
                         );
                       })}
                     </tbody>
-                  </table>
+                    </table>
+                  </div>
                 </div>
               )}
 

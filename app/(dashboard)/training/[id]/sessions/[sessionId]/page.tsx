@@ -202,7 +202,8 @@ export default function TrainingSessionDetailPage() {
         {sess.enrollments.length === 0 ? (
           <div className="py-12 text-center text-sm text-gray-400">Aucun apprenant inscrit</div>
         ) : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
             <thead className="bg-gray-50 text-xs text-gray-500 uppercase tracking-wide">
               <tr>
                 <th className="text-left px-5 py-3">Apprenant</th>
@@ -249,7 +250,8 @@ export default function TrainingSessionDetailPage() {
                 );
               })}
             </tbody>
-          </table>
+            </table>
+          </div>
         )}
       </div>
     </div>

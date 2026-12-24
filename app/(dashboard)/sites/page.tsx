@@ -57,7 +57,8 @@ export default async function SitesPage() {
         </div>
       ) : (
         <div className="bg-white rounded-xl shadow border border-gray-200 overflow-hidden">
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b border-gray-200">
               <tr>
                 <th className="px-6 py-3 text-left font-semibold text-gray-600">Nom</th>
@@ -97,7 +98,8 @@ export default async function SitesPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+            </table>
+          </div>
         </div>
       )}
     </div>

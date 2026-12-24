@@ -334,6 +334,32 @@ menés à bien :
   d'autre trouvé. `npm audit`/`audit-ci` toujours propres (0
   vulnérabilité au-delà de l'exception `postcss` déjà documentée §8).
 
+- **Vérification visuelle mobile (375px) + deux défauts d'ergonomie
+  réels trouvés et corrigés** :
+  - Le bouton hamburger d'ouverture du menu mobile (`components/layout/
+    sidebar.tsx`), seul moyen de naviguer sur petit écran, n'avait
+    **strictement aucun nom accessible** (icône seule, sans texte ni
+    `aria-label`). Ajout d'un `aria-label` conditionnel ("Ouvrir le
+    menu"/"Fermer le menu") et `aria-expanded`. Vérifié visuellement :
+    le menu s'ouvre et se referme correctement.
+  - **Tableaux non scrollables sur mobile, sur 25 pages du tableau de
+    bord** : chaque page listant des données (`risks`, `sites`,
+    `incidents`, `documents`, `epi`, `skills`, etc.) enveloppe son
+    `<table>` dans un conteneur `overflow-hidden` sans aucun
+    `overflow-x-auto` — sur un écran étroit, les colonnes au-delà de la
+    largeur visible étaient **silencieusement invisibles, sans aucun
+    moyen d'y accéder** (ni défilement horizontal, ni indication qu'il
+    manque du contenu). Trouvé par recherche mécanique de ce motif
+    exact dans tout `app/`, confirmé visuellement (capture d'écran à
+    375px montrant la colonne "Description" tronquée sur `/risks`).
+    Correctif purement additif : chaque `<table>` enveloppé dans un
+    `<div className="overflow-x-auto">` interne (le conteneur
+    `overflow-hidden` externe est conservé pour les coins arrondis).
+    Revérifié programmatiquement après coup (lecture du style calculé
+    du conteneur parent) sur `/risks` et `/incidents` : `overflow-x:
+    auto` bien appliqué. 813 tests + 24 E2E passent, build propre.
+    **DÉPLOYÉ EN PRODUCTION** le 2026-12-24 (même autorisation).
+
 ## DEC-10 (2026-12-23) — Exception scopée à la règle PRE-F16/Phase 7 : lecture IA des sources du parcours DATA
 
 **Contexte.** Le parcours DATA (P0, voir plus bas) ne gérait jusqu'ici
