@@ -4,6 +4,7 @@ import {
   downloadImageBytes,
   extensionForMimeType,
   hasBlobCredentials,
+  shouldServeInline,
   uploadImage,
   validateDocumentUpload,
   validateImageUpload,
@@ -67,6 +68,27 @@ describe("validateDocumentUpload", () => {
   it("refuse un fichier vide", () => {
     const result = validateDocumentUpload("application/pdf", 0);
     expect(result.ok).toBe(false);
+  });
+});
+
+describe("shouldServeInline", () => {
+  it("affiche les images et le PDF inline", () => {
+    expect(shouldServeInline("image/jpeg")).toBe(true);
+    expect(shouldServeInline("image/png")).toBe(true);
+    expect(shouldServeInline("image/webp")).toBe(true);
+    expect(shouldServeInline("application/pdf")).toBe(true);
+  });
+
+  it("force le téléchargement pour text/html (sinon la page serait rendue par le navigateur)", () => {
+    expect(shouldServeInline("text/html")).toBe(false);
+  });
+
+  it("force le téléchargement pour les autres formats de document", () => {
+    expect(shouldServeInline("text/plain")).toBe(false);
+    expect(shouldServeInline("text/csv")).toBe(false);
+    expect(shouldServeInline("text/markdown")).toBe(false);
+    expect(shouldServeInline("application/msword")).toBe(false);
+    expect(shouldServeInline("application/vnd.openxmlformats-officedocument.wordprocessingml.document")).toBe(false);
   });
 });
 

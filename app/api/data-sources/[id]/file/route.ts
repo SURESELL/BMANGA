@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/rbac";
 import type { UserRole } from "@/types";
 import { dataParcoursDisabledResponse, isDataParcoursEnabled } from "@/lib/data-knowledge";
-import { extensionForMimeType, uploadImage, downloadImage, validateDocumentUpload } from "@/lib/blob-storage";
+import { extensionForMimeType, uploadImage, downloadImage, validateDocumentUpload, shouldServeInline } from "@/lib/blob-storage";
 
 /**
  * Dépôt/lecture du fichier d'une source (DEC-10). Même principe que les
@@ -97,7 +97,11 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     );
   }
 
-  return new NextResponse(result.stream, {
-    headers: { "Content-Type": result.contentType ?? source.fileMimeType ?? "application/octet-stream" },
-  });
+  const contentType = result.contentType ?? source.fileMimeType ?? "application/octet-stream";
+  const headers: Record<string, string> = { "Content-Type": contentType };
+  if (!shouldServeInline(contentType)) {
+    headers["Content-Disposition"] = `attachment; filename="source.${extensionForMimeType(contentType)}"`;
+  }
+
+  return new NextResponse(result.stream, { headers });
 }

@@ -67,6 +67,20 @@ export function extensionForMimeType(mimeType: string): string {
 }
 
 /**
+ * ALLOWED_DOCUMENT_TYPES inclut volontairement text/html (une source peut être
+ * l'export HTML d'une page officielle). Le servir en Content-Type: text/html
+ * le ferait interpréter comme une page par le navigateur : la CSP (nonce
+ * strict-dynamic, voir lib/security-headers.ts) bloque déjà l'exécution de
+ * script, mais pas une redirection <meta http-equiv="refresh"> vers un site
+ * de phishing sous une URL de l'appli. Seuls les types qu'on affiche
+ * volontairement dans le navigateur (image, PDF) sont servis inline ; tout
+ * le reste (dont text/html) est forcé en téléchargement.
+ */
+export function shouldServeInline(mimeType: string): boolean {
+  return mimeType.startsWith("image/") || mimeType === "application/pdf";
+}
+
+/**
  * Le store "Preuvia_360_medias" est relié au projet via OIDC (pas de
  * BLOB_READ_WRITE_TOKEN statique) : Vercel injecte BLOB_STORE_ID et le jeton
  * OIDC à l'exécution, lus automatiquement par le SDK @vercel/blob.
