@@ -36,7 +36,6 @@ const NAV_GROUPS: NavGroup[] = [
       { label: "Tableau de bord", href: "/dashboard", icon: LayoutDashboard },
       { label: "Organisations", href: "/organizations", icon: Building2 },
       { label: "Sites & Unités", href: "/sites", icon: Building2 },
-      { label: "Utilisateurs", href: "/users", icon: Users },
     ],
   },
   {

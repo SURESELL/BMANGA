@@ -190,6 +190,17 @@ nécessite pas sa validation. Deux chantiers menés à bien jusqu'ici :
   passent, build propre. **Commité sur la branche de développement, pas
   encore déployé.**
 
+- **Suppression d'une page "Utilisateurs" morte et dupliquée**
+  (`app/(dashboard)/users/page.tsx`, liée depuis le menu "Général") : une
+  page purement en lecture seule (boutons "Inviter"/"Voir"/"Modifier" sans
+  aucune action), strictement redondante avec `/settings/users` qui, elle,
+  fonctionne réellement (invitation, suppression — déjà couverte par
+  `tests/e2e/skills-validation.spec.ts`). Aucune restriction de rôle ne
+  distinguait les deux routes — simple doublon mort laissé par
+  l'historique. Supprimée avec son entrée de menu ; build et 813 tests +
+  24 E2E toujours propres. **Commité sur la branche de développement, pas
+  encore déployé.**
+
 ## DEC-10 (2026-12-23) — Exception scopée à la règle PRE-F16/Phase 7 : lecture IA des sources du parcours DATA
 
 **Contexte.** Le parcours DATA (P0, voir plus bas) ne gérait jusqu'ici
