@@ -1,6 +1,6 @@
 # HANDOFF.md — reprise de session
 
-## ⚠️ ACTION REQUISE À TON RETOUR — Faille SSRF (DNS rebinding) corrigée, PAS ENCORE DÉPLOYÉE (2026-12-24)
+## ✅ Faille SSRF (DNS rebinding) corrigée et déployée (2026-12-24)
 
 Sur ta demande explicite ("corrige la faille SSRF restante"), la fenêtre
 de DNS rebinding du garde-fou SSRF (`lib/ssrf-guard.ts`, parcours DATA)
@@ -20,9 +20,9 @@ littérale entre crochets n'était en réalité jamais validée correctement
 **Vérifié, cette fois en conditions réelles** (ce qui manquait la
 dernière fois) : 807/807 tests (6 nouveaux) + 24/24 E2E, build propre,
 et un vrai test réseau — DNS, TLS et redirection HTTP→HTTPS véritables
-contre `preuvia-360.vercel.app` (seul hôte externe accessible depuis cet
-environnement). **Dis "oui, déploie" pour le mettre en production.**
-Détail complet : `docs/SECURITY.md` §3sexies.
+contre `preuvia-360.vercel.app`. **Déployé en production sur ton accord
+explicite ("Oui, déploie") le 2026-12-24** — santé vérifiée (`GET /login`
+→ 200). Détail complet : `docs/SECURITY.md` §3sexies.
 
 ## ✅ Migration zod corrigée et déployée (2026-12-24)
 

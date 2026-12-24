@@ -146,8 +146,9 @@ validation de littéral. 807 tests (6 nouveaux) + 24 E2E passent, build
 propre. **Testé en conditions réelles** cette fois (DNS + TLS +
 redirection véritables contre `preuvia-360.vercel.app`, seul hôte
 externe accessible depuis cet environnement) — ce qui manquait la
-dernière fois. Détail complet : `docs/SECURITY.md` §3sexies. Pas encore
-déployé en production, en attente de l'autorisation de Bertrand.
+dernière fois. **DÉPLOYÉ EN PRODUCTION** sur l'autorisation explicite de
+Bertrand ("Oui, déploie", 2026-12-24) — santé vérifiée (`GET /login` →
+200). Détail complet : `docs/SECURITY.md` §3sexies.
 
 ## DEC-10 (2026-12-23) — Exception scopée à la règle PRE-F16/Phase 7 : lecture IA des sources du parcours DATA
 
