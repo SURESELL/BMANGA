@@ -263,3 +263,21 @@ Voir aussi `docs/STATUS.md`.
 6. Sauvegarde/restauration de la base : non testées dans cette session
    (voir `docs/RUNBOOKS.md` pour la procédure documentée mais non exercée
    en conditions réelles).
+7. **Garde-fou SSRF (`lib/ssrf-guard.ts`, parcours DATA) : protection
+   partielle contre le DNS rebinding.** `checkUrlSafety()` résout le nom
+   d'hôte et valide l'IP, mais le `fetch()` qui suit (première requête, pas
+   les redirections suivantes — celles-là sont revalidées à chaque saut)
+   effectue sa **propre** résolution DNS indépendante quelques instants
+   plus tard. Un attaquant contrôlant un serveur DNS à TTL quasi nul
+   pourrait théoriquement répondre une IP publique au moment du contrôle
+   puis une IP interne (`169.254.169.254`, etc.) au moment du `fetch()` réel
+   — fenêtre de course nécessitant un DNS malveillant et un minutage précis.
+   Risque réduit en pratique : l'action exige un compte authentifié avec la
+   permission `data.update` de l'organisation visée (pas un attaquant
+   anonyme), et les cas d'usage évidents (IP littérale, hôtes bloqués,
+   toute redirection) sont déjà bloqués sans course possible. Correctif
+   complet : épingler l'IP validée et forcer `fetch()` à s'y connecter
+   directement (Host/SNI toujours sur le nom d'hôte d'origine) plutôt que
+   de laisser une seconde résolution DNS implicite — nécessite un agent
+   HTTP personnalisé, non fait faute de pouvoir le tester en conditions
+   réelles (DNS rebinding) dans cet environnement.
