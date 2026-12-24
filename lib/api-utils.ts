@@ -1,3 +1,22 @@
+import { timingSafeEqual } from "crypto";
+
+/**
+ * Compare deux secrets (jeton, mot de passe partagé) en temps constant :
+ * une comparaison `===`/`!==` directe sur des chaînes sort dès le premier
+ * octet différent, ce qui fuit en théorie la longueur du préfixe correct
+ * par mesure de latence (CWE-208). `timingSafeEqual` exige des buffers de
+ * même longueur ou lève une exception — on retourne `false` directement
+ * dans ce cas plutôt que de laisser l'exception se propager, la longueur
+ * d'un secret serveur (jamais dérivée d'une entrée utilisateur ici) n'étant
+ * pas elle-même une information sensible à protéger.
+ */
+export function safeCompare(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return timingSafeEqual(bufA, bufB);
+}
+
 /**
  * Retire d'un corps de requête client les clés qui ne doivent jamais être
  * assignables en masse (identifiants, clés étrangères de tenant, horodatages

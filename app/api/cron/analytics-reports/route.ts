@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { runDueReportSchedules } from "@/lib/analytics-report";
+import { safeCompare } from "@/lib/api-utils";
 
 /**
  * Tâche planifiée (Vercel Cron, voir `vercel.json`) : envoie le rapport
@@ -19,8 +20,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "CRON_SECRET non configuré sur cet environnement." }, { status: 503 });
   }
 
-  const authHeader = req.headers.get("authorization");
-  if (authHeader !== `Bearer ${secret}`) {
+  const authHeader = req.headers.get("authorization") ?? "";
+  if (!safeCompare(authHeader, `Bearer ${secret}`)) {
     return NextResponse.json({ error: "Non autorisé." }, { status: 401 });
   }
 
