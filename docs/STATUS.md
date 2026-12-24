@@ -239,6 +239,37 @@ nécessite pas sa validation. Deux chantiers menés à bien jusqu'ici :
   confort visuel d'un spinner ne justifie pas ce risque sur une
   sémantique HTTP dont dépend un test de sécurité réel.
 
+- **Indexation manquante sur `Notification`** : le modèle n'avait aucun
+  index alors que les nouvelles routes de lecture l'interrogent
+  désormais par `userId` (tri par `createdAt`). Ajout de
+  `@@index([userId, createdAt])` — migration préparée localement
+  (`prisma/migrations/20261224164315_notification_user_index/`),
+  **jamais appliquée à Neon production**, à exécuter par Bertrand comme
+  les migrations précédentes du même chantier.
+
+- **Sweep complémentaire (sous-agent dédié)** des ~96 pages du tableau de
+  bord restantes, à la recherche des mêmes classes de défauts que
+  ci-dessus. Deux trouvailles :
+  - `app/(dashboard)/qualiopi/[id]/page.tsx` : le sélecteur de "niveau de
+    conformité" sous chaque preuve était une rangée de boutons avec
+    survol/anneau actif — visuellement cliquable — mais **sans aucun
+    `onClick`** ; le niveau réel est en fait fixé à la création de la
+    preuve (`evidence/new`) et déjà affiché juste au-dessus via
+    `ComplianceBadge`. Convertis en `<span>` (légende en lecture seule,
+    plus d'affordance trompeuse) plutôt que de construire un nouvel
+    endpoint de modification a posteriori, qui soulèverait des questions
+    de workflow/traçabilité non tranchées.
+  - `app/(dashboard)/certificates/page.tsx` : bouton "Partager" sans
+    action, et aucune page publique `/verify/[code]` nulle part dans le
+    dépôt pour le `verifyCode` déjà stocké en base. **Pas construit** —
+    signalé dans `docs/HANDOFF.md` (même famille que la page Documents :
+    nécessite un choix produit, pas une simple correction de câblage).
+  - Confirmé par le même sweep : aucune autre paire de routes dupliquées
+    dans `sidebar.tsx` au-delà de `/users`/`/settings/users` déjà
+    corrigée, et aucun autre badge/pourcentage figé trouvé.
+  813 tests + 24 E2E passent, build propre. **Commité sur la branche de
+  développement, pas encore déployé.**
+
 ## DEC-10 (2026-12-23) — Exception scopée à la règle PRE-F16/Phase 7 : lecture IA des sources du parcours DATA
 
 **Contexte.** Le parcours DATA (P0, voir plus bas) ne gérait jusqu'ici

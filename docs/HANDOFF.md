@@ -1,5 +1,35 @@
 # HANDOFF.md — reprise de session
 
+## ⚠️ ACTION REQUISE À TON RETOUR — Migration Neon en attente (index Notification)
+
+Le centre de notifications construit cette nuit ajoute un index
+(`@@index([userId, createdAt])`) sur la table `notifications`, nécessaire
+puisque les nouvelles routes l'interrogent désormais par utilisateur.
+Migration préparée et testée en local
+(`prisma/migrations/20261224164315_notification_user_index/migration.sql`
+— une seule instruction `CREATE INDEX`, sans risque, non bloquante),
+**jamais appliquée à Neon production**. À exécuter toi-même dans
+l'éditeur SQL Neon avant que je déploie ce chantier, comme pour les
+migrations précédentes.
+
+## 🔵 À DÉCIDER — Bouton "Partager" un certificat sans page de vérification publique (pas touché, besoin de ton choix)
+
+Sur `/certificates`, chaque certificat affiche un "Code de vérification"
+(`verifyCode`) et un bouton "Partager" — mais ce bouton n'a aucune action
+(pas d'`onClick`), et **aucune page publique de vérification n'existe
+nulle part dans le dépôt** pour consulter ce code (ex: une route
+`/verify/[code]` accessible sans connexion, qui confirmerait "ce
+certificat est authentique" à un tiers, un peu comme une page LinkedIn de
+vérification de certification). Le champ `verifyCode` est stocké mais
+n'est actuellement utilisable par personne.
+
+Pas construit maintenant : créer cette page soulève des questions de
+produit (doit-elle être publique sans authentification ? que doit-elle
+afficher exactement — juste "valide/invalide", ou aussi le nom du
+titulaire et la formation ? faut-il une protection contre l'énumération
+de codes ?) — donc je te le signale plutôt que de décider seul. Dis-moi
+si tu veux cette page, et ce qu'elle doit montrer.
+
 ## 🔵 À DÉCIDER — Page "Documents" entièrement décorative (pas touché, besoin de ton choix)
 
 Pendant l'audit "ultra parfait" demandé, j'ai trouvé que toute la page

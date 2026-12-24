@@ -103,21 +103,22 @@ export default async function QualiopiCriterionPage({ params }: { params: Promis
                 </div>
               </div>
 
-              {/* Compliance selector */}
+              {/* Niveau de conformité retenu (défini à l'ajout d'une preuve, voir ComplianceBadge
+                  ci-dessus) : légende en lecture seule des quatre niveaux possibles. */}
               <div className="border-t border-gray-100 px-5 py-3 bg-gray-50 flex items-center justify-between">
                 <span className="text-xs text-gray-500">Niveau de conformité :</span>
                 <div className="flex items-center gap-2">
                   {(["COMPLIANT", "PARTIAL", "NON_COMPLIANT", "NOT_APPLICABLE"] as ComplianceLevel[]).map((lvl) => (
-                    <button
+                    <span
                       key={lvl}
-                      className={`text-xs px-2 py-1 rounded-full font-medium transition-colors ${
+                      className={`text-xs px-2 py-1 rounded-full font-medium ${
                         level === lvl
                           ? `${COMPLIANCE_LEVELS[lvl].bg} ${COMPLIANCE_LEVELS[lvl].color} ring-2 ring-offset-1 ring-current`
-                          : "bg-gray-100 text-gray-500 hover:bg-gray-200"
+                          : "bg-gray-100 text-gray-400"
                       }`}
                     >
                       {COMPLIANCE_LEVELS[lvl].label}
-                    </button>
+                    </span>
                   ))}
                 </div>
               </div>
