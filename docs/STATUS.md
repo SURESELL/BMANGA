@@ -129,7 +129,10 @@ aucune des API disruptives entre v3 et v4 (aucune personnalisation de
 message zod, seul usage de `z.record()` déjà à deux arguments). Vérifié
 avant/après : 0 erreur `tsc`/`eslint`, 801 tests unitaires/intégration +
 24 E2E passent, build propre, `npm audit --omit=dev` → 0 vulnérabilité
-(contre 1 haute avant). Détail complet : `docs/SECURITY.md` §3quinquies.
+(contre 1 haute avant). **DÉPLOYÉ EN PRODUCTION** sur l'autorisation
+explicite de Bertrand ("Oui, déploie", 2026-12-24) — santé vérifiée
+(`GET /login` → 200, route zod sans données valides → 400 propre).
+Détail complet : `docs/SECURITY.md` §3quinquies.
 
 ## DEC-10 (2026-12-23) — Exception scopée à la règle PRE-F16/Phase 7 : lecture IA des sources du parcours DATA
 
