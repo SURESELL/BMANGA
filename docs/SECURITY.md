@@ -233,6 +233,36 @@ sujet et le corps via un appel JSON (`JSON.stringify`), qui échappe déjà
 correctement toute valeur contre l'injection d'en-têtes SMTP. Testé dans
 `tests/unit/api-utils.test.ts`.
 
+## 3quinquies. Dépendances — migration zod v3→v4 (déni de service)
+
+**Faille trouvée (2026-12-24, `npm audit`), corrigée le même jour sur
+demande explicite de Bertrand** : `zod` 3.25.76 (dépendance directe,
+validation du corps de presque toutes les routes API) était en faille
+haute (CVSS 7.5, CWE-770, GHSA-mrhx-c7xc-m3w5 — épuisement mémoire en
+validant des collections contraintes de grande taille). Aucune version
+3.x stable ne la corrige ; seule la ligne 4.x la corrige (à partir de
+4.6.6), un changement de version majeure.
+
+**Migration effectuée** : `npm install zod@4.6.7`. **Zéro ligne de code
+applicatif modifiée** — seuls `package.json`/`package-lock.json` ont
+changé. Possible car ce dépôt n'utilise aucune des API les plus
+disruptives entre v3 et v4 (vérifié par recherche exhaustive avant
+migration) : aucune personnalisation de message zod
+(`message`/`errorMap`/`required_error`/`invalid_type_error` — tous les
+messages d'erreur renvoyés au client sont des chaînes françaises
+écrites à la main dans les routes, jamais dérivées de zod), et l'unique
+usage de `z.record()` (`app/api/quiz/[id]/attempt/route.ts`) utilisait
+déjà la forme à deux arguments, la seule acceptée par v4.
+
+**Vérification complète avant et après** : 0 erreur `tsc --noEmit`, 0
+erreur `eslint`, 801/801 tests unitaires/intégration, 24/24 tests E2E
+(navigateur réel, formulaires réels contre des routes validées par zod),
+build de production propre, `npm audit --omit=dev` : 0 vulnérabilité
+(contre 1 haute avant). `.flatten()` revérifié manuellement : forme
+`{ formErrors, fieldErrors }` inchangée (seul le texte anglais par
+défaut d'un message générique a changé, jamais affiché aux utilisateurs
+puisque ce dépôt écrit toujours ses propres messages).
+
 ## 4. Secrets
 
 - Aucun secret commité. `.env.example` et `.env.test.example` ne contiennent
@@ -366,25 +396,5 @@ Voir aussi `docs/STATUS.md`.
    de laisser une seconde résolution DNS implicite — nécessite un agent
    HTTP personnalisé, non fait faute de pouvoir le tester en conditions
    réelles (DNS rebinding) dans cet environnement.
-8. **`npm audit` signale `zod` en faille haute (CVSS 7.5, CWE-770,
-   GHSA-mrhx-c7xc-m3w5) : épuisement mémoire possible en validant des
-   collections contraintes de grande taille (déni de service).** Le projet
-   est sur zod 3.25.76 (dépendance directe utilisée dans presque toutes les
-   routes API pour valider le corps des requêtes) ; aucune version 3.x
-   stable ne corrige la faille (seules des versions canary existent après
-   3.25), le correctif n'existant qu'à partir de la version 4.6.6/4.6.7 —
-   un **changement de version majeure** avec une API réellement différente
-   (`npm audit fix --force` le confirme : "breaking change"). Délibérément
-   non appliqué cette nuit : migrer zod v3→v4 sur l'ensemble du dépôt (une
-   cinquantaine de schémas à travers les routes) sans Bertrand disponible
-   pour arbitrer une régression de validation (qui serait bien plus grave
-   qu'un déni de service — une validation cassée pourrait laisser passer
-   des données invalides, ou bloquer des utilisateurs légitimes) est un
-   risque jugé disproportionné par rapport à la gravité réelle ici : un
-   déni de service (pas d'atteinte à la confidentialité/l'intégrité,
-   `C:N/I:N/A:H`), et une utilisation limitée dans ce dépôt des motifs les
-   plus exposés (`z.record()` : une seule occurrence, dans
-   `app/api/quiz/[id]/attempt/route.ts` ; `.array()` : 19 occurrences,
-   généralement de petite taille attendue). À planifier comme chantier
-   dédié, avec sa propre revue de régression complète de la validation de
-   chaque route.
+8. ~~`npm audit` signale `zod` en faille haute.~~ **Fait** (2026-12-24,
+   sur demande explicite de Bertrand) : voir §3quinquies.

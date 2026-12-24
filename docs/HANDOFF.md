@@ -1,5 +1,29 @@
 # HANDOFF.md — reprise de session
 
+## ⚠️ ACTION REQUISE À TON RETOUR — Migration zod terminée, PAS ENCORE DÉPLOYÉE (2026-12-24)
+
+Sur ta demande explicite ("Migration zod"), la faille zod (déni de
+service, documentée dans `docs/SECURITY.md`) est corrigée : `npm install
+zod@4.6.7`. **Zéro ligne de code applicatif modifiée** — seuls
+`package.json`/`package-lock.json` ont changé, parce que ce dépôt
+n'utilise aucune des API qui cassent entre zod v3 et v4 (vérifié avant de
+migrer : aucune personnalisation de message zod nulle part, le seul
+`z.record()` du dépôt utilisait déjà la forme compatible v4).
+
+**Vérifié avant/après, aucune différence** : 0 erreur `tsc --noEmit`, 0
+erreur `eslint`, 801/801 tests unitaires/intégration, 24/24 tests E2E
+(navigateur réel, formulaires réels contre des routes validées), build de
+production propre, `npm audit --omit=dev` → 0 vulnérabilité (contre 1
+haute avant la migration).
+
+**Poussé sur la branche de développement, mais volontairement PAS ENCORE
+DÉPLOYÉ EN PRODUCTION** : zod valide le corps de presque toutes les
+routes API de l'application — même avec une vérification aussi complète
+et aucune différence observée, je préfère que tu donnes explicitement le
+feu vert avant la mise en production, comme pour la révocation de
+session. **Dis "oui, déploie" pour le mettre en production.** Détail
+complet : `docs/SECURITY.md` §3quinquies.
+
 ## ✅ Injection HTML dans les e-mails corrigée et déployée (2026-12-24)
 
 En continuant l'audit : `lib/activation.ts` et

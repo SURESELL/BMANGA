@@ -118,8 +118,18 @@ correctifs", 2026-12-24) — santé de production vérifiée après déploiement
   personnellement. Ajout d'un plafond par organisation (60/heure),
   généreux pour ne jamais gêner une migration légitime de client par lot.
 
-Détail complet des deux : `docs/SECURITY.md` §3ter et §1 (zod non traité,
-toujours documenté §8 point 8).
+Détail complet des deux : `docs/SECURITY.md` §3ter et §1.
+
+**Puis ("on continue" → migration zod)** : sur demande explicite de
+Bertrand ("Migration zod (déni de service)"), la faille zod documentée
+ci-dessus a été corrigée : migration vers zod 4.6.7 (`npm install
+zod@4.6.7`). **Zéro ligne de code applicatif modifiée** — seuls
+`package.json`/`package-lock.json` ont changé, ce dépôt n'utilisant
+aucune des API disruptives entre v3 et v4 (aucune personnalisation de
+message zod, seul usage de `z.record()` déjà à deux arguments). Vérifié
+avant/après : 0 erreur `tsc`/`eslint`, 801 tests unitaires/intégration +
+24 E2E passent, build propre, `npm audit --omit=dev` → 0 vulnérabilité
+(contre 1 haute avant). Détail complet : `docs/SECURITY.md` §3quinquies.
 
 ## DEC-10 (2026-12-23) — Exception scopée à la règle PRE-F16/Phase 7 : lecture IA des sources du parcours DATA
 
