@@ -153,7 +153,11 @@ Bertrand ("Oui, déploie", 2026-12-24) — santé vérifiée (`GET /login` →
 **Puis ("continue dans toutes les actions ne nécessitant pas ma
 validation, structure à la perfection le saas...")** : mandat large et
 ouvert de Bertrand pour poursuivre de façon autonome tout ce qui ne
-nécessite pas sa validation. Deux chantiers menés à bien jusqu'ici :
+nécessite pas sa validation. Puis, nouveau message explicite ("continue sans me demander
+et une fois l'audit fini, déploie tout et continue en autonomie pendant
+5 heures") : autorisation explicite de déployer sans redemander à chaque
+fois, pour ce lot et ceux qui suivent pendant cette fenêtre. Chantiers
+menés à bien :
 
 - **Déduplication + regroupement des requêtes du portefeuille
   consultant** (`app/(dashboard)/consultant/page.tsx` et
@@ -307,6 +311,28 @@ nécessite pas sa validation. Deux chantiers menés à bien jusqu'ici :
   non appliqué à Neon (migration de schéma réservée à Bertrand, voir
   ci-dessus) — sans impact fonctionnel, seulement une optimisation de
   performance en attente.
+
+- **Audit des `<input>` sans nom accessible** : balayage mécanique de
+  tout `app/` à la recherche d'un `<input>` sans `<label>`/`aria-label`/
+  `htmlFor` associé. Deux correspondances : le panneau d'inscription
+  d'une session de formation (`training/[id]/sessions/[sessionId]/page.tsx`)
+  reposait uniquement sur un `placeholder` (jamais un nom accessible
+  fiable pour un lecteur d'écran) — corrigé avec un `aria-label` ; le
+  second cas (`settings/integrations/page.tsx`, bloc Webhook) est une
+  maquette "disponible prochainement" entièrement désactivée
+  (`<ComingSoonBadge />`, mêmes conventions déjà validées sur la page
+  Organisations) — laissée telle quelle, pas un vrai défaut. 813 tests +
+  24 E2E passent, build propre. **DÉPLOYÉ EN PRODUCTION** le 2026-12-24
+  (même autorisation).
+
+- **Audit complémentaire N+1** : recherche de boucles `for`/`.map(async)`
+  avec un appel DB à chaque itération, au-delà du portefeuille consultant
+  déjà corrigé. Un seul vrai résultat
+  (`app/api/consultation-requests/route.ts`, envoi d'e-mail + notification
+  par membre du cabinet) — borné par la taille d'un cabinet, pas par le
+  volume de données, donc pas un problème de performance à corriger. Rien
+  d'autre trouvé. `npm audit`/`audit-ci` toujours propres (0
+  vulnérabilité au-delà de l'exception `postcss` déjà documentée §8).
 
 ## DEC-10 (2026-12-23) — Exception scopée à la règle PRE-F16/Phase 7 : lecture IA des sources du parcours DATA
 
