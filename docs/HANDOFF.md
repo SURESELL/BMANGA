@@ -42,6 +42,13 @@ comme les 4 autres correctifs de cette nuit (voir section suivante).
 **Dis "oui, déploie" pour le mettre en production**, ou pose-moi des
 questions d'abord si tu veux revoir le détail.
 
+**Par ailleurs** : `npm audit` signale une faille haute dans `zod` (déni de
+service par épuisement mémoire). Pas de version 3.x corrigée n'existe — le
+correctif exige de passer en version 4 (changement majeur d'API). Vu
+l'usage de zod dans presque toutes les routes de l'application, je n'ai
+pas tenté cette migration cette nuit sans toi pour arbitrer une régression
+de validation éventuelle. Détail complet : `docs/SECURITY.md` §8 point 8.
+
 ## ✅ 4 failles de l'audit nocturne corrigées et déployées (2026-12-24)
 
 Pendant la nuit, en étendant l'audit RBAC aux routes de lecture :

@@ -328,3 +328,25 @@ Voir aussi `docs/STATUS.md`.
    de laisser une seconde résolution DNS implicite — nécessite un agent
    HTTP personnalisé, non fait faute de pouvoir le tester en conditions
    réelles (DNS rebinding) dans cet environnement.
+8. **`npm audit` signale `zod` en faille haute (CVSS 7.5, CWE-770,
+   GHSA-mrhx-c7xc-m3w5) : épuisement mémoire possible en validant des
+   collections contraintes de grande taille (déni de service).** Le projet
+   est sur zod 3.25.76 (dépendance directe utilisée dans presque toutes les
+   routes API pour valider le corps des requêtes) ; aucune version 3.x
+   stable ne corrige la faille (seules des versions canary existent après
+   3.25), le correctif n'existant qu'à partir de la version 4.6.6/4.6.7 —
+   un **changement de version majeure** avec une API réellement différente
+   (`npm audit fix --force` le confirme : "breaking change"). Délibérément
+   non appliqué cette nuit : migrer zod v3→v4 sur l'ensemble du dépôt (une
+   cinquantaine de schémas à travers les routes) sans Bertrand disponible
+   pour arbitrer une régression de validation (qui serait bien plus grave
+   qu'un déni de service — une validation cassée pourrait laisser passer
+   des données invalides, ou bloquer des utilisateurs légitimes) est un
+   risque jugé disproportionné par rapport à la gravité réelle ici : un
+   déni de service (pas d'atteinte à la confidentialité/l'intégrité,
+   `C:N/I:N/A:H`), et une utilisation limitée dans ce dépôt des motifs les
+   plus exposés (`z.record()` : une seule occurrence, dans
+   `app/api/quiz/[id]/attempt/route.ts` ; `.array()` : 19 occurrences,
+   généralement de petite taille attendue). À planifier comme chantier
+   dédié, avec sa propre revue de régression complète de la validation de
+   chaque route.
