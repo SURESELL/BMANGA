@@ -1,5 +1,18 @@
 # HANDOFF.md — reprise de session
 
+## ✅ Injection HTML dans les e-mails corrigée et déployée (2026-12-24)
+
+En continuant l'audit : `lib/activation.ts` et
+`lib/consultation-requests.ts` interpolaient un nom (utilisateur invité,
+organisation) directement dans le HTML d'un e-mail sans échappement — un
+nom contenant un lien ou un script serait apparu tel quel chez le
+destinataire. Sévérité limitée (les clients mail bloquent déjà les
+scripts, et les acteurs concernés sont déjà des rôles de confiance), mais
+corrigé sans coût avec `escapeHtml()` (`lib/api-utils.ts`). 801 tests
+passent, `tsc`/`eslint` propres. **Déployé en production sur ton accord
+explicite ("Déploie") le 2026-12-24** — santé vérifiée (`GET /login` →
+200). Détail complet : `docs/SECURITY.md` §3quater.
+
 ## ✅ 2 trouvailles supplémentaires de l'audit corrigées et déployées (2026-12-24)
 
 En continuant l'audit sur ta demande ("Continue l'audit") : une
