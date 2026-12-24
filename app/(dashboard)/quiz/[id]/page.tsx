@@ -26,6 +26,7 @@ export default function QuizPlayerPage() {
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
     fetch(`/api/quiz/${id}`)
@@ -50,19 +51,28 @@ export default function QuizPlayerPage() {
   async function handleSubmit() {
     if (!quiz || submitting) return;
     setSubmitting(true);
+    setSubmitError(null);
 
-    const res = await fetch(`/api/quiz/${id}/attempt`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ answers }),
-    });
+    try {
+      const res = await fetch(`/api/quiz/${id}/attempt`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ answers }),
+      });
 
-    if (res.ok) {
-      const data = await res.json();
-      setResult(data);
-      setPhase("result");
+      if (res.ok) {
+        const data = await res.json();
+        setResult(data);
+        setPhase("result");
+      } else {
+        const body = await res.json().catch(() => null);
+        setSubmitError(body?.error ?? "Échec de l'envoi du quiz. Réessayez.");
+      }
+    } catch {
+      setSubmitError("Échec de l'envoi du quiz (problème réseau). Réessayez.");
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitting(false);
   }
 
   if (loading) return (
@@ -200,6 +210,12 @@ export default function QuizPlayerPage() {
           })}
         </div>
       </div>
+
+      {submitError && (
+        <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3">
+          {submitError}
+        </div>
+      )}
 
       {/* Navigation */}
       <div className="flex gap-3">
