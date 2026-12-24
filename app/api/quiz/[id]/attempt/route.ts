@@ -19,7 +19,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // organisation (consultant, super admin) atteindrait toutes les organisations.
   if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
 
-  const body = await req.json();
+  const body = await req.json().catch(() => null);
   const parsed = attemptSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Données invalides" }, { status: 400 });
 

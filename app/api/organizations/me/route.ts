@@ -44,7 +44,7 @@ export async function PATCH(req: NextRequest) {
   const forbidden = requirePermission(role, "organizations", "update");
   if (forbidden) return forbidden;
 
-  const body = await req.json();
+  const body = await req.json().catch(() => null);
   const parsed = UpdateOrgSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Données invalides", details: parsed.error.flatten() }, { status: 400 });
 

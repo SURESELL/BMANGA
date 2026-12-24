@@ -55,7 +55,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const ap = await db.actionPlan.findFirst({ where: { id, organizationId: orgId } });
   if (!ap) return NextResponse.json({ error: "Introuvable" }, { status: 404 });
 
-  const body = await req.json();
+  const body = await req.json().catch(() => null);
   const parsed = UpdateActionPlanSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Données invalides", details: parsed.error.flatten() }, { status: 400 });
 

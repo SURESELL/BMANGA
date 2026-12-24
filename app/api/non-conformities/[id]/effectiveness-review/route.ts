@@ -43,7 +43,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const guard = canSubmitEffectivenessReview(nc.capaActions);
   if (!guard.allowed) return NextResponse.json({ error: guard.reason }, { status: 409 });
 
-  const body = await req.json();
+  const body = await req.json().catch(() => null);
   const parsed = ReviewSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Données invalides", details: parsed.error.flatten() }, { status: 400 });
 

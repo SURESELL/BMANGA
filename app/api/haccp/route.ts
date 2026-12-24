@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
   const forbidden = requirePermission((session.user as { role?: UserRole }).role, "haccp", "create");
   if (forbidden) return forbidden;
 
-  const body = await req.json();
+  const body = await req.json().catch(() => ({}));
   const { type, ...data } = body;
 
   if (type === "CCP") {

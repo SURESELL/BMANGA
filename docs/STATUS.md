@@ -484,6 +484,36 @@ menés à bien :
   que la réponse est bien `{ error: "Données invalides", details: {...} }`
   avant suppression du test.
 
+- **Complément direct de la trouvaille précédente : 36 routes plantaient
+  avec une réponse 500 vide (sans corps, sans Content-Type) sur un JSON
+  réellement illisible**, pas seulement mal formé par rapport au schéma.
+  `req.json()` lève une exception native si le corps n'est pas du JSON
+  valide du tout (pas `{"x":`, juste du texte quelconque) ; 49 routes sur
+  98 appelant `req.json()` encadraient déjà ça avec `.catch(() => null)`
+  (motif déjà correct, établi) mais 36 fichiers (38 occurrences — un
+  fichier en a 2) ne le faisaient pas. **Prouvé en conditions réelles** :
+  serveur de production jetable, requête authentifiée avec un corps
+  volontairement illisible (`'not valid json{{{'`) envoyée depuis le
+  navigateur via `fetch()` (pas par un outil qui réencoderait la chaîne
+  en JSON à ma place) → confirmé une réponse 500 strictement vide avant
+  correction. Dans ce cas précis, le navigateur n'a **aucune donnée
+  utilisateur mal saisie en jeu** : seul un client bogué (jamais vu dans
+  cette app) ou une requête directe à l'API peut produire un JSON
+  illisible — le risque réel pour un utilisateur normal est quasi nul,
+  mais le filet de sécurité qui transforme ça en message propre au lieu
+  d'un écran blanc ne coûte rien à avoir partout, par cohérence avec le
+  motif déjà utilisé par les 49 autres routes.
+  33 des 36 fichiers passent directement le corps à un schéma Zod juste
+  après (`.catch(() => null)` suffit : Zod rejette `null` proprement, ce
+  qui retombe sur le message « Données invalides » déjà généralisé juste
+  au-dessus) ; 3 fichiers (`environment`, `epi`, `haccp`) déstructurent
+  le corps avant toute validation Zod (`const { type, ...data } = body`)
+  — `.catch(() => ({}))` à la place, pour que la déstructuration d'un
+  objet vide reste sans risque. Vérifié les deux variantes en conditions
+  réelles sur le serveur jetable : les deux retombent proprement sur
+  « Données invalides », jamais sur un plantage. 813 tests + 24 E2E
+  passent, build propre.
+
   Suite de la même recherche sur toute l'app
   (`if (res.ok) {...}` sans `else`) : un troisième cas réel trouvé dans
   `training/[id]/sessions/[sessionId]/page.tsx` (inscription et

@@ -31,7 +31,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "Cette non-conformité est clôturée : impossible d'ajouter une action CAPA." }, { status: 409 });
   }
 
-  const body = await req.json();
+  const body = await req.json().catch(() => null);
   const parsed = CreateCapaActionSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Données invalides", details: parsed.error.flatten() }, { status: 400 });
 

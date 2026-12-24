@@ -41,7 +41,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     return NextResponse.json({ error: "Capacité maximale atteinte" }, { status: 400 });
   }
 
-  const body = await req.json();
+  const body = await req.json().catch(() => null);
   const parsed = EnrollSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Données invalides", details: parsed.error.flatten() }, { status: 400 });
 
@@ -74,7 +74,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (forbidden) return forbidden;
 
   const { id, sessionId } = await params;
-  const body = await req.json();
+  const body = await req.json().catch(() => null);
   const parsed = UpdateStatusSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Données invalides", details: parsed.error.flatten() }, { status: 400 });
 

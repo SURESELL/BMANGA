@@ -69,7 +69,7 @@ export async function PATCH(
   if (!incident) return NextResponse.json({ error: "Incident introuvable." }, { status: 404 });
   if (!investigation) return NextResponse.json({ error: "Enquête introuvable." }, { status: 404 });
 
-  const body = await req.json();
+  const body = await req.json().catch(() => null);
   const parsed = UpdateInvestigationSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Données invalides", details: parsed.error.flatten() }, { status: 400 });
 

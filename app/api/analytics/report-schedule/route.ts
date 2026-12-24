@@ -39,7 +39,7 @@ export async function PUT(req: NextRequest) {
   const forbidden = requirePermission((session.user as { role?: UserRole }).role, "analytics", "update");
   if (forbidden) return forbidden;
 
-  const body = await req.json();
+  const body = await req.json().catch(() => null);
   const parsed = UpdateScheduleSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Données invalides", details: parsed.error.flatten() }, { status: 400 });
 

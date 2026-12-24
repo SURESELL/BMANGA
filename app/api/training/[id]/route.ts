@@ -56,7 +56,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const course = await db.trainingCourse.findFirst({ where: { id, organizationId: orgId } });
   if (!course) return NextResponse.json({ error: "Non trouvé ou non autorisé" }, { status: 404 });
 
-  const body = await req.json();
+  const body = await req.json().catch(() => null);
   const parsed = updateSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Données invalides" }, { status: 400 });
 

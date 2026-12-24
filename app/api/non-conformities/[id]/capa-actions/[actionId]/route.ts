@@ -31,7 +31,7 @@ export async function PATCH(
   const action = await db.capaAction.findFirst({ where: { id: actionId, nonConformityId: id } });
   if (!action) return NextResponse.json({ error: "Action CAPA introuvable." }, { status: 404 });
 
-  const body = await req.json();
+  const body = await req.json().catch(() => null);
   const parsed = UpdateCapaActionSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Données invalides", details: parsed.error.flatten() }, { status: 400 });
 

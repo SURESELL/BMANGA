@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
   const forbidden = requirePermission((session.user as { role?: UserRole }).role, "incidents", "create");
   if (forbidden) return forbidden;
 
-  const body = await req.json();
+  const body = await req.json().catch(() => null);
   const parsed = createIncidentSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Données invalides", details: parsed.error.flatten() }, { status: 400 });
 

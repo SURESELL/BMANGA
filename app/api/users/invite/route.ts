@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
   const orgId = (session.user as { organizationId?: string }).organizationId;
   if (!orgId) return NextResponse.json({ error: "Organisation requise" }, { status: 400 });
 
-  const body = await req.json();
+  const body = await req.json().catch(() => null);
   const parsed = InviteSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Données invalides", details: parsed.error.flatten() }, { status: 400 });
 
