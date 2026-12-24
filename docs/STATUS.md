@@ -360,6 +360,16 @@ menés à bien :
     auto` bien appliqué. 813 tests + 24 E2E passent, build propre.
     **DÉPLOYÉ EN PRODUCTION** le 2026-12-24 (même autorisation).
 
+- **27 pages de liste sur 36 n'ont aucune pagination** (`findMany` sans
+  `take`) : à faible volume invisible, mais chaque page chargera et
+  affichera un jour toutes les lignes de l'organisation sans limite.
+  **Pas corrigé** — contrairement au scroll horizontal des tableaux
+  (un seul motif mécanique uniforme), une vraie pagination demande des
+  choix de conception par page (taille de page, URL vs. "charger plus",
+  interaction avec les filtres existants). Signalé dans
+  `docs/HANDOFF.md` pour arbitrage de Bertrand plutôt que construit à
+  l'aveugle.
+
 ## DEC-10 (2026-12-23) — Exception scopée à la règle PRE-F16/Phase 7 : lecture IA des sources du parcours DATA
 
 **Contexte.** Le parcours DATA (P0, voir plus bas) ne gérait jusqu'ici

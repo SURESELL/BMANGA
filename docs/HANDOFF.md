@@ -37,6 +37,32 @@ SQL d'écriture sur la base de production moi-même) :
    séparément dans l'éditeur Neon — dis-le-moi si tu préfères cette
    version, je la prépare).
 
+## 🔵 À DÉCIDER — 27 pages de liste sans pagination (pas touché, besoin de ton choix)
+
+Pendant l'audit "ultra parfait", j'ai vérifié toutes les pages de liste
+du tableau de bord (`/risks`, `/incidents`, `/documents`, `/epi`,
+`/sites`, etc. — 27 sur 36 au total) : aucune ne limite le nombre de
+lignes chargées (`findMany` sans `take`). Avec peu de données, c'est
+invisible. Mais à mesure qu'une organisation accumule des risques, des
+incidents, des documents, ces pages vont charger et afficher **toutes**
+les lignes d'un coup : page de plus en plus lente à charger, DOM de plus
+en plus gros côté navigateur, et scroll interminable pour l'utilisateur.
+L'index `organizationId` ajouté cette nuit accélère la requête elle-même,
+mais ne change rien à la taille de la réponse ni au rendu.
+
+Je n'ai PAS construit de pagination maintenant, parce que — contrairement
+au correctif de scroll horizontal des tableaux (purement visuel, un seul
+motif mécanique répété à l'identique) — une vraie pagination demande des
+choix de conception qui varient d'une page à l'autre : taille de page (10
+? 20 ? 50 lignes ?), pagination par numéro de page dans l'URL ou bouton
+"charger plus", et comment elle s'articule avec les filtres déjà présents
+sur certaines pages (ex. "Filtrer par niveau" sur `/risks`). Vu le volume
+de données actuel de PREUVIA 360 (encore modeste), ce n'est probablement
+pas urgent — mais à surveiller : le jour où une page de liste devient
+visiblement lente à charger pour un client, c'est le signe qu'il est
+temps de construire ça. Dis-moi si tu veux que je m'y attaque maintenant
+ou qu'on attende ce signal.
+
 ## 🔵 À DÉCIDER — Bouton "Partager" un certificat sans page de vérification publique (pas touché, besoin de ton choix)
 
 Sur `/certificates`, chaque certificat affiche un "Code de vérification"
