@@ -195,6 +195,25 @@ d'évidence (risk-measures) n'étaient pas concernées (upload limité à
 jpeg/png/webp par `validateImageUpload()`). Testé dans
 `tests/unit/blob-storage.test.ts`.
 
+## 3ter. Lecture IA des sources (DEC-10) — coût
+
+`POST /api/data-sources/[id]/ai-read` déclenche un vrai appel payant à
+l'API Anthropic (et, pour un lien, une requête HTTP sortante réelle via
+`safeFetchUrl`). Bertrand finance personnellement ces appels.
+
+**Faille trouvée et corrigée (2026-12-24)** : `isAiReadThrottled()` ne
+bornait que la relecture rapprochée d'**une même** source — rien
+n'empêchait un compte `SITE_MANAGER`+ (ou un compte compromis) de créer un
+grand nombre de sources puis de déclencher une lecture IA sur chacune, une
+seule fois chacune, sans aucune limite agrégée. Vecteur de déni de service
+financier réel. Corrigé par un plafond supplémentaire par organisation
+(`checkRateLimit`, `lib/rate-limit.ts`) : 60 lectures / heure. Choisi
+généreux plutôt que strict, car Bertrand migre des clients existants par
+lots (des dizaines de documents par client) — le plafond est par
+organisation, donc une migration légitime d'un client n'est jamais
+affectée par un abus éventuel sur un autre. Même limite connue que le
+reste de `lib/rate-limit.ts` : en mémoire, par instance (voir §1).
+
 ## 4. Secrets
 
 - Aucun secret commité. `.env.example` et `.env.test.example` ne contiennent

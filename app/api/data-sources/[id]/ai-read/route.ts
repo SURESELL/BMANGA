@@ -7,6 +7,21 @@ import { dataAiReadingDisabledResponse, dataParcoursDisabledResponse, isAiReadTh
 import { downloadImageBytes } from "@/lib/blob-storage";
 import { safeFetchUrl } from "@/lib/ssrf-guard";
 import { readSourceContent } from "@/lib/ai-document-reader";
+import { checkRateLimit } from "@/lib/rate-limit";
+
+// Chaque lecture déclenche un vrai appel payant à l'API Anthropic (et,
+// pour une source de type lien, une requête HTTP sortante réelle). Le
+// garde-fou isAiReadThrottled() ci-dessous ne borne que la relecture
+// rapprochée d'UNE MÊME source : rien n'empêchait un compte SITE_MANAGER+
+// (ou un compte compromis) de créer un grand nombre de sources puis de les
+// lire chacune une seule fois, sans aucune limite — un vecteur de déni de
+// service financier réel, Bertrand finançant personnellement ces appels.
+// Plafond généreux : Bertrand migre des clients existants par lots (des
+// dizaines de documents par client), donc borné à l'organisation plutôt
+// qu'au compte, pour ne jamais bloquer une migration légitime d'un seul
+// client pendant qu'un autre se fait éventuellement abuser.
+const AI_READ_ORG_RATE_LIMIT_MAX = 60;
+const AI_READ_ORG_RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
 
 /**
  * Lecture IA d'une source (DEC-10) : produit un DataExtract + des
@@ -27,6 +42,14 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
 
   const forbidden = requirePermission((session.user as { role?: UserRole }).role, "data", "create");
   if (forbidden) return forbidden;
+
+  const orgRateLimit = checkRateLimit(`ai-read:org:${orgId}`, AI_READ_ORG_RATE_LIMIT_MAX, AI_READ_ORG_RATE_LIMIT_WINDOW_MS);
+  if (!orgRateLimit.allowed) {
+    return NextResponse.json(
+      { error: "Trop de lectures IA pour cette organisation dans la dernière heure : réessayez plus tard." },
+      { status: 429 }
+    );
+  }
 
   const { id: sourceId } = await params;
   const source = await db.dataSource.findFirst({ where: { id: sourceId, organizationId: orgId } });
