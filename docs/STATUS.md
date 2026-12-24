@@ -69,12 +69,11 @@ reste (dont `text/html`) est désormais forcé en téléchargement. Les photos
 d'évidence (risk-measures) n'étaient pas concernées (upload limité à
 jpeg/png/webp). Détail complet : `docs/SECURITY.md` §3bis.
 
-**État : corrigé et testé (794 tests unitaires/intégration + 23 E2E
-passent, `tsc`/`eslint` propres, build de production réussi), poussé sur
-la branche de développement, PAS ENCORE DÉPLOYÉ** — en attente du retour
-de Bertrand et de son autorisation explicite ("oui, déploie"), conformément
-à la règle de ce projet qui ne pré-autorise jamais de déploiement en
-production. Détail complet et action requise : `docs/HANDOFF.md`.
+**État : corrigé, testé (794 tests unitaires/intégration + 23 E2E
+passent, `tsc`/`eslint` propres, build de production réussi) et DÉPLOYÉ EN
+PRODUCTION** sur l'autorisation explicite de Bertrand ("déploie ce qui est
+prêt", 2026-12-24) — santé de production vérifiée après déploiement
+(`GET /login` → 200). Détail complet : `docs/HANDOFF.md`.
 
 ## DEC-10 (2026-12-23) — Exception scopée à la règle PRE-F16/Phase 7 : lecture IA des sources du parcours DATA
 

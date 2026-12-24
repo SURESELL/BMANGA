@@ -1,6 +1,6 @@
 # HANDOFF.md — reprise de session
 
-## ⚠️ ACTION REQUISE À TON RETOUR — Les quiz étaient cassés et fuyaient entre organisations, corrigé (pas encore déployé)
+## ✅ 4 failles de l'audit nocturne corrigées et déployées (2026-12-24)
 
 Pendant la nuit, en étendant l'audit RBAC aux routes de lecture :
 **`GET /api/quiz/[id]` ne filtrait par aucune organisation.** Le quiz n'a
@@ -59,9 +59,12 @@ désormais forcé en téléchargement. Détail complet dans `docs/SECURITY.md`
 794 tests unitaires/intégration passent, 23 tests E2E passent,
 `tsc`/`eslint` propres, build de production réussi. **Pas de migration
 Prisma** : uniquement de la logique applicative, sur les 4 failles de
-cette nuit. Dès ton retour, dis "oui, déploie" pour fusionner vers `main`,
-puis teste toi-même l'ouverture et la soumission d'un quiz réel pour
-confirmer.
+cette nuit.
+
+**Fusionné vers `main` sur ton accord explicite ("déploie ce qui est
+prêt") le 2026-12-24** — santé de production vérifiée (`GET /login` → 200)
+après déploiement. Teste toi-même l'ouverture et la soumission d'un quiz
+réel pour confirmer en conditions réelles.
 
 ## ✅ 3 failles RBAC corrigées et déployées (2026-12-24)
 
