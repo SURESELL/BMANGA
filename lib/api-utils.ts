@@ -17,6 +17,28 @@ export function safeCompare(a: string, b: string): boolean {
   return timingSafeEqual(bufA, bufB);
 }
 
+const HTML_ESCAPES: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+};
+
+/**
+ * Échappe une valeur fournie par un utilisateur (nom, nom d'organisation)
+ * avant interpolation dans un gabarit d'e-mail HTML (`lib/email.ts`). Sans
+ * cela, un nom contenant `<a href="...">`/`<script>` apparaîtrait tel quel
+ * dans l'e-mail envoyé — la plupart des clients mail bloquent déjà
+ * l'exécution de script, mais pas l'ajout de liens ou de mise en forme
+ * trompeurs. Les acteurs concernés (un ORG_ADMIN qui invite un collègue, un
+ * admin qui nomme sa propre organisation) sont déjà des rôles de confiance,
+ * d'où la sévérité limitée, mais le coût de l'échapper est nul.
+ */
+export function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
+}
+
 /**
  * Retire d'un corps de requête client les clés qui ne doivent jamais être
  * assignables en masse (identifiants, clés étrangères de tenant, horodatages

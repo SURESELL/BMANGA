@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { hashPassword } from "@/lib/password";
+import { escapeHtml } from "@/lib/api-utils";
 
 /**
  * Lien d'activation à usage unique (PREUVIA_360_PROMPT_CLAUDE_CODE.md §2 :
@@ -60,9 +61,9 @@ export async function sendActivationEmail(
   context: { recipientName?: string; orgOrCabinetName?: string } = {}
 ): Promise<{ sent: boolean; simulated: boolean }> {
   const activationUrl = buildActivationUrl(token);
-  const hello = context.recipientName ? `Bonjour ${context.recipientName},` : "Bonjour,";
+  const hello = context.recipientName ? `Bonjour ${escapeHtml(context.recipientName)},` : "Bonjour,";
   const contextLine = context.orgOrCabinetName
-    ? `<p>Un accès à PREUVIA 360 vous a été créé pour <strong>${context.orgOrCabinetName}</strong>.</p>`
+    ? `<p>Un accès à PREUVIA 360 vous a été créé pour <strong>${escapeHtml(context.orgOrCabinetName)}</strong>.</p>`
     : "";
 
   return sendEmail({

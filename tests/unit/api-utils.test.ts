@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { omitProtectedFields, safeCompare } from "@/lib/api-utils";
+import { escapeHtml, omitProtectedFields, safeCompare } from "@/lib/api-utils";
 
 // Régression : app/api/epi/[id]/route.ts et app/api/haccp/[id]/route.ts
 // faisaient `data: { ...body }` sur PATCH sans filtrer les clés du corps de
@@ -60,5 +60,26 @@ describe("safeCompare", () => {
 
   it("returns false comparing against an empty string", () => {
     expect(safeCompare("", "Bearer abc123")).toBe(false);
+  });
+});
+
+// Régression : lib/activation.ts et lib/consultation-requests.ts
+// interpolaient un nom (utilisateur invité, organisation) directement dans
+// un gabarit d'e-mail HTML sans échappement — un nom contenant une balise
+// apparaissait telle quelle dans l'e-mail envoyé.
+describe("escapeHtml", () => {
+  it("escapes the five HTML-significant characters", () => {
+    expect(escapeHtml(`<a href="x">&'</a>`)).toBe("&lt;a href=&quot;x&quot;&gt;&amp;&#39;&lt;/a&gt;");
+  });
+
+  it("leaves ordinary text untouched", () => {
+    expect(escapeHtml("Acme Sécurité & Fils")).toBe("Acme Sécurité &amp; Fils");
+  });
+
+  it("neutralizes an injected link/script so it renders as inert text", () => {
+    const malicious = `<script>alert(1)</script><a href="https://evil.example">clique ici</a>`;
+    const escaped = escapeHtml(malicious);
+    expect(escaped).not.toContain("<script>");
+    expect(escaped).not.toContain("<a href=");
   });
 });

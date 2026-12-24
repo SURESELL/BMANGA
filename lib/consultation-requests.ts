@@ -7,6 +7,7 @@
  */
 
 import { sendEmail } from "@/lib/email";
+import { escapeHtml } from "@/lib/api-utils";
 
 export const MANDATE_RENEWAL_WINDOW_MS = 30 * 24 * 60 * 60 * 1000; // 30 jours
 export const MIN_CONSULTATION_DURATION_MINUTES = 120; // 2 heures minimum, imposé par Bertrand
@@ -59,7 +60,7 @@ export async function sendConsultationRequestedEmail(
   return sendEmail({
     to,
     subject: `Nouvelle demande de rendez-vous — ${context.organizationName}`,
-    html: `<p>Bonjour,</p><p><strong>${context.organizationName}</strong> a demandé un rendez-vous (${context.meetingModeLabel}, ${context.durationMinutes} min minimum) suite à la fin prochaine de leur mandat.</p><p>Connectez-vous à votre espace consultant pour confirmer ou décliner cette demande.</p>`,
+    html: `<p>Bonjour,</p><p><strong>${escapeHtml(context.organizationName)}</strong> a demandé un rendez-vous (${context.meetingModeLabel}, ${context.durationMinutes} min minimum) suite à la fin prochaine de leur mandat.</p><p>Connectez-vous à votre espace consultant pour confirmer ou décliner cette demande.</p>`,
   });
 }
 

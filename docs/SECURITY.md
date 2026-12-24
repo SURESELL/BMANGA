@@ -214,6 +214,25 @@ organisation, donc une migration légitime d'un client n'est jamais
 affectée par un abus éventuel sur un autre. Même limite connue que le
 reste de `lib/rate-limit.ts` : en mémoire, par instance (voir §1).
 
+## 3quater. Injection HTML dans les e-mails transactionnels
+
+**Faille trouvée et corrigée (2026-12-24)** : `lib/activation.ts`
+(`sendActivationEmail`, champs `recipientName`/`orgOrCabinetName`) et
+`lib/consultation-requests.ts` (`sendConsultationRequestedEmail`, champ
+`organizationName`) interpolaient un nom fourni par un acteur de
+l'application directement dans le corps HTML de l'e-mail envoyé, sans
+échappement — un nom contenant `<a href="...">`/`<script>` apparaîtrait
+tel quel chez le destinataire. Sévérité limitée en pratique : les clients
+mail bloquent déjà l'exécution de script, et les acteurs concernés
+(un `ORG_ADMIN` qui invite un collègue, un admin qui nomme sa propre
+organisation) sont déjà des rôles de confiance — mais un lien ou une mise
+en forme trompeurs restent possibles, et le coût de la corriger est nul.
+Corrigé par `escapeHtml()` (`lib/api-utils.ts`), appliqué aux trois
+champs. `lib/email.ts` lui-même n'a pas cette faille : Resend reçoit le
+sujet et le corps via un appel JSON (`JSON.stringify`), qui échappe déjà
+correctement toute valeur contre l'injection d'en-têtes SMTP. Testé dans
+`tests/unit/api-utils.test.ts`.
+
 ## 4. Secrets
 
 - Aucun secret commité. `.env.example` et `.env.test.example` ne contiennent
