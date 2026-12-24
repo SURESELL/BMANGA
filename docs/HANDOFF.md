@@ -1,5 +1,20 @@
 # HANDOFF.md — reprise de session
 
+## ✅ 2 trouvailles supplémentaires de l'audit corrigées et déployées (2026-12-24)
+
+En continuant l'audit sur ta demande ("Continue l'audit") : une
+comparaison de `CRON_SECRET` non en temps constant (`!==` direct,
+CWE-208 — ajout de `safeCompare()` dans `lib/api-utils.ts`), et un plafond
+manquant sur la lecture IA des sources (DEC-10) : rien n'empêchait un
+compte `SITE_MANAGER`+ (ou compromis) de créer de nombreuses sources puis
+de toutes les lire sans limite — chaque lecture coûte un vrai appel
+Anthropic payant que tu finances personnellement. Ajouté un plafond de 60
+lectures/heure par organisation, assez généreux pour ne jamais gêner une
+migration légitime d'un client par lot. 798 tests passent,
+`tsc`/`eslint` propres. **Déployé en production sur ton accord explicite
+("Déploie les 2 correctifs") le 2026-12-24** — santé vérifiée
+(`GET /login` → 200). Détail complet : `docs/SECURITY.md` §1 et §3ter.
+
 ## ✅ Révocation de session JWT corrigée, testée et DÉPLOYÉE EN PRODUCTION (2026-12-24)
 
 En poursuivant l'audit de sécurité sur ta demande ("Continuer l'audit

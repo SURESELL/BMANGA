@@ -102,8 +102,10 @@ de production vérifiée après déploiement (`GET /login` → 200). Aucune
 migration Prisma impliquée.
 
 **Suite ("Continue l'audit")** : deux trouvailles supplémentaires,
-mineures, corrigées et testées (798 tests passent) mais **pas encore
-déployées** (poussées sur la branche de développement) :
+mineures, corrigées, testées (798 tests passent) et **DÉPLOYÉES EN
+PRODUCTION** sur l'autorisation explicite de Bertrand ("Déploie les 2
+correctifs", 2026-12-24) — santé de production vérifiée après déploiement
+(`GET /login` → 200) :
 - **7. Comparaison de `CRON_SECRET` non en temps constant**
   (`app/api/cron/analytics-reports/route.ts`) : `!==` direct sur une
   chaîne, fuite de temps théorique (CWE-208). Ajout de `safeCompare()`
