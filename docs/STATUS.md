@@ -57,7 +57,19 @@ Un second balayage (51 occurrences de `findMany` sur un modèle avec
 supplémentaire — toutes déjà correctement bornées par une vérification
 préalable ou un champ d'appartenance.
 
-**État : corrigé et testé (791 tests unitaires/intégration + 23 E2E
+**5. Dépôt de fichiers du parcours DATA** (`lib/blob-storage.ts` et
+`GET /api/data-sources/[id]/file`). `text/html` est un type de source
+accepté, mais la route le servait avec `Content-Type: text/html` : un
+navigateur l'interprète alors comme une page sous une URL de
+l'application. La CSP (nonce `strict-dynamic`) bloque déjà l'exécution de
+script, mais pas une redirection `<meta http-equiv="refresh">` vers une
+page de phishing. Corrigé par `shouldServeInline()` : seuls les types
+affichés délibérément dans le navigateur (image, PDF) restent en ligne, le
+reste (dont `text/html`) est désormais forcé en téléchargement. Les photos
+d'évidence (risk-measures) n'étaient pas concernées (upload limité à
+jpeg/png/webp). Détail complet : `docs/SECURITY.md` §3bis.
+
+**État : corrigé et testé (794 tests unitaires/intégration + 23 E2E
 passent, `tsc`/`eslint` propres, build de production réussi), poussé sur
 la branche de développement, PAS ENCORE DÉPLOYÉ** — en attente du retour
 de Bertrand et de son autorisation explicite ("oui, déploie"), conformément

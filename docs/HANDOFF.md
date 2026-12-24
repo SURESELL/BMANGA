@@ -42,12 +42,26 @@ une) sont déjà correctement protégées.
 **Ajouté aussi la toute première couverture E2E du passage d'un quiz**
 (`tests/e2e/quiz-player.spec.ts`, navigateur réel contre l'application
 buildée) — c'est précisément l'absence de ce test qui avait laissé passer
-les deux bugs ci-dessus sans être jamais détectés. 23 tests E2E passent,
-791 tests unitaires/intégration passent, `tsc`/`eslint` propres, build de
-production réussi. **Pas de migration Prisma** : uniquement de la logique
-applicative. Dès ton retour, dis "oui, déploie" pour fusionner vers
-`main`, puis teste
-toi-même l'ouverture et la soumission d'un quiz réel pour confirmer.
+les deux bugs ci-dessus sans être jamais détectés.
+
+**En poursuivant l'audit sur le dépôt de fichiers du parcours DATA**, j'ai
+trouvé une quatrième faille, différente des précédentes : `text/html` est
+un type de source accepté (export HTML d'une page officielle), mais
+`GET /api/data-sources/[id]/file` le servait tel quel — un navigateur
+l'interprète alors comme une page sous une URL de l'application. La CSP du
+site bloque déjà l'exécution de script (pas d'`unsafe-inline`), mais pas
+une redirection `<meta http-equiv="refresh">` vers une page de phishing.
+Corrigé : seuls les types affichés délibérément dans le navigateur (image,
+PDF) restent affichés en ligne, tout le reste (dont `text/html`) est
+désormais forcé en téléchargement. Détail complet dans `docs/SECURITY.md`
+§3bis. Les photos d'évidence (risk-measures) n'étaient pas concernées.
+
+794 tests unitaires/intégration passent, 23 tests E2E passent,
+`tsc`/`eslint` propres, build de production réussi. **Pas de migration
+Prisma** : uniquement de la logique applicative, sur les 4 failles de
+cette nuit. Dès ton retour, dis "oui, déploie" pour fusionner vers `main`,
+puis teste toi-même l'ouverture et la soumission d'un quiz réel pour
+confirmer.
 
 ## ✅ 3 failles RBAC corrigées et déployées (2026-12-24)
 

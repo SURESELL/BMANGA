@@ -125,6 +125,29 @@ tests contre une vraie base, un bug Prisma indépendant (non lié à la
 sécurité, voir `docs/STATUS.md` §Audit de sécurité nocturne) a aussi été
 découvert et corrigé sur les deux routes quiz.
 
+## 3bis. Dépôt de fichiers (upload)
+
+Validation côté serveur systématique avant dépôt sur Vercel Blob
+(`lib/blob-storage.ts`) : allowlist explicite de types MIME (jamais
+« tout fichier »), taille maximale (8 Mo photos, 20 Mo documents),
+stockage en accès `private` (pas d'URL publique devinable), lecture
+uniquement via une route authentifiée et cloisonnée par organisation.
+
+**Faille trouvée et corrigée (2026-12-24)** : `ALLOWED_DOCUMENT_TYPES`
+(parcours DATA, `GET /api/data-sources/[id]/file`) inclut `text/html` comme
+type de source légitime, mais la route le servait avec
+`Content-Type: text/html` — le navigateur l'interprète alors comme une
+page sous une URL de l'application. La CSP (`script-src` à nonce
+`strict-dynamic`, voir §suivant) bloque déjà l'exécution de script, mais
+pas une redirection `<meta http-equiv="refresh">` vers une page de
+phishing, un vecteur que la CSP ne couvre pas. Corrigé par
+`shouldServeInline()` : seuls les types affichés délibérément dans le
+navigateur (image/*, PDF) restent inline ; le reste (dont `text/html`) est
+désormais servi avec `Content-Disposition: attachment`. Les photos
+d'évidence (risk-measures) n'étaient pas concernées (upload limité à
+jpeg/png/webp par `validateImageUpload()`). Testé dans
+`tests/unit/blob-storage.test.ts`.
+
 ## 4. Secrets
 
 - Aucun secret commité. `.env.example` et `.env.test.example` ne contiennent
