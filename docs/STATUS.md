@@ -95,14 +95,11 @@ de redirection infinie que ce changement provoquait entre le middleware
 `app/api/auth/revoked-logout/route.ts`. Détail complet :
 `docs/SECURITY.md` §1.
 
-**État (faille 6) : corrigé et testé (794 tests + 24 E2E passent,
-`tsc`/`eslint` propres, build réussi), poussé sur la branche de
-développement — PAS ENCORE DÉPLOYÉ EN PRODUCTION.** Volontairement : ce
-correctif touche le mécanisme d'authentification central de toute
-l'application (utilisé par chaque route API et chaque page protégée) ;
-malgré une suite de tests qui passe intégralement, une revue par Bertrand
-avant mise en production est jugée justifiée vu l'ampleur de ce qui est
-modifié. Dis "oui, déploie" pour le mettre en production.
+**État (faille 6) : corrigé, testé (794 tests + 24 E2E passent,
+`tsc`/`eslint` propres, build réussi) et DÉPLOYÉ EN PRODUCTION** sur
+l'autorisation explicite de Bertrand ("Oui, déploie", 2026-12-24) — santé
+de production vérifiée après déploiement (`GET /login` → 200). Aucune
+migration Prisma impliquée.
 
 ## DEC-10 (2026-12-23) — Exception scopée à la règle PRE-F16/Phase 7 : lecture IA des sources du parcours DATA
 

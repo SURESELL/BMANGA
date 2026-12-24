@@ -1,6 +1,6 @@
 # HANDOFF.md — reprise de session
 
-## ⚠️ ACTION REQUISE À TON RETOUR — Révocation de session JWT corrigée, PAS ENCORE DÉPLOYÉE (2026-12-24)
+## ✅ Révocation de session JWT corrigée, testée et DÉPLOYÉE EN PRODUCTION (2026-12-24)
 
 En poursuivant l'audit de sécurité sur ta demande ("Continuer l'audit
 sécurité"), et en vérifiant ce que révoque vraiment la suppression d'un
@@ -33,14 +33,9 @@ technique complet.
 
 794 tests unitaires/intégration + 24 tests E2E passent (dont le nouveau
 test de régression), `tsc`/`eslint` propres, build de production réussi.
-**Poussé sur la branche de développement, mais volontairement PAS ENCORE
-DÉPLOYÉ EN PRODUCTION** : ce correctif touche le mécanisme
-d'authentification central utilisé par toute l'application, et malgré une
-suite de tests qui passe intégralement, je préfère que tu en sois informé
-avant la mise en production plutôt que de la déployer de façon autonome
-comme les 4 autres correctifs de cette nuit (voir section suivante).
-**Dis "oui, déploie" pour le mettre en production**, ou pose-moi des
-questions d'abord si tu veux revoir le détail.
+**Fusionné vers `main` sur ton accord explicite ("Oui, déploie") le
+2026-12-24** — santé de production vérifiée après déploiement
+(`GET /login` → 200). Aucune migration Prisma impliquée.
 
 **Par ailleurs** : `npm audit` signale une faille haute dans `zod` (déni de
 service par épuisement mémoire). Pas de version 3.x corrigée n'existe — le
