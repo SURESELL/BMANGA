@@ -46,6 +46,9 @@ export interface ReportScheduleRunResult {
   simulated: number;
   failed: number;
   skipped?: "already-sent-this-period" | "no-recipients";
+  /** Exception inattendue pour cette organisation (ex: données incohérentes) —
+   * capturée pour ne jamais bloquer l'envoi des autres organisations du lot. */
+  error?: string;
 }
 
 /**
@@ -67,56 +70,72 @@ export async function runDueReportSchedules(now: Date = new Date()): Promise<Rep
   const results: ReportScheduleRunResult[] = [];
 
   for (const schedule of schedules) {
-    const { periodStart, periodEnd, results: metrics } = await computeAndPersistSnapshots(
-      schedule.organizationId,
-      null
-    );
+    try {
+      const { periodStart, periodEnd, results: metrics } = await computeAndPersistSnapshots(
+        schedule.organizationId,
+        null
+      );
 
-    if (schedule.lastSentPeriodStart && schedule.lastSentPeriodStart.getTime() === periodStart.getTime()) {
+      if (schedule.lastSentPeriodStart && schedule.lastSentPeriodStart.getTime() === periodStart.getTime()) {
+        results.push({
+          organizationId: schedule.organizationId,
+          recipients: schedule.recipientEmails.length,
+          sent: 0,
+          simulated: 0,
+          failed: 0,
+          skipped: "already-sent-this-period",
+        });
+        continue;
+      }
+
+      if (schedule.recipientEmails.length === 0) {
+        results.push({
+          organizationId: schedule.organizationId,
+          recipients: 0,
+          sent: 0,
+          simulated: 0,
+          failed: 0,
+          skipped: "no-recipients",
+        });
+        continue;
+      }
+
+      const html = buildReportEmailHtml(schedule.organization.name, periodStart, periodEnd, metrics);
+      const subject = `Rapport mensuel PREUVIA DUERP — ${formatDate(periodStart)}`;
+
+      let sent = 0;
+      let simulated = 0;
+      let failed = 0;
+      for (const to of schedule.recipientEmails) {
+        const outcome = await sendEmail({ to, subject, html });
+        if (outcome.sent) sent++;
+        else if (outcome.simulated) simulated++;
+        else failed++;
+      }
+
+      if (failed === 0) {
+        await db.reportSchedule.update({
+          where: { id: schedule.id },
+          data: { lastSentAt: now, lastSentPeriodStart: periodStart },
+        });
+      }
+
+      results.push({ organizationId: schedule.organizationId, recipients: schedule.recipientEmails.length, sent, simulated, failed });
+    } catch (err) {
+      // Une organisation en échec (données incohérentes, panne DB
+      // transitoire...) ne doit jamais empêcher l'envoi du rapport aux
+      // autres organisations du lot — la tâche planifiée est quotidienne
+      // et idempotente par période, donc celle-ci sera retentée demain.
+      console.error(`[analytics-report] organizationId=${schedule.organizationId}`, err);
       results.push({
         organizationId: schedule.organizationId,
         recipients: schedule.recipientEmails.length,
         sent: 0,
         simulated: 0,
         failed: 0,
-        skipped: "already-sent-this-period",
-      });
-      continue;
-    }
-
-    if (schedule.recipientEmails.length === 0) {
-      results.push({
-        organizationId: schedule.organizationId,
-        recipients: 0,
-        sent: 0,
-        simulated: 0,
-        failed: 0,
-        skipped: "no-recipients",
-      });
-      continue;
-    }
-
-    const html = buildReportEmailHtml(schedule.organization.name, periodStart, periodEnd, metrics);
-    const subject = `Rapport mensuel PREUVIA DUERP — ${formatDate(periodStart)}`;
-
-    let sent = 0;
-    let simulated = 0;
-    let failed = 0;
-    for (const to of schedule.recipientEmails) {
-      const outcome = await sendEmail({ to, subject, html });
-      if (outcome.sent) sent++;
-      else if (outcome.simulated) simulated++;
-      else failed++;
-    }
-
-    if (failed === 0) {
-      await db.reportSchedule.update({
-        where: { id: schedule.id },
-        data: { lastSentAt: now, lastSentPeriodStart: periodStart },
+        error: err instanceof Error ? err.message : "Erreur inconnue",
       });
     }
-
-    results.push({ organizationId: schedule.organizationId, recipients: schedule.recipientEmails.length, sent, simulated, failed });
   }
 
   return results;

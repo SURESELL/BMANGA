@@ -559,6 +559,38 @@ menés à bien :
   rechargement), puis supprimé le test jetable. 813 tests + 24 E2E
   passent, build et lint propres.
 
+- **En vérifiant si d'autres appelants de `sendEmail` avaient le même
+  problème d'isolation, trouvé une vraie panne multi-tenant** :
+  `lib/analytics-report.ts#runDueReportSchedules` (tâche planifiée
+  quotidienne, rapport mensuel par e-mail) boucle sur toutes les
+  organisations ayant activé un calendrier d'envoi, sans `try/catch`
+  autour de chaque itération. Si `computeAndPersistSnapshots` lève une
+  exception pour UNE organisation (données incohérentes pour cette
+  organisation précise, panne DB transitoire...), la boucle s'arrête net
+  : toutes les organisations suivantes de la liste ne reçoivent **aucun**
+  rapport ce jour-là, sans lien avec leurs propres données. Pour une
+  panne transitoire d'un jour, le prochain passage quotidien rattrape
+  tout le monde (la tâche est déjà idempotente par période) — mais pour
+  une organisation dont les données posent un problème *persistant*
+  (donc qui replante tous les jours), c'est un blocage permanent et
+  silencieux du rapport mensuel de **toutes les autres organisations**
+  du lot, un risque direct à l'échelle avec plusieurs clients.
+  Corrigé en encadrant chaque itération individuellement : une
+  organisation en échec est journalisée et marquée `error` dans le
+  résultat renvoyé par la fonction, sans jamais interrompre le traitement
+  des organisations suivantes ; la sienne reste simplement non marquée
+  comme envoyée (donc retentée automatiquement le lendemain, comme avant).
+  Testé avec une vraie injection de panne (`vi.spyOn` sur
+  `computeAndPersistSnapshots`, qui lève pour une organisation précise et
+  se comporte normalement pour l'autre) dans
+  `tests/integration/analytics-report-schedule.test.ts` : l'organisation
+  saine reçoit bien son rapport et voit sa période marquée comme traitée,
+  l'organisation en échec reste non marquée (donc retentée le lendemain).
+  814 tests (813 + ce nouveau cas) + 23/24 E2E passent (le 24ᵉ, sur la
+  MFA, est un flake TOTP déjà observé plus tôt dans la session, sans
+  rapport avec ce changement — repassé seul immédiatement après, vert),
+  build et lint propres.
+
   Suite de la même recherche sur toute l'app
   (`if (res.ok) {...}` sans `else`) : un troisième cas réel trouvé dans
   `training/[id]/sessions/[sessionId]/page.tsx` (inscription et

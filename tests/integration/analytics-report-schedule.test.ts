@@ -1,6 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import { runDueReportSchedules } from "@/lib/analytics-report";
+import * as metrics from "@/lib/metrics";
 
 // PRE-F17 du CDC PREUVIA 360 ("report_schedule") : envoi périodique
 // automatisé des tableaux de bord. Couvre ici la logique métier
@@ -84,5 +85,48 @@ describe("runDueReportSchedules", () => {
       where: { organizationId: org.id, metricDefinitionId: definitions[0].id },
     });
     expect(withSnapshot).not.toBeNull();
+  });
+
+  describe("isolation entre organisations", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("une organisation dont le calcul échoue n'empêche pas l'envoi aux autres organisations du lot", async () => {
+      // Repart d'une période non traitée pour les deux organisations, pour
+      // ne pas se heurter à l'idempotence posée par les tests précédents.
+      await db.reportSchedule.updateMany({
+        where: { organizationId: { in: [org.id, otherOrg.id] } },
+        data: { lastSentAt: null, lastSentPeriodStart: null, isActive: true },
+      });
+      await db.reportSchedule.upsert({
+        where: { organizationId: otherOrg.id },
+        create: { organizationId: otherOrg.id, recipientEmails: ["autre-org@preuvia.test"], isActive: true },
+        update: { recipientEmails: ["autre-org@preuvia.test"], isActive: true, lastSentAt: null, lastSentPeriodStart: null },
+      });
+
+      const real = metrics.computeAndPersistSnapshots;
+      vi.spyOn(metrics, "computeAndPersistSnapshots").mockImplementation((organizationId, upToDate) => {
+        if (organizationId === org.id) throw new Error("panne simulée pour cette organisation");
+        return real(organizationId, upToDate);
+      });
+
+      const results = await runDueReportSchedules();
+
+      const broken = results.find((r) => r.organizationId === org.id);
+      expect(broken?.error).toBe("panne simulée pour cette organisation");
+      expect(broken?.sent).toBe(0);
+
+      const healthy = results.find((r) => r.organizationId === otherOrg.id);
+      expect(healthy?.error).toBeUndefined();
+      expect(healthy?.skipped).toBeUndefined();
+      expect(healthy!.sent + healthy!.simulated).toBe(1);
+
+      const reloadedHealthy = await db.reportSchedule.findUniqueOrThrow({ where: { organizationId: otherOrg.id } });
+      expect(reloadedHealthy.lastSentPeriodStart).not.toBeNull();
+
+      const reloadedBroken = await db.reportSchedule.findUniqueOrThrow({ where: { organizationId: org.id } });
+      expect(reloadedBroken.lastSentPeriodStart).toBeNull();
+    });
   });
 });
