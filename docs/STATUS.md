@@ -1,7 +1,10 @@
 # STATUS.md — PREUVIA DUERP
 
-Dernière mise à jour : 2026-12-24 (audit de sécurité nocturne — voir
-§Audit de sécurité ci-dessous, juste en dessous de cette note ; avant ça,
+Dernière mise à jour : 2026-12-25 (suite de l'audit de sécurité nocturne
+du 2026-12-24, pendant une nouvelle absence de Bertrand : 4 correctifs
+supplémentaires trouvés, testés et déployés — voir les 4 dernières
+entrées de la section "Audit de sécurité nocturne" juste en dessous ;
+avant ça,
 DEC-10 : exception scopée à la règle PRE-F16/Phase 7 pour la lecture IA
 des sources du parcours DATA — voir §DEC-10 ; les chantiers intermédiaires
 entre le 2026-12-19 et le 2026-12-23 sont résumés dans la section
