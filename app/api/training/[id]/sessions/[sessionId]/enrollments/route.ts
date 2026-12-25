@@ -45,8 +45,14 @@ export async function POST(req: NextRequest, { params }: Params) {
   const parsed = EnrollSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Données invalides", details: parsed.error.flatten() }, { status: 400 });
 
-  const existing = await db.trainingEnrollment.findFirst({
-    where: { sessionId, userId: parsed.data.learnerId },
+  // L'unicité réelle en base porte sur (userId, courseId), pas sur la
+  // session : un apprenant déjà inscrit à cette formation (auto-inscription
+  // via /enroll, ou une autre session de la même formation) a déjà une ligne
+  // TrainingEnrollment pour ce cours. Vérifier seulement sessionId+userId
+  // laissait passer ce cas puis plantait plus bas sur la contrainte
+  // d'unicité (userId_courseId) au moment du create.
+  const existing = await db.trainingEnrollment.findUnique({
+    where: { userId_courseId: { userId: parsed.data.learnerId, courseId: id } },
   });
   if (existing) return NextResponse.json({ error: "Déjà inscrit" }, { status: 409 });
 

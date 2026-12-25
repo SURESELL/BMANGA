@@ -640,6 +640,29 @@ menés à bien :
   l'avenir, pas la preuve d'un bug présent. 819 tests (815 + ces 4
   nouveaux cas), build et lint propres.
 
+- **Balayage systématique de toutes les contraintes `@unique`/`@@unique`
+  du schéma** à la recherche d'autres `create()` non protégés (même
+  classe que le correctif `users/invite` ci-dessus) : la plupart sont
+  soit déjà protégées par un `upsert` (`ReportSchedule`, `Subscription`
+  côté admin/webhook/virement), soit des données de référence jamais
+  créées via une route applicative (`Hazard.code`, `Qualiopi*.code`),
+  soit des jetons aléatoires non devinables (risque de collision nul en
+  pratique). Trouvé un vrai cas : `POST /api/training/[id]/sessions/
+  [sessionId]/enrollments` vérifiait l'existence d'une inscription par
+  `(sessionId, userId)`, alors que la contrainte réelle en base porte
+  sur `(userId, courseId)` — un apprenant déjà inscrit à la formation
+  (auto-inscription via `/enroll`, ou une autre session de la même
+  formation) passait ce contrôle mal cadré puis plantait sur la
+  contrainte d'unicité au `create()`. Pas une race condition : une
+  admin qui assigne à une session un apprenant déjà inscrit par
+  ailleurs à la même formation est un scénario tout à fait normal.
+  Corrigé en vérifiant par la bonne clé composite (`userId_courseId`),
+  même comportement de refus (409 « Déjà inscrit »), juste bien cadré.
+  Vérifié de la même façon que pour `users/invite` (test rouge avec le
+  `PrismaClientKnownRequestError` brut en rejouant l'ancien code, puis
+  vert avec le correctif). 821 tests (819 + ces 2 nouveaux cas) + 24 E2E
+  passent, build et lint propres.
+
   Suite de la même recherche sur toute l'app
   (`if (res.ok) {...}` sans `else`) : un troisième cas réel trouvé dans
   `training/[id]/sessions/[sessionId]/page.tsx` (inscription et
