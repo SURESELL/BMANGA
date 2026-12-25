@@ -43,6 +43,13 @@ export async function POST(req: NextRequest) {
   const existing = await db.user.findFirst({ where: { email, organizationId: orgId, deletedAt: null } });
   if (existing) return NextResponse.json({ error: "Cet utilisateur est déjà dans l'organisation." }, { status: 409 });
 
+  // L'e-mail est unique globalement (un compte = une organisation) : sans ce
+  // contrôle, inviter un e-mail déjà pris par une AUTRE organisation
+  // passerait le contrôle ci-dessus (qui ne regarde que cette organisation)
+  // puis ferait planter la création plus bas sur la contrainte d'unicité.
+  const existingElsewhere = await db.user.findUnique({ where: { email } });
+  if (existingElsewhere) return NextResponse.json({ error: "Un compte existe déjà avec cet e-mail." }, { status: 409 });
+
   // Lien d'activation à usage unique : aucun mot de passe n'est généré ni
   // transmis (PREUVIA_360_PROMPT_CLAUDE_CODE.md §2). Le mot de passe stocké
   // est aléatoire et jamais communiqué — seul le lien envoyé par e-mail

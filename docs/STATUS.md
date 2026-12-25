@@ -591,6 +591,32 @@ menés à bien :
   rapport avec ce changement — repassé seul immédiatement après, vert),
   build et lint propres.
 
+- **En comparant `users/invite` aux deux autres routes qui créent un
+  compte (`admin/consultancy-workspaces`, `consultant/clients`), trouvé
+  une vraie incohérence, pas juste une race condition théorique** :
+  `User.email` est unique **globalement** dans le schéma (un compte = une
+  seule organisation, confirmé par `deleteOrganizationUser` qui renomme
+  l'e-mail à la suppression pour le libérer). Les deux autres routes
+  vérifient déjà cette contrainte globalement avant de créer le compte
+  (`findUnique({ where: { email } })` → 409 « Un compte existe déjà avec
+  cet e-mail. »). `users/invite` ne vérifiait l'existence que **dans
+  l'organisation de l'appelant** (`findFirst({ email, organizationId })`)
+  — inviter un e-mail déjà utilisé par une **autre** organisation passait
+  ce contrôle sans problème, puis plantait plus loin sur la contrainte
+  d'unicité Prisma (le même genre de 500 vide corrigé plus haut cette
+  nuit, ici depuis une cause différente). Pas une race condition rare :
+  déterministe et reproductible à tous les coups dès qu'un e-mail est
+  déjà pris ailleurs — un scénario tout à fait normal (ex: un consultant
+  déjà rattaché à un autre cabinet, quelqu'un qui change d'employeur).
+  Corrigé en ajoutant le même contrôle global, avec exactement le même
+  message que les deux autres routes, pour rester cohérent.
+  Vérifié en reproduisant volontairement l'ancien bug avant de confirmer
+  le correctif (`git stash` du fichier corrigé, test rouge avec le
+  `PrismaClientKnownRequestError` brut attendu, puis `stash pop` et test
+  vert) — preuve que le test couvre bien le vrai défaut et pas un cas
+  qui passait déjà. 815 tests (814 + ce nouveau cas) + 24 E2E passent,
+  build et lint propres.
+
   Suite de la même recherche sur toute l'app
   (`if (res.ok) {...}` sans `else`) : un troisième cas réel trouvé dans
   `training/[id]/sessions/[sessionId]/page.tsx` (inscription et
