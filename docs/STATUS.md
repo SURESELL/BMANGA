@@ -620,6 +620,26 @@ menés à bien :
   qui passait déjà. 815 tests (814 + ce nouveau cas) + 24 E2E passent,
   build et lint propres.
 
+- **Changement de nature, pas une correction cette fois** : en vérifiant
+  que les routes récentes du parcours DATA (DEC-10) étaient couvertes
+  aussi solidement que le reste de l'app, trouvé que `PATCH /api/data-
+  propositions/[id]` — la porte de validation humaine, qui décide si une
+  proposition (saisie manuelle ou lecture IA) devient VALIDATED ou
+  REJECTED — n'avait **aucun test direct**, ni unitaire ni E2E. C'est le
+  garde-fou central du parcours (DEC-10 : "une proposition d'origine AI
+  suit exactement le même cycle de validation humaine qu'une proposition
+  HUMAN"), donc une lacune qui vaut la peine d'être comblée même sans bug
+  trouvé derrière. Ajouté `tests/integration/data-propositions-
+  validate.test.ts` : refus d'un rôle non habilité (403, rien touché en
+  base), cloisonnement inter-organisation (404, pas de fuite d'existence),
+  validation par un ORG_ADMIN de la bonne organisation (200, trace
+  d'audit posée), et décision définitive une fois prise (409 sur une
+  deuxième tentative, même rejouée par la même personne). Les 4 passent
+  du premier coup : aucun défaut trouvé, la route fonctionnait déjà
+  correctement — ce correctif-ci est uniquement un filet de sécurité pour
+  l'avenir, pas la preuve d'un bug présent. 819 tests (815 + ces 4
+  nouveaux cas), build et lint propres.
+
   Suite de la même recherche sur toute l'app
   (`if (res.ok) {...}` sans `else`) : un troisième cas réel trouvé dans
   `training/[id]/sessions/[sessionId]/page.tsx` (inscription et
