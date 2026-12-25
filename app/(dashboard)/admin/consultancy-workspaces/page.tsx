@@ -16,7 +16,19 @@ export default async function ConsultancyWorkspacesPage() {
     orderBy: { createdAt: "desc" },
     include: {
       _count: { select: { members: true, clientAccess: true } },
-      members: { select: { id: true, email: true, name: true }, take: 5 },
+      members: {
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          activationTokens: {
+            where: { usedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
+            select: { id: true },
+            take: 1,
+          },
+        },
+        take: 5,
+      },
     },
   });
 
@@ -27,7 +39,7 @@ export default async function ConsultancyWorkspacesPage() {
     createdAt: w.createdAt.toISOString(),
     memberCount: w._count.members,
     clientCount: w._count.clientAccess,
-    members: w.members,
+    members: w.members.map(({ activationTokens, ...m }) => ({ ...m, pendingActivation: activationTokens.length > 0 })),
   }));
 
   return (

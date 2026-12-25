@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Briefcase, PlusCircle, Users } from "lucide-react";
+import { Briefcase, PlusCircle, Users, Send } from "lucide-react";
 
 interface Workspace {
   id: string;
@@ -10,7 +10,7 @@ interface Workspace {
   createdAt: string;
   memberCount: number;
   clientCount: number;
-  members: { id: string; email: string; name: string | null }[];
+  members: { id: string; email: string; name: string | null; pendingActivation: boolean }[];
 }
 
 interface CreateResult {
@@ -28,6 +28,35 @@ export function WorkspaceManager({ initialWorkspaces }: { initialWorkspaces: Wor
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState("");
   const [createResult, setCreateResult] = useState<CreateResult | null>(null);
+  const [resendingId, setResendingId] = useState<string | null>(null);
+  const [resendFeedback, setResendFeedback] = useState<{ id: string; ok: boolean; message: string } | null>(null);
+
+  async function handleResendActivation(member: { id: string; email: string; name: string | null }) {
+    setResendingId(member.id);
+    setResendFeedback(null);
+
+    try {
+      const res = await fetch(`/api/users/${member.id}/activation`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) {
+        setResendFeedback({ id: member.id, ok: false, message: data.error ?? "Erreur lors du renvoi" });
+      } else if (data.invitationSent || data.invitationSimulated) {
+        setResendFeedback({
+          id: member.id,
+          ok: true,
+          message: data.invitationSimulated
+            ? "Environnement de test : envoi journalisé, aucun e-mail réel expédié."
+            : "Nouveau lien d'activation envoyé.",
+        });
+      } else {
+        setResendFeedback({ id: member.id, ok: false, message: "L'envoi a échoué (problème réseau ou service d'e-mail). Réessayez." });
+      }
+    } catch {
+      setResendFeedback({ id: member.id, ok: false, message: "Erreur réseau" });
+    } finally {
+      setResendingId(null);
+    }
+  }
 
   async function handleCreate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -61,7 +90,7 @@ export function WorkspaceManager({ initialWorkspaces }: { initialWorkspaces: Wor
             createdAt: data.createdAt,
             memberCount: 1,
             clientCount: 0,
-            members: [{ id: data.owner.id, email: data.owner.email, name: null }],
+            members: [{ id: data.owner.id, email: data.owner.email, name: null, pendingActivation: true }],
           },
           ...prev,
         ]);
@@ -86,19 +115,24 @@ export function WorkspaceManager({ initialWorkspaces }: { initialWorkspaces: Wor
       </div>
 
       {createResult && (
-        <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-5 space-y-1">
-          <p className="text-sm font-semibold text-emerald-900">
-            Cabinet {createResult.name} créé — lien d&apos;activation envoyé à {createResult.owner.email}
+        <div className={`border rounded-xl p-5 space-y-1 ${createResult.owner.invitationSent || createResult.owner.invitationSimulated ? "bg-emerald-50 border-emerald-300" : "bg-amber-50 border-amber-300"}`}>
+          <p className={`text-sm font-semibold ${createResult.owner.invitationSent || createResult.owner.invitationSimulated ? "text-emerald-900" : "text-amber-900"}`}>
+            Cabinet {createResult.name} créé
+            {createResult.owner.invitationSent || createResult.owner.invitationSimulated
+              ? ` — lien d'activation envoyé à ${createResult.owner.email}`
+              : ` — l'e-mail d'activation n'a pas pu être envoyé à ${createResult.owner.email}`}
           </p>
-          <p className="text-xs text-emerald-800">
+          <p className={`text-xs ${createResult.owner.invitationSent || createResult.owner.invitationSimulated ? "text-emerald-800" : "text-amber-800"}`}>
             {createResult.owner.invitationSimulated
               ? "Environnement de test : l'envoi a été journalisé côté serveur, aucun e-mail réel n'a été expédié."
-              : "Le consultant doit cliquer sur le lien reçu par e-mail pour définir lui-même son mot de passe. Aucun mot de passe n'a été généré ni affiché ici."}
+              : createResult.owner.invitationSent
+              ? "Le consultant doit cliquer sur le lien reçu par e-mail pour définir lui-même son mot de passe. Aucun mot de passe n'a été généré ni affiché ici."
+              : "Le cabinet est bien créé, mais l'envoi a échoué (problème réseau ou service d'e-mail). Utilisez le bouton de renvoi sur sa ligne ci-dessous pour réessayer."}
           </p>
           <button
             type="button"
             onClick={() => { setCreateResult(null); setShowForm(false); }}
-            className="text-xs text-emerald-900 underline hover:no-underline"
+            className={`text-xs underline hover:no-underline ${createResult.owner.invitationSent || createResult.owner.invitationSimulated ? "text-emerald-900" : "text-amber-900"}`}
           >
             Fermer
           </button>
@@ -157,20 +191,49 @@ export function WorkspaceManager({ initialWorkspaces }: { initialWorkspaces: Wor
           </div>
         ) : (
           <div className="divide-y divide-gray-100">
-            {workspaces.map((w) => (
-              <div key={w.id} className="flex items-center gap-4 px-5 py-3 hover:bg-gray-50 transition-colors">
-                <div className="w-9 h-9 rounded-lg bg-[#145B8C]/10 flex items-center justify-center shrink-0">
-                  <Briefcase className="w-4 h-4 text-[#145B8C]" />
+            {workspaces.map((w) => {
+              const owner = w.members[0];
+              return (
+                <div key={w.id} className="px-5 py-3 hover:bg-gray-50 transition-colors">
+                  <div className="flex items-center gap-4">
+                    <div className="w-9 h-9 rounded-lg bg-[#145B8C]/10 flex items-center justify-center shrink-0">
+                      <Briefcase className="w-4 h-4 text-[#145B8C]" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-gray-900">{w.name}</p>
+                      <div className="flex items-center gap-1 text-xs text-gray-400">
+                        {owner?.email ?? "—"}
+                        {owner?.pendingActivation && (
+                          <span className="ml-1 text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-1.5 py-0 font-medium">
+                            Invitation en attente
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-xs text-gray-500 shrink-0">
+                      <Users className="w-3.5 h-3.5" /> {w.memberCount} · {w.clientCount} client{w.clientCount > 1 ? "s" : ""}
+                    </div>
+                    {owner?.pendingActivation && (
+                      <button
+                        type="button"
+                        onClick={() => handleResendActivation(owner)}
+                        disabled={resendingId === owner.id}
+                        className="text-gray-400 hover:text-[#145B8C] transition-colors p-1 disabled:opacity-50 shrink-0"
+                        aria-label={`Renvoyer l'invitation à ${owner.email}`}
+                        title="Renvoyer l'invitation"
+                      >
+                        <Send className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                  {resendFeedback && owner && resendFeedback.id === owner.id && (
+                    <p className={`text-xs mt-1 ml-13 ${resendFeedback.ok ? "text-emerald-700" : "text-amber-700"}`}>
+                      {resendFeedback.message}
+                    </p>
+                  )}
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-gray-900">{w.name}</p>
-                  <p className="text-xs text-gray-400">{w.members[0]?.email ?? "—"}</p>
-                </div>
-                <div className="flex items-center gap-1.5 text-xs text-gray-500 shrink-0">
-                  <Users className="w-3.5 h-3.5" /> {w.memberCount} · {w.clientCount} client{w.clientCount > 1 ? "s" : ""}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

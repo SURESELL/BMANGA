@@ -11,9 +11,21 @@ export async function GET() {
 
   const users = await db.user.findMany({
     where: { organizationId: orgId, isActive: true, deletedAt: null },
-    select: { id: true, name: true, email: true, role: true },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      activationTokens: {
+        where: { usedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
+        select: { id: true },
+        take: 1,
+      },
+    },
     orderBy: { name: "asc" },
   });
 
-  return NextResponse.json(users);
+  return NextResponse.json(
+    users.map(({ activationTokens, ...u }) => ({ ...u, pendingActivation: activationTokens.length > 0 }))
+  );
 }

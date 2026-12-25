@@ -514,6 +514,51 @@ menés à bien :
   « Données invalides », jamais sur un plantage. 813 tests + 24 E2E
   passent, build propre.
 
+- **En creusant le même sujet, trouvé une vraie panne de bonne foi** :
+  `lib/email.ts#sendEmail` appelait `fetch()` vers l'API Resend sans
+  filet — une vraie panne réseau (DNS, timeout, Resend en panne) levait
+  une exception non rattrapée. Comme les 3 routes qui envoient un e-mail
+  d'activation (`users/invite`, `admin/consultancy-workspaces`,
+  `consultant/clients`) l'appellent **après** que le compte ait déjà été
+  créé en base (transaction déjà validée), et qu'aucune des trois n'a de
+  `try/catch` autour de l'appel, une telle panne faisait planter toute la
+  requête avec un 500 vide — alors que le compte, lui, existait bel et
+  bien. L'utilisateur voyait « échec de la création » pour une création
+  qui avait en fait réussi.
+  Corrigé à la source : `sendEmail` attrape maintenant toute exception
+  réseau et retombe sur `{ sent: false, simulated: false }`, exactement
+  comme son chemin existant pour une réponse HTTP non-2xx de Resend — zéro
+  changement de signature, les 7 appelants existants gèrent déjà ce retour
+  correctement (ils l'exposent déjà comme `invitationSent`/`invitationSimulated`).
+  **En vérifiant les appelants, trouvé un deuxième défaut, antérieur et
+  indépendant de cette panne réseau** : les 3 pages qui affichent le
+  résultat d'une création (`settings/users`, `admin/consultancy-
+  workspaces`, `consultant/ConsultantPortfolio`) ne distinguaient que
+  « simulé » vs « pas simulé » — si l'envoi avait simplement échoué (déjà
+  possible avant mon correctif, sur une réponse Resend en erreur), le
+  message affichait quand même « lien d'activation envoyé » alors que ce
+  n'était pas vrai. Corrigé dans les 3 pages avec un 3ᵉ état honnête
+  (simulé / envoyé / échoué, bandeau ambre pour ce dernier cas).
+  Pour que le message reste actionnable plutôt que déprimant, ajouté un
+  bouton « Renvoyer l'invitation » branché sur l'endpoint existant mais
+  jusqu'ici inutilisé par aucune page (`POST /api/users/[id]/activation`,
+  déjà testé et protégé par permission) — visible en continu sur chaque
+  ligne de `/settings/users` pour tout utilisateur dont l'activation est
+  en attente (nouveau champ `pendingActivation` sur `/api/users/org`, et
+  sur la liste des cabinets de `/admin/consultancy-workspaces` pour le
+  consultant principal), et directement dans le bandeau d'échec pour
+  `/admin/consultancy-workspaces` et `consultant/ConsultantPortfolio` (le
+  client qu'on vient de créer est le seul cas où on connaît précisément
+  l'ID de l'utilisateur concerné sans plomberie supplémentaire — pas de
+  bouton de renvoi pour un client plus ancien depuis cette page : la liste
+  des clients n'expose qu'un compte agrégé d'invitations en attente par
+  organisation, pas l'utilisateur précis ; ça resterait à faire si besoin).
+  Vérifié en conditions réelles avec un scénario de bout en bout (invitation
+  → bandeau « environnement de test » → `/api/users/org` renvoie bien
+  `pendingActivation: true` → renvoi via le bouton → bouton visible après
+  rechargement), puis supprimé le test jetable. 813 tests + 24 E2E
+  passent, build et lint propres.
+
   Suite de la même recherche sur toute l'app
   (`if (res.ok) {...}` sans `else`) : un troisième cas réel trouvé dans
   `training/[id]/sessions/[sessionId]/page.tsx` (inscription et

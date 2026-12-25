@@ -22,6 +22,7 @@ interface Client {
 interface CreateResult {
   name: string;
   admin: {
+    id: string;
     email: string;
     invitationSent: boolean;
     invitationSimulated: boolean;
@@ -57,6 +58,34 @@ export function ConsultantPortfolio({ initialClients }: { initialClients: Client
   const [createResult, setCreateResult] = useState<CreateResult | null>(null);
   const [revoking, setRevoking] = useState<string | null>(null);
   const [activeFilters, setActiveFilters] = useState<Set<FilterKey>>(new Set());
+  const [resending, setResending] = useState(false);
+  const [resendFeedback, setResendFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+
+  async function handleResendActivation(userId: string) {
+    setResending(true);
+    setResendFeedback(null);
+
+    try {
+      const res = await fetch(`/api/users/${userId}/activation`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) {
+        setResendFeedback({ ok: false, message: data.error ?? "Erreur lors du renvoi" });
+      } else if (data.invitationSent || data.invitationSimulated) {
+        setResendFeedback({
+          ok: true,
+          message: data.invitationSimulated
+            ? "Environnement de test : envoi journalisé, aucun e-mail réel expédié."
+            : "Nouveau lien d'activation envoyé.",
+        });
+      } else {
+        setResendFeedback({ ok: false, message: "L'envoi a échoué (problème réseau ou service d'e-mail). Réessayez." });
+      }
+    } catch {
+      setResendFeedback({ ok: false, message: "Erreur réseau" });
+    } finally {
+      setResending(false);
+    }
+  }
 
   const filteredClients = useMemo(() => {
     if (activeFilters.size === 0) return clients;
@@ -180,22 +209,42 @@ export function ConsultantPortfolio({ initialClients }: { initialClients: Client
 
       {/* Invitation envoyée — plus aucun mot de passe affiché (§2) */}
       {createResult && (
-        <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-5 space-y-1">
-          <p className="text-sm font-semibold text-emerald-900">
-            Client {createResult.name} créé — lien d&apos;activation envoyé à {createResult.admin.email}
+        <div className={`border rounded-xl p-5 space-y-1 ${createResult.admin.invitationSent || createResult.admin.invitationSimulated ? "bg-emerald-50 border-emerald-300" : "bg-amber-50 border-amber-300"}`}>
+          <p className={`text-sm font-semibold ${createResult.admin.invitationSent || createResult.admin.invitationSimulated ? "text-emerald-900" : "text-amber-900"}`}>
+            Client {createResult.name} créé
+            {createResult.admin.invitationSent || createResult.admin.invitationSimulated
+              ? ` — lien d'activation envoyé à ${createResult.admin.email}`
+              : ` — l'e-mail d'activation n'a pas pu être envoyé à ${createResult.admin.email}`}
           </p>
-          <p className="text-xs text-emerald-800">
+          <p className={`text-xs ${createResult.admin.invitationSent || createResult.admin.invitationSimulated ? "text-emerald-800" : "text-amber-800"}`}>
             {createResult.admin.invitationSimulated
               ? "Environnement de test : l'envoi a été journalisé côté serveur, aucun e-mail réel n'a été expédié."
-              : "Le client doit cliquer sur le lien reçu par e-mail pour définir lui-même son mot de passe. Aucun mot de passe n'a été généré ni affiché ici."}
+              : createResult.admin.invitationSent
+              ? "Le client doit cliquer sur le lien reçu par e-mail pour définir lui-même son mot de passe. Aucun mot de passe n'a été généré ni affiché ici."
+              : "Le client est bien créé, mais l'envoi a échoué (problème réseau ou service d'e-mail)."}
           </p>
-          <button
-            type="button"
-            onClick={() => { setCreateResult(null); setShowForm(false); }}
-            className="text-xs text-emerald-900 underline hover:no-underline"
-          >
-            Fermer
-          </button>
+          {resendFeedback && (
+            <p className={`text-xs ${resendFeedback.ok ? "text-emerald-800" : "text-amber-800"}`}>{resendFeedback.message}</p>
+          )}
+          <div className="flex items-center gap-3 pt-1">
+            {!createResult.admin.invitationSent && !createResult.admin.invitationSimulated && (
+              <button
+                type="button"
+                onClick={() => handleResendActivation(createResult.admin.id)}
+                disabled={resending}
+                className="text-xs text-amber-900 underline hover:no-underline disabled:opacity-50"
+              >
+                {resending ? "Renvoi..." : "Renvoyer l'invitation"}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => { setCreateResult(null); setShowForm(false); setResendFeedback(null); }}
+              className={`text-xs underline hover:no-underline ${createResult.admin.invitationSent || createResult.admin.invitationSimulated ? "text-emerald-900" : "text-amber-900"}`}
+            >
+              Fermer
+            </button>
+          </div>
         </div>
       )}
 

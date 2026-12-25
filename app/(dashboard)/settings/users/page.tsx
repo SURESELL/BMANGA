@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { UserPlus, Shield, Mail, ArrowLeft, Trash2 } from "lucide-react";
+import { UserPlus, Shield, Mail, ArrowLeft, Trash2, Send } from "lucide-react";
 
 const ROLES = [
   { value: "VIEWER",       label: "Lecteur",           description: "Accès lecture seule" },
@@ -31,6 +31,7 @@ interface OrgUser {
   name: string | null;
   email: string;
   role: string;
+  pendingActivation: boolean;
 }
 
 interface InviteResult {
@@ -51,6 +52,8 @@ export default function SettingsUsersPage() {
   const [deleteTarget, setDeleteTarget] = useState<OrgUser | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+  const [resendingId, setResendingId] = useState<string | null>(null);
+  const [resendFeedback, setResendFeedback] = useState<{ id: string; ok: boolean; message: string } | null>(null);
 
   useEffect(() => {
     fetch("/api/users/org")
@@ -90,13 +93,40 @@ export default function SettingsUsersPage() {
         setFormError(data.error ?? "Erreur lors de l'invitation");
       } else {
         setInviteResult(data);
-        setUsers((prev) => [...prev, { id: data.id, name: null, email: data.email, role: data.role }]);
+        setUsers((prev) => [...prev, { id: data.id, name: null, email: data.email, role: data.role, pendingActivation: true }]);
         setPendingInvite(null);
       }
     } catch {
       setFormError("Erreur réseau");
     } finally {
       setInviting(false);
+    }
+  }
+
+  async function handleResendActivation(user: OrgUser) {
+    setResendingId(user.id);
+    setResendFeedback(null);
+
+    try {
+      const res = await fetch(`/api/users/${user.id}/activation`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) {
+        setResendFeedback({ id: user.id, ok: false, message: data.error ?? "Erreur lors du renvoi" });
+      } else if (data.invitationSent || data.invitationSimulated) {
+        setResendFeedback({
+          id: user.id,
+          ok: true,
+          message: data.invitationSimulated
+            ? "Environnement de test : envoi journalisé, aucun e-mail réel expédié."
+            : "Nouveau lien d'activation envoyé.",
+        });
+      } else {
+        setResendFeedback({ id: user.id, ok: false, message: "L'envoi a échoué (problème réseau ou service d'e-mail). Réessayez." });
+      }
+    } catch {
+      setResendFeedback({ id: user.id, ok: false, message: "Erreur réseau" });
+    } finally {
+      setResendingId(null);
     }
   }
 
@@ -141,19 +171,22 @@ export default function SettingsUsersPage() {
 
       {/* Invitation envoyée — plus aucun mot de passe affiché (§2) */}
       {inviteResult && (
-        <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-5 space-y-1">
-          <p className="text-sm font-semibold text-emerald-900">
-            Compte créé pour {inviteResult.email} — lien d&apos;activation envoyé
+        <div className={`border rounded-xl p-5 space-y-1 ${inviteResult.invitationSent || inviteResult.invitationSimulated ? "bg-emerald-50 border-emerald-300" : "bg-amber-50 border-amber-300"}`}>
+          <p className={`text-sm font-semibold ${inviteResult.invitationSent || inviteResult.invitationSimulated ? "text-emerald-900" : "text-amber-900"}`}>
+            Compte créé pour {inviteResult.email}
+            {inviteResult.invitationSent || inviteResult.invitationSimulated ? " — lien d'activation envoyé" : " — l'e-mail d'activation n'a pas pu être envoyé"}
           </p>
-          <p className="text-xs text-emerald-800">
+          <p className={`text-xs ${inviteResult.invitationSent || inviteResult.invitationSimulated ? "text-emerald-800" : "text-amber-800"}`}>
             {inviteResult.invitationSimulated
               ? "Environnement de test : l'envoi a été journalisé côté serveur, aucun e-mail réel n'a été expédié."
-              : "L'utilisateur doit cliquer sur le lien reçu par e-mail pour définir lui-même son mot de passe. Aucun mot de passe n'a été généré ni affiché ici."}
+              : inviteResult.invitationSent
+              ? "L'utilisateur doit cliquer sur le lien reçu par e-mail pour définir lui-même son mot de passe. Aucun mot de passe n'a été généré ni affiché ici."
+              : "Le compte existe bien, mais l'envoi a échoué (problème réseau ou service d'e-mail). Utilisez \"Renvoyer l'invitation\" sur cet utilisateur pour réessayer."}
           </p>
           <button
             type="button"
             onClick={() => { setInviteResult(null); setShowForm(false); }}
-            className="text-xs text-emerald-900 underline hover:no-underline"
+            className={`text-xs underline hover:no-underline ${inviteResult.invitationSent || inviteResult.invitationSimulated ? "text-emerald-900" : "text-amber-900"}`}
           >
             Fermer
           </button>
@@ -295,30 +328,54 @@ export default function SettingsUsersPage() {
         ) : (
           <div className="divide-y divide-gray-100">
             {users.map((user) => (
-              <div key={user.id} className="flex items-center gap-4 px-5 py-3 hover:bg-gray-50 transition-colors">
-                <div className="w-9 h-9 rounded-full bg-[#145B8C] flex items-center justify-center text-white text-sm font-semibold shrink-0">
-                  {(user.name ?? user.email).charAt(0).toUpperCase()}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-gray-900">{user.name ?? "—"}</p>
-                  <div className="flex items-center gap-1 text-xs text-gray-400">
-                    <Mail className="w-3 h-3" />
-                    {user.email}
+              <div key={user.id} className="px-5 py-3 hover:bg-gray-50 transition-colors">
+                <div className="flex items-center gap-4">
+                  <div className="w-9 h-9 rounded-full bg-[#145B8C] flex items-center justify-center text-white text-sm font-semibold shrink-0">
+                    {(user.name ?? user.email).charAt(0).toUpperCase()}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-gray-900">{user.name ?? "—"}</p>
+                    <div className="flex items-center gap-1 text-xs text-gray-400">
+                      <Mail className="w-3 h-3" />
+                      {user.email}
+                      {user.pendingActivation && (
+                        <span className="ml-1 text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-1.5 py-0 font-medium">
+                          Invitation en attente
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${ROLE_COLORS[user.role] ?? "bg-gray-100 text-gray-600"}`}>
+                      {ROLES.find((r) => r.value === user.role)?.label ?? user.role}
+                    </span>
+                    {user.pendingActivation && (
+                      <button
+                        type="button"
+                        onClick={() => handleResendActivation(user)}
+                        disabled={resendingId === user.id}
+                        className="text-gray-400 hover:text-[#145B8C] transition-colors p-1 disabled:opacity-50"
+                        aria-label={`Renvoyer l'invitation à ${user.name ?? user.email}`}
+                        title="Renvoyer l'invitation"
+                      >
+                        <Send className="w-4 h-4" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => { setDeleteTarget(user); setDeleteError(""); }}
+                      className="text-gray-400 hover:text-red-600 transition-colors p-1"
+                      aria-label={`Supprimer ${user.name ?? user.email}`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${ROLE_COLORS[user.role] ?? "bg-gray-100 text-gray-600"}`}>
-                    {ROLES.find((r) => r.value === user.role)?.label ?? user.role}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => { setDeleteTarget(user); setDeleteError(""); }}
-                    className="text-gray-400 hover:text-red-600 transition-colors p-1"
-                    aria-label={`Supprimer ${user.name ?? user.email}`}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
+                {resendFeedback && resendFeedback.id === user.id && (
+                  <p className={`text-xs mt-1 ml-13 ${resendFeedback.ok ? "text-emerald-700" : "text-amber-700"}`}>
+                    {resendFeedback.message}
+                  </p>
+                )}
               </div>
             ))}
           </div>
