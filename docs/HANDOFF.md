@@ -145,6 +145,27 @@ critères), ou tu peux me fournir directement le texte à utiliser.
 Vérifié : 822 tests unitaires/intégration + 1 nouveau test E2E (28 au
 total) passent, `tsc`/`eslint` propres, build de production réussi.
 
+## ✅ Fiche EPI/vérification : bouton "Modifier" rendu fonctionnel et déployé (2026-12-26)
+
+En continuant l'audit des boutons décoratifs : `/epi/[id]` avait un bouton
+"Modifier" qui ne faisait qu'un `alert("Modification bientôt
+disponible")`, alors que `PATCH /api/epi/[id]` fonctionnait déjà
+pleinement côté serveur (seule l'UI manquait — même famille que les
+exemples précédents, mais ici le câblage arrière était déjà prêt).
+Ajout d'un vrai mode édition inline (même principe que `/sites/[id]`) :
+tous les champs de l'EPI ou de la vérification concernée, avec les listes
+déroulantes (catégorie, fréquence, statut) tolérant une valeur existante
+hors liste plutôt que de la perdre silencieusement.
+
+**Trouvaille en construisant le test E2E** : aucune ligne de `/epi` (ni
+pour les EPI, ni pour les vérifications périodiques) n'avait de lien vers
+sa fiche — la page que je venais de réparer était donc elle-même
+inatteignable depuis l'interface. Corrigé en même temps (nom de chaque
+ligne devenu un lien vers `/epi/[id]`).
+
+822 tests + 2 nouveaux tests E2E (30 au total) passent, `tsc`/`eslint`
+propres, build de production réussi.
+
 ## ✅ Faille SSRF (DNS rebinding) corrigée et déployée (2026-12-24)
 
 Sur ta demande explicite ("corrige la faille SSRF restante"), la fenêtre

@@ -133,7 +133,9 @@ export default async function EPIPage({
                           <HardHat className="w-3.5 h-3.5 text-yellow-600" />
                         </div>
                         <div>
-                          <p className="font-medium text-gray-900">{epi.name}</p>
+                          <Link href={`/epi/${epi.id}`} className="font-medium text-gray-900 hover:text-[#145B8C] hover:underline">
+                            {epi.name}
+                          </Link>
                           {epi.reference && <p className="text-xs text-gray-400">{epi.reference}</p>}
                         </div>
                       </div>
@@ -206,7 +208,9 @@ export default async function EPIPage({
                 return (
                   <tr key={v.id} className={`hover:bg-gray-50 transition-colors ${overdue ? "bg-red-50/30" : ""}`}>
                     <td className="px-4 py-3">
-                      <p className="font-medium text-gray-900">{v.name}</p>
+                      <Link href={`/epi/${v.id}`} className="font-medium text-gray-900 hover:text-[#145B8C] hover:underline">
+                        {v.name}
+                      </Link>
                       <p className="text-xs text-gray-400">{v.equipment}</p>
                     </td>
                     <td className="px-4 py-3 text-gray-600 text-xs hidden md:table-cell">{v.frequency}</td>

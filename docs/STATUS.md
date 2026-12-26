@@ -417,6 +417,16 @@ menés à bien :
   libellé serait pire qu'une absence. 822 tests + 28 E2E passent, build
   propre.
 
+- **Fiche `/epi/[id]` : bouton "Modifier" décoratif (`alert(...)`) alors
+  que `PATCH /api/epi/[id]` fonctionnait déjà pleinement côté serveur**,
+  ✅ CORRIGÉ et déployé en production (2026-12-26). Mode édition inline
+  ajouté (même principe que `/sites/[id]`), pour les deux types de
+  ressource (EPI et vérification périodique), listes déroulantes
+  tolérantes à une valeur existante hors liste. **Trouvaille en
+  construisant le test E2E : aucune ligne de `/epi` n'avait de lien vers
+  sa fiche** — corrigé en même temps. 822 tests + 30 E2E passent, build
+  propre.
+
 - **Suppression d'un brouillon RGPD sans confirmation** : audit de tous
   les boutons déclenchant un `fetch(..., { method: "DELETE" })` dans
   `app/`. Six des sept trouvés demandent déjà une confirmation (soit

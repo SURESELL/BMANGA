@@ -347,6 +347,13 @@ export async function cleanupOrgByName(orgNamePrefix: string): Promise<void> {
     // Postgres, pas ligne par ligne) ne bloque pas même si une version
     // référence une autre version supprimée dans le même appel.
     await e2eDb.document.deleteMany({ where: { organizationId: org.id } });
+    // EPIItem et PeriodicVerification référencent Organization directement
+    // (pas de cascade) : à supprimer avant elle. Leurs Evidence éventuelles
+    // référencent l'EPI/la vérification sans cascade déclarée non plus,
+    // donc à nettoyer en premier si elles existent.
+    await e2eDb.evidence.deleteMany({ where: { OR: [{ epiItem: { organizationId: org.id } }, { verification: { organizationId: org.id } }] } });
+    await e2eDb.ePIItem.deleteMany({ where: { organizationId: org.id } });
+    await e2eDb.periodicVerification.deleteMany({ where: { organizationId: org.id } });
     // WorkUnit référencé par Risk (déjà supprimé ci-dessus) et par Site :
     // à supprimer avant Site/Organization.
     await e2eDb.workUnit.deleteMany({ where: { organizationId: org.id } });
