@@ -1,13 +1,23 @@
+import { Redis } from "@upstash/redis";
+
 type Bucket = { count: number; resetAt: number };
 
 const buckets = new Map<string, Bucket>();
 
-/**
- * Limiteur de débit en mémoire (fenêtre fixe). Suffisant pour une seule instance
- * de serveur ; à remplacer par un store partagé (Redis) avant un déploiement
- * multi-instance en production — voir docs/REPOSITORY_AUDIT.md §6.
- */
-export function checkRateLimit(
+// Store partagé (Upstash Redis, REST — pas de connexion persistante, donc
+// compatible avec des fonctions serverless) quand les identifiants sont
+// configurés ; sinon repli en mémoire locale (dev/tests uniquement — ne
+// protège pas un déploiement multi-instance, voir docs/REPOSITORY_AUDIT.md §6,
+// désormais résolu dès que ces deux variables sont renseignées en prod).
+const redis =
+  process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
+    ? new Redis({
+        url: process.env.UPSTASH_REDIS_REST_URL,
+        token: process.env.UPSTASH_REDIS_REST_TOKEN,
+      })
+    : null;
+
+function checkRateLimitMemory(
   key: string,
   limit: number,
   windowMs: number
@@ -28,6 +38,57 @@ export function checkRateLimit(
   return { allowed: true, retryAfterMs: 0 };
 }
 
-export function resetRateLimit(key: string): void {
-  buckets.delete(key);
+async function checkRateLimitRedis(
+  key: string,
+  limit: number,
+  windowMs: number
+): Promise<{ allowed: boolean; retryAfterMs: number }> {
+  const redisKey = `ratelimit:${key}`;
+  // INCR est atomique côté serveur Redis : pas de lecture-puis-écriture
+  // séparée qui laisserait une fenêtre de concurrence entre deux requêtes
+  // simultanées (contrairement à un simple get/set).
+  const count = await redis!.incr(redisKey);
+  if (count === 1) {
+    await redis!.pexpire(redisKey, windowMs);
+  }
+  if (count > limit) {
+    const ttl = await redis!.pttl(redisKey);
+    return { allowed: false, retryAfterMs: ttl > 0 ? ttl : windowMs };
+  }
+  return { allowed: true, retryAfterMs: 0 };
+}
+
+/**
+ * Limiteur de débit à fenêtre fixe, par clé. Voir la définition de `redis`
+ * ci-dessus pour le choix du store.
+ */
+export async function checkRateLimit(
+  key: string,
+  limit: number,
+  windowMs: number
+): Promise<{ allowed: boolean; retryAfterMs: number }> {
+  if (!redis) return checkRateLimitMemory(key, limit, windowMs);
+
+  try {
+    return await checkRateLimitRedis(key, limit, windowMs);
+  } catch (error) {
+    // Panne/latence Redis : on choisit la disponibilité plutôt que de
+    // bloquer tous les logins, comme pour l'isolation des notifications
+    // (lib/critical-incident-alert.ts) — une erreur d'infra ne doit jamais
+    // devenir un refus de service pour l'utilisateur.
+    console.error("[rate-limit] Upstash indisponible, requête autorisée par défaut :", error);
+    return { allowed: true, retryAfterMs: 0 };
+  }
+}
+
+export async function resetRateLimit(key: string): Promise<void> {
+  if (!redis) {
+    buckets.delete(key);
+    return;
+  }
+  try {
+    await redis.del(`ratelimit:${key}`);
+  } catch (error) {
+    console.error("[rate-limit] Upstash indisponible, reset ignoré :", error);
+  }
 }

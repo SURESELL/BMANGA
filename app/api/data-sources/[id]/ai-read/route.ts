@@ -43,7 +43,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   const forbidden = requirePermission((session.user as { role?: UserRole }).role, "data", "create");
   if (forbidden) return forbidden;
 
-  const orgRateLimit = checkRateLimit(`ai-read:org:${orgId}`, AI_READ_ORG_RATE_LIMIT_MAX, AI_READ_ORG_RATE_LIMIT_WINDOW_MS);
+  const orgRateLimit = await checkRateLimit(`ai-read:org:${orgId}`, AI_READ_ORG_RATE_LIMIT_MAX, AI_READ_ORG_RATE_LIMIT_WINDOW_MS);
   if (!orgRateLimit.allowed) {
     return NextResponse.json(
       { error: "Trop de lectures IA pour cette organisation dans la dernière heure : réessayez plus tard." },

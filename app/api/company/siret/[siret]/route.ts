@@ -8,7 +8,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ sir
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
-  const rl = checkRateLimit(`insee-user:${session.user.id}`, 20, 60 * 1000);
+  const rl = await checkRateLimit(`insee-user:${session.user.id}`, 20, 60 * 1000);
   if (!rl.allowed) return NextResponse.json({ error: "Trop de requêtes, réessayez dans un instant." }, { status: 429 });
 
   const { siret } = await params;

@@ -18,7 +18,7 @@ export async function PATCH(req: NextRequest) {
   const parsed = schema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Requête invalide." }, { status: 400 });
 
-  const rl = checkRateLimit(`change-password:${session.user.id}`, 5, 15 * 60 * 1000);
+  const rl = await checkRateLimit(`change-password:${session.user.id}`, 5, 15 * 60 * 1000);
   if (!rl.allowed) {
     return NextResponse.json({ error: "Trop de tentatives. Réessayez plus tard." }, { status: 429 });
   }

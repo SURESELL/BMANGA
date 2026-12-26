@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
 
   const email = parsed.data.email.toLowerCase().trim();
 
-  const rl = checkRateLimit(`forgot-password:${email}`, 3, 15 * 60 * 1000);
+  const rl = await checkRateLimit(`forgot-password:${email}`, 3, 15 * 60 * 1000);
   if (!rl.allowed) {
     // Toujours une réponse générique pour ne pas confirmer l'existence du compte.
     return NextResponse.json({ success: true });

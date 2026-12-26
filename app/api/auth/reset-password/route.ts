@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
 
   const { token, password } = parsed.data;
 
-  const rl = checkRateLimit(`reset-password:${token.slice(0, 16)}`, 5, 15 * 60 * 1000);
+  const rl = await checkRateLimit(`reset-password:${token.slice(0, 16)}`, 5, 15 * 60 * 1000);
   if (!rl.allowed) {
     return NextResponse.json({ error: "Trop de tentatives. Réessayez plus tard." }, { status: 429 });
   }

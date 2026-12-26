@@ -1,5 +1,33 @@
 # HANDOFF.md — reprise de session
 
+## ⚠️ ACTION REQUISE AVANT DÉPLOIEMENT — compte Upstash Redis (anti-bruteforce login)
+
+En poursuivant l'audit sécurité, j'ai confirmé un risque déjà documenté
+(`docs/REPOSITORY_AUDIT.md` §6, risque n°3) : le rate-limiter anti-
+bruteforce du login (et de la MFA, du reset de mot de passe, etc.) vivait
+en mémoire locale au process Node — donc inefficace dès que Vercel fait
+tourner plusieurs instances simultanées de l'application (ce qui arrive
+sous charge, même faible, sur une architecture serverless). Sur ta
+confirmation, j'ai basculé vers un store Redis partagé via **Upstash**
+(plan gratuit, largement suffisant : 10 000 requêtes/jour).
+
+**Marche à suivre :**
+1. Crée un compte sur [upstash.com](https://upstash.com) (gratuit, pas de
+   carte bancaire requise) et une base Redis (région la plus proche de
+   Vercel, ex. `eu-west-1`).
+2. Dans le dashboard Upstash, copie `UPSTASH_REDIS_REST_URL` et
+   `UPSTASH_REDIS_REST_TOKEN`.
+3. Ajoute ces deux variables dans Vercel (type **Secret** cette fois — ce
+   sont de vrais identifiants d'accès) puis relance un Redeploy.
+4. Dis-le-moi : je fusionnerai vers `main`.
+
+Sans ces deux variables configurées, le code bascule automatiquement sur
+l'ancien comportement en mémoire (pas de régression, juste la protection
+affaiblie sous multi-instance qu'on cherche justement à corriger) — donc
+pas bloquant pour fusionner si tu préfères le faire en différé, mais la
+protection ne sera réellement renforcée qu'une fois ces variables en
+place.
+
 ## ✅ Les 2 migrations Neon (index) sont confirmées appliquées (2026-12-26)
 
 Confirmé par toi-même en rejouant les deux scripts dans l'éditeur SQL

@@ -60,7 +60,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         // Verrou anti-brute-force par identifiant : ne dépend pas de l'IP pour
         // rester efficace derrière un proxy/CDN partagé.
-        const rl = checkRateLimit(rateLimitKey, RATE_LIMIT_MAX_ATTEMPTS, RATE_LIMIT_WINDOW_MS);
+        const rl = await checkRateLimit(rateLimitKey, RATE_LIMIT_MAX_ATTEMPTS, RATE_LIMIT_WINDOW_MS);
         if (!rl.allowed) return null;
 
         const user = await db.user.findUnique({ where: { email } });
@@ -115,7 +115,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           }
 
           const mfaRateLimitKey = `mfa:${user.id}`;
-          const mfaRl = checkRateLimit(mfaRateLimitKey, MFA_MAX_ATTEMPTS, MFA_RATE_LIMIT_WINDOW_MS);
+          const mfaRl = await checkRateLimit(mfaRateLimitKey, MFA_MAX_ATTEMPTS, MFA_RATE_LIMIT_WINDOW_MS);
           if (!mfaRl.allowed) {
             throw new MfaInvalidSignin();
           }
@@ -139,10 +139,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             throw new MfaInvalidSignin();
           }
 
-          resetRateLimit(mfaRateLimitKey);
+          await resetRateLimit(mfaRateLimitKey);
         }
 
-        resetRateLimit(rateLimitKey);
+        await resetRateLimit(rateLimitKey);
         await db.user.update({
           where: { id: user.id },
           data: {

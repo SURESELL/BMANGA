@@ -81,7 +81,7 @@ async function inseeFetch<T>(path: string, cacheKey: string): Promise<T> {
 
   // Protège le quota INSEE côté serveur, indépendamment du rate limiting
   // appliqué par utilisateur dans les routes appelantes.
-  const rl = checkRateLimit("insee:global", 30, 60 * 1000);
+  const rl = await checkRateLimit("insee:global", 30, 60 * 1000);
   if (!rl.allowed) {
     throw new InseeApiError("Quota interne de requêtes Sirene atteint, veuillez réessayer dans une minute.", 429, "RATE_LIMITED");
   }

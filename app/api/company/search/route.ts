@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
-  const rl = checkRateLimit(`insee-user:${session.user.id}`, 20, 60 * 1000);
+  const rl = await checkRateLimit(`insee-user:${session.user.id}`, 20, 60 * 1000);
   if (!rl.allowed) return NextResponse.json({ error: "Trop de requêtes, réessayez dans un instant." }, { status: 429 });
 
   const { searchParams } = new URL(req.url);

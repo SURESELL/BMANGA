@@ -65,7 +65,7 @@ Conforme à la cible « Next.js + Prisma + Zod + PostgreSQL » de `PRODUCT_SPEC.
 |---|---|---|---|
 | 1 | Authentification par mot de passe totalement contournable | Critique | Corrigé Phase 0 |
 | 2 | RBAC déclaré mais non appliqué serveur | Élevé | Corrigé partiellement Phase 0 (helper appliqué aux routes retouchées ; couverture totale = travail restant) |
-| 3 | Pas de rate limiting / verrouillage sur le login | Élevé | Corrigé Phase 0 (rate limit en mémoire — **à remplacer par un store partagé type Redis avant prod multi-instance**) |
+| 3 | Pas de rate limiting / verrouillage sur le login | Élevé | Corrigé Phase 0, puis store partagé Upstash Redis ajouté (2026-12-26) — repli en mémoire conservé si `UPSTASH_REDIS_REST_URL`/`TOKEN` absentes (dev/tests uniquement) |
 | 4 | Secrets potentiellement absents de `.gitignore` pour nouveaux fichiers d'env | Faible | `.env` déjà ignoré ; vérifié |
 | 5 | Table `Account` détournée pour mot de passe | Moyen | Corrigé Phase 0 (nouveau champ `User.passwordHash`) |
 

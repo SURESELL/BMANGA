@@ -417,6 +417,17 @@ menés à bien :
   libellé serait pire qu'une absence. 822 tests + 28 E2E passent, build
   propre.
 
+- **Rate limiting anti-bruteforce (login, MFA, reset de mot de passe, etc.)
+  déplacé d'une mémoire locale vers un store Redis partagé (Upstash)**,
+  construit (2026-12-26) suite à une relecture du risque déjà documenté
+  mais jamais corrigé (`docs/REPOSITORY_AUDIT.md` §6, n°3) : un
+  rate-limiter en mémoire de process ne protège plus rien dès que Vercel
+  fait tourner plusieurs instances. Repli automatique sur l'ancien
+  comportement en mémoire si les identifiants Upstash ne sont pas
+  configurés (dev/tests). 827 tests + 31 E2E passent, build propre.
+  **Non déployé** — en attente de la création du compte Upstash par
+  Bertrand, voir `docs/HANDOFF.md`.
+
 - **Fiche `/epi/[id]` : bouton "Modifier" décoratif (`alert(...)`) alors
   que `PATCH /api/epi/[id]` fonctionnait déjà pleinement côté serveur**,
   ✅ CORRIGÉ et déployé en production (2026-12-26). Mode édition inline

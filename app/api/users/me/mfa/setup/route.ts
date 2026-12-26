@@ -15,7 +15,7 @@ export async function POST() {
   const session = await auth();
   if (!session?.user?.id) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
-  const rl = checkRateLimit(`mfa-setup:${session.user.id}`, 10, 15 * 60 * 1000);
+  const rl = await checkRateLimit(`mfa-setup:${session.user.id}`, 10, 15 * 60 * 1000);
   if (!rl.allowed) {
     return NextResponse.json({ error: "Trop de tentatives. Réessayez plus tard." }, { status: 429 });
   }

@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
     const { firstName, lastName, email: rawEmail, password, orgName, orgSector, orgSize } = parsed.data;
     const email = rawEmail.toLowerCase().trim();
 
-    const rl = checkRateLimit(`register:${email}`, 5, 15 * 60 * 1000);
+    const rl = await checkRateLimit(`register:${email}`, 5, 15 * 60 * 1000);
     if (!rl.allowed) {
       return NextResponse.json({ error: "Trop de tentatives. Réessayez plus tard." }, { status: 429 });
     }
