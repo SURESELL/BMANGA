@@ -100,15 +100,25 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         const completedModules = enrollment.moduleProgress.filter((p) => p.completed).length;
 
         if (completedModules >= allModules - 1) {
-          await db.certificate.create({
-            data: {
-              userId,
-              courseId: trainingModule.courseId,
-              title: trainingModule.course.title,
-              score,
-              issuedAt: new Date(),
-            },
+          // Rien n'empêche de repasser un quiz déjà validé (aucune limite de
+          // tentatives n'est appliquée) : sans ce garde-fou, chaque nouvelle
+          // réussite émettait un certificat supplémentaire pour la même
+          // formation — Certificate n'a aucune contrainte d'unicité sur
+          // (userId, courseId).
+          const alreadyCertified = await db.certificate.findFirst({
+            where: { userId, courseId: trainingModule.courseId },
           });
+          if (!alreadyCertified) {
+            await db.certificate.create({
+              data: {
+                userId,
+                courseId: trainingModule.courseId,
+                title: trainingModule.course.title,
+                score,
+                issuedAt: new Date(),
+              },
+            });
+          }
         }
       }
     }

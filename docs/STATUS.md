@@ -663,6 +663,28 @@ menés à bien :
   vert avec le correctif). 821 tests (819 + ces 2 nouveaux cas) + 24 E2E
   passent, build et lint propres.
 
+- **En creusant le même fichier (`POST /api/quiz/[id]/attempt`), trouvé
+  autre chose** : `Quiz.maxAttempts` existe dans le schéma mais n'est
+  lu, écrit ni affiché nulle part dans l'application — champ mort,
+  laissé tel quel (lui donner un effet maintenant serait construire une
+  fonctionnalité non demandée, pas corriger un bug). En revanche, rien
+  n'empêche de repasser un quiz déjà validé (ni limite de tentatives
+  appliquée, ni blocage côté page `/quiz/[id]`), et `Certificate` n'a
+  aucune contrainte d'unicité sur `(userId, courseId)`. Conséquence
+  réelle et immédiatement reproductible, sans aucun champ mort en jeu :
+  pour une formation certifiante à un seul module, repasser son quiz et
+  le réussir une deuxième fois émettait un **deuxième certificat
+  identique** pour la même formation au même apprenant — un souci direct
+  pour la valeur probante des certificats (mention légale PREUVIA sur
+  leur caractère auditable). Corrigé en vérifiant qu'aucun certificat
+  n'existe déjà pour ce couple avant d'en créer un nouveau — les
+  tentatives, elles, restent toutes enregistrées sans limite (comportement
+  inchangé, seule l'émission du certificat est dédupliquée). Vérifié en
+  reproduisant l'ancien bug (3 tentatives réussies -> 3 certificats avant
+  correctif, confirmé en rejouant le code d'origine), puis en confirmant
+  qu'une seule tentative sur les 3 en produit un désormais. 822 tests
+  (821 + ce nouveau cas) + 24 E2E passent, build et lint propres.
+
   Suite de la même recherche sur toute l'app
   (`if (res.ok) {...}` sans `else`) : un troisième cas réel trouvé dans
   `training/[id]/sessions/[sessionId]/page.tsx` (inscription et
