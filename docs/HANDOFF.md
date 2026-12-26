@@ -37,6 +37,31 @@ SQL d'écriture sur la base de production moi-même) :
    séparément dans l'éditeur Neon — dis-le-moi si tu préfères cette
    version, je la prépare).
 
+## 🔵 À DÉCIDER — `/settings/integrations` et `/settings/notifications` : honnêtement "bientôt disponible", pas touchés
+
+En cherchant d'autres boutons du genre Documents/Qualiopi/EPI (un
+`alert()` qui jette silencieusement ce que l'utilisateur vient de
+faire), j'ai trouvé ces deux pages — mais elles sont différentes : elles
+affichent déjà clairement "Bientôt disponible" partout (champs
+désactivés, badges explicites), donc pas de tromperie à corriger. Je ne
+les ai pas construites, car ce ne sont pas de simples oublis de câblage :
+
+- **`/settings/integrations`** (clé API REST, webhooks, Slack, Teams) :
+  aucun modèle `ApiKey` n'existe dans le schéma, et Slack/Teams
+  demanderaient chacun une vraie app OAuth côté fournisseur. C'est un
+  vrai chantier produit (migration + choix de sécurité : portée des
+  clés, rotation, révocation), pas une correction.
+- **`/settings/notifications`** : les quatre catégories (incidents,
+  risques, échéances, rapports) n'ont *aujourd'hui aucun envoi d'email
+  correspondant dans le dépôt* pour trois d'entre elles (seul
+  `lib/analytics-report.ts`, le rapport hebdomadaire, existe réellement).
+  Persister les préférences sans construire l'envoi derrière donnerait une
+  fausse impression de contrôle — pire que l'état actuel, honnêtement
+  "bientôt disponible".
+
+Dis-moi si tu veux que je construise l'un des deux (ou les deux), et
+je cadre le chantier avant de m'y mettre.
+
 ## 🔵 À DÉCIDER — Check GitHub "Vercel Security Review" en échec (pas investigué, besoin de ton accès Vercel)
 
 En vérifiant l'état des checks GitHub après un des déploiements de cette
