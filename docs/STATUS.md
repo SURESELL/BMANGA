@@ -840,14 +840,14 @@ confirmé), seconde revue concluant à "Substitué" (bouton débloqué, clic
 réussi — produit passé au statut `SUBSTITUTED`). Détail complet dans
 `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` (§5septies).
 
-### Construit mais pas encore déployé — en attente du retour de Bertrand
+### ✅ §4 "Validation à trois états" + P0 "relance de fin de mandat" : clos et vérifiés en production (2026-12-26)
 
-Deux chantiers sont **construits et testés sur la branche de
-développement**, mais n'ont **pas touché `main` ni la base Neon de
-production** — voir `docs/HANDOFF.md` pour le détail des actions
-restantes (migration Neon à exécuter, test navigateur, autorisation
-explicite de fusion), chacun dans sa propre section "⚠️ ACTION REQUISE
-À TON RETOUR" :
+Cette section disait auparavant que ces deux chantiers étaient construits
+mais pas déployés. En reprenant le point avec Bertrand le 2026-12-26, les
+deux se sont révélés déjà fusionnés vers `main` depuis une session
+antérieure — seule cette note était restée obsolète. Vérifié ce jour-là
+(migrations Neon déjà en place, tests E2E dédiés passés en conditions
+réelles) : voir `docs/HANDOFF.md` pour le détail.
 
 - **§4 "Validation à trois états" des mesures de prévention** : chaque
   risque porte désormais plusieurs mesures de prévention, chacune avec sa

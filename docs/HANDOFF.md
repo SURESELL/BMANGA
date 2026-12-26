@@ -390,7 +390,14 @@ corrigée et déployée séparément — voir plus bas dans ce fichier.)
 
 ---
 
-## ⚠️ ACTION REQUISE À TON RETOUR — P0 extension "relance de fin de mandat" (construite, pas déployée)
+## ✅ P0 extension "relance de fin de mandat" : clos et vérifié en production (2026-12-26)
+
+(Cette note disait auparavant « construite, pas déployée » — comme pour §4
+juste au-dessus, c'était obsolète : une session antérieure l'avait déjà
+fusionnée vers `main` sans mettre à jour cette note. Vérifié le 2026-12-26 :
+table `consultation_requests` déjà présente en production, et
+`tests/e2e/consultation-requests.spec.ts` — bannière J-30, formulaire
+client, confirmation côté cabinet — passe en conditions réelles.)
 
 Après ton retour terrain sur P0 (captures d'écran : formulaire d'invitation
 sans mot de passe affiché, e-mail d'activation réellement reçu) et ta
@@ -403,8 +410,7 @@ toi pour l'instant côté consultant, choix du mode de réunion (Visio /
 Téléphone pour tes déplacements / Évaluation sur place), frais variables
 selon le mode (non chiffrés dans l'outil), et minimum 2h d'intervention.
 
-Construit sur la branche de développement (`claude/preuvia-duerp-saas-build-3h6emb`),
-**rien n'a touché `main`/Preuvia-360 ni la base Neon de production** :
+Construit, déployé et vérifié en production :
 
 1. **Bannière cliente sur `/dashboard`** dès que le mandat actif
    (`ConsultantClientAccess.validUntil`) entre dans la fenêtre J-30, avec
