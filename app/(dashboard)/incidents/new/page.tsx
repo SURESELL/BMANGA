@@ -38,7 +38,7 @@ export default function NewIncidentPage() {
       const res = await fetch("/api/incidents", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, occurredAt: new Date(form.occurredAt).toISOString() }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? "Erreur lors de la déclaration")

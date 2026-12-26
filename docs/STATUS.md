@@ -427,6 +427,22 @@ menés à bien :
   sa fiche** — corrigé en même temps. 822 tests + 30 E2E passent, build
   propre.
 
+- **`/settings/notifications` : préférences réelles + alerte incident
+  critique**, construit sur décision explicite (2026-12-26) — persistance
+  réelle des 8 préférences (`User.notificationPreferences`, nouvelle
+  migration), et branchement d'une vraie catégorie fonctionnelle
+  (déclaration d'un incident `SERIOUS`/`CRITICAL`/`FATAL` → email et/ou
+  notification in-app à chaque `ORG_ADMIN` de l'organisation, selon ses
+  préférences). Les trois autres catégories restent persistées sans
+  déclencheur réel, indiqué explicitement sur la page. **Bug plus grave
+  trouvé au passage : `/incidents/new` échouait systématiquement**
+  ("Données invalides" — date/heure non convertie en ISO 8601 avant
+  l'envoi, contrairement aux autres formulaires du même type), corrigé
+  dans le même commit. Sondage périodique ajouté sur la cloche de
+  notifications (ne se rafraîchissait jamais sans rechargement complet).
+  827 tests + 32 E2E passent, build propre. **Non déployé** — migration
+  bloquante en attente d'exécution par Bertrand, voir `docs/HANDOFF.md`.
+
 - **Suppression d'un brouillon RGPD sans confirmation** : audit de tous
   les boutons déclenchant un `fetch(..., { method: "DELETE" })` dans
   `app/`. Six des sept trouvés demandent déjà une confirmation (soit

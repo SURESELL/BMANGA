@@ -8,30 +8,58 @@ index (`notifications_userId_createdAt_idx`, puis les 44 index
 `*_organizationId_idx`, de `action_plans` à `worker_skills`) — preuve
 qu'ils étaient déjà en place en production. Rien à refaire.
 
-## 🔵 À DÉCIDER — `/settings/integrations` et `/settings/notifications` : honnêtement "bientôt disponible", pas touchés
+## ⚠️ ACTION REQUISE AVANT DÉPLOIEMENT — migration Neon pour `/settings/notifications`
 
-En cherchant d'autres boutons du genre Documents/Qualiopi/EPI (un
-`alert()` qui jette silencieusement ce que l'utilisateur vient de
-faire), j'ai trouvé ces deux pages — mais elles sont différentes : elles
-affichent déjà clairement "Bientôt disponible" partout (champs
-désactivés, badges explicites), donc pas de tromperie à corriger. Je ne
-les ai pas construites, car ce ne sont pas de simples oublis de câblage :
+Contrairement aux deux migrations d'index ci-dessus (purement
+différables), celle-ci est **bloquante** : le nouveau code (alerte
+incident grave) lit une colonne qui n'existe pas encore en production.
+Si je fusionne vers `main` avant que tu l'exécutes, toute déclaration
+d'incident échouerait avec une erreur de base de données. Je n'ai donc
+**pas encore fusionné** — le code est seulement poussé sur la branche de
+développement.
 
-- **`/settings/integrations`** (clé API REST, webhooks, Slack, Teams) :
-  aucun modèle `ApiKey` n'existe dans le schéma, et Slack/Teams
-  demanderaient chacun une vraie app OAuth côté fournisseur. C'est un
-  vrai chantier produit (migration + choix de sécurité : portée des
-  clés, rotation, révocation), pas une correction.
-- **`/settings/notifications`** : les quatre catégories (incidents,
-  risques, échéances, rapports) n'ont *aujourd'hui aucun envoi d'email
-  correspondant dans le dépôt* pour trois d'entre elles (seul
-  `lib/analytics-report.ts`, le rapport hebdomadaire, existe réellement).
-  Persister les préférences sans construire l'envoi derrière donnerait une
-  fausse impression de contrôle — pire que l'état actuel, honnêtement
-  "bientôt disponible".
+**Marche à suivre :**
+1. Exécute ce script dans l'éditeur SQL Neon (production) :
+   ```sql
+   ALTER TABLE "users" ADD COLUMN "notificationPreferences" JSONB;
+   ```
+   (`prisma/migrations/20261226225346_add_user_notification_preferences/migration.sql`
+   — purement additive, colonne nullable, aucune donnée existante touchée.)
+2. Dis-le-moi : je fusionne alors vers `main` et déploie.
 
-Dis-moi si tu veux que je construise l'un des deux (ou les deux), et
-je cadre le chantier avant de m'y mettre.
+## ✅ `/settings/notifications` : préférences réelles + première alerte fonctionnelle (2026-12-26)
+
+Construit suite à ta décision de brancher une vraie catégorie plutôt que
+de persister des préférences sans effet :
+
+- Les 8 cases à cocher (email/in-app × 4 catégories) sont maintenant
+  **vraiment sauvegardées** (`User.notificationPreferences`, JSON), chargées
+  au chargement de la page, avec un message de succès/échec réel au lieu
+  du "Bientôt disponible" précédent.
+- **Incidents critiques** est la seule catégorie branchée sur un envoi
+  réel : la déclaration d'un incident `SERIOUS`/`CRITICAL`/`FATAL`
+  notifie désormais chaque `ORG_ADMIN` de l'organisation par email et/ou
+  notification in-app, selon ses préférences (`lib/critical-incident-alert.ts`).
+  Les trois autres catégories (risques, échéances, rapports) restent
+  persistées mais sans déclencheur réel derrière — indiqué explicitement
+  sur la page elle-même pour ne jamais laisser croire le contraire.
+- **Bug plus grave découvert au passage en construisant le test E2E** :
+  la déclaration d'incident via `/incidents/new` échouait **systématiquement**
+  en production avec "Données invalides" — le champ date/heure
+  (`datetime-local`) était envoyé brut à l'API au lieu d'être converti en
+  ISO 8601 complet (`new Date(...).toISOString()`), contrairement à tous
+  les autres formulaires du même type (`audits/new`, `training sessions`,
+  etc.) qui font déjà cette conversion. **Le module de déclaration
+  d'incident était donc inutilisable depuis l'interface**, indépendamment
+  de cette fonctionnalité de notification. Corrigé dans le même commit.
+- Effet de bord utile trouvé en même temps : la cloche de notifications
+  ne se rafraîchissait jamais après le chargement initial de la page
+  (aucun sondage, aucun rechargement à l'ouverture) — une alerte créée
+  pendant la session restait invisible sans rechargement complet. Ajout
+  d'un sondage toutes les 60 s + rechargement à l'ouverture de la cloche.
+
+827 tests + 32 E2E passent, build propre. **Pas encore déployé** — voir
+le bandeau ACTION REQUISE ci-dessus.
 
 ## 🔵 À DÉCIDER — Check GitHub "Vercel Security Review" en échec (pas investigué, besoin de ton accès Vercel)
 

@@ -458,6 +458,13 @@ model User {
   mfaSecret      String?
   mfaBackupCodes String[] @default([])
 
+  // Préférences de notification par catégorie/canal (voir
+  // lib/notification-preferences.ts). `null` = valeurs par défaut (toutes
+  // activées sauf "reports" en email, voir DEFAULT_NOTIFICATION_PREFERENCES) ;
+  // ne stocke que ce que l'utilisateur a explicitement changé n'est pas fait
+  // ici pour rester simple — on stocke l'objet complet à chaque sauvegarde.
+  notificationPreferences Json?
+
   organization                Organization?         @relation(fields: [organizationId], references: [id])
   consultancyWorkspace        ConsultancyWorkspace? @relation(fields: [consultancyWorkspaceId], references: [id])
   sites                       Site[]                @relation("UserSites")

@@ -4,7 +4,7 @@ import { Bell, Search, ChevronDown, LogOut, Settings, User } from "lucide-react"
 import { signOut } from "next-auth/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getInitials, formatDateTime } from "@/lib/utils";
 import { getRoleLabel } from "@/lib/rbac";
 import type { UserRole } from "@/types";
@@ -45,22 +45,29 @@ export function DashboardHeader({ user }: { user: HeaderUser }) {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [dropdownOpen, notificationsOpen]);
 
-  useEffect(() => {
-    let cancelled = false;
+  const loadNotifications = useCallback(() => {
     fetch("/api/notifications")
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { notifications: NotificationItem[]; unreadCount: number } | null) => {
-        if (cancelled || !data) return;
+        if (!data) return;
         setNotifications(data.notifications);
         setUnreadCount(data.unreadCount);
       })
       .catch(() => {
         // Échec silencieux : une notification manquée n'empêche pas de travailler.
       });
-    return () => {
-      cancelled = true;
-    };
   }, []);
+
+  useEffect(() => {
+    loadNotifications();
+    // Sans ce sondage périodique, une alerte créée après le chargement
+    // initial (ex: incident grave déclaré par un collègue) ne serait
+    // jamais visible sans rechargement complet de la page — le header
+    // persiste entre les navigations internes, son effet ne se relance
+    // donc pas tout seul.
+    const interval = setInterval(loadNotifications, 60_000);
+    return () => clearInterval(interval);
+  }, [loadNotifications]);
 
   async function markAsRead(notification: NotificationItem) {
     if (!notification.readAt) {
@@ -98,7 +105,10 @@ export function DashboardHeader({ user }: { user: HeaderUser }) {
           <button
             type="button"
             aria-label={unreadCount > 0 ? `Notifications (${unreadCount} non lue${unreadCount > 1 ? "s" : ""})` : "Notifications"}
-            onClick={() => setNotificationsOpen((open) => !open)}
+            onClick={() => {
+              setNotificationsOpen((open) => !open);
+              loadNotifications();
+            }}
             className="relative p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
           >
             <Bell className="w-4 h-4" />

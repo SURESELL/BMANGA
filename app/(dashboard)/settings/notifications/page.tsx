@@ -1,20 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 interface ToggleProps {
   checked: boolean;
   onChange: (val: boolean) => void;
+  disabled?: boolean;
 }
 
-function Toggle({ checked, onChange }: ToggleProps) {
+function Toggle({ checked, onChange, disabled }: ToggleProps) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-[#145B8C]/30 ${
+      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-[#145B8C]/30 disabled:cursor-not-allowed disabled:opacity-50 ${
         checked ? "bg-[#145B8C]" : "bg-gray-200"
       }`}
     >
@@ -32,7 +34,7 @@ const NOTIFICATION_CATEGORIES = [
   { key: "risks", label: "Risques élevés" },
   { key: "deadlines", label: "Rappels d'échéances" },
   { key: "reports", label: "Rapports hebdomadaires" },
-];
+] as const;
 
 type NotifKey = "incidents" | "risks" | "deadlines" | "reports";
 
@@ -48,7 +50,18 @@ const defaultState: NotifState = {
 
 export default function NotificationsSettingsPage() {
   const [settings, setSettings] = useState<NotifState>(defaultState);
-  const [toast, setToast] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [toast, setToast] = useState<"saved" | "error" | null>(null);
+
+  useEffect(() => {
+    fetch("/api/users/me/notification-preferences")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: NotifState | null) => {
+        if (data) setSettings(data);
+      })
+      .finally(() => setLoading(false));
+  }, []);
 
   function handleToggle(channel: "email" | "inapp", key: NotifKey, val: boolean) {
     setSettings((prev) => ({
@@ -57,9 +70,22 @@ export default function NotificationsSettingsPage() {
     }));
   }
 
-  function handleSave() {
-    setToast(true);
-    setTimeout(() => setToast(false), 3000);
+  async function handleSave() {
+    setSaving(true);
+    setToast(null);
+    try {
+      const res = await fetch("/api/users/me/notification-preferences", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(settings),
+      });
+      setToast(res.ok ? "saved" : "error");
+    } catch {
+      setToast("error");
+    } finally {
+      setSaving(false);
+      setTimeout(() => setToast(null), 3000);
+    }
   }
 
   return (
@@ -69,11 +95,21 @@ export default function NotificationsSettingsPage() {
         <p className="text-sm text-gray-500 mt-1">
           Configurez vos préférences de notification pour PREUVIA DUERP.
         </p>
+        <p className="text-xs text-gray-400 mt-2">
+          Seule la catégorie « Incidents critiques » déclenche aujourd&apos;hui une alerte réelle
+          (email et/ou notification in-app) à la déclaration d&apos;un incident grave. Les autres
+          catégories sont enregistrées en vue d&apos;une utilisation future.
+        </p>
       </div>
 
-      {toast && (
-        <div className="bg-yellow-50 border border-yellow-200 text-yellow-800 text-sm rounded-lg px-4 py-3">
-          Bientôt disponible — les préférences de notification seront sauvegardées prochainement.
+      {toast === "saved" && (
+        <div className="bg-green-50 border border-green-200 text-green-800 text-sm rounded-lg px-4 py-3">
+          Préférences enregistrées.
+        </div>
+      )}
+      {toast === "error" && (
+        <div className="bg-red-50 border border-red-200 text-red-800 text-sm rounded-lg px-4 py-3">
+          Échec de l&apos;enregistrement. Réessayez.
         </div>
       )}
 
@@ -87,8 +123,9 @@ export default function NotificationsSettingsPage() {
             <li key={cat.key} className="flex items-center justify-between px-5 py-4">
               <span className="text-sm text-gray-700">{cat.label}</span>
               <Toggle
-                checked={settings.email[cat.key as NotifKey]}
-                onChange={(val) => handleToggle("email", cat.key as NotifKey, val)}
+                checked={settings.email[cat.key]}
+                disabled={loading}
+                onChange={(val) => handleToggle("email", cat.key, val)}
               />
             </li>
           ))}
@@ -105,8 +142,9 @@ export default function NotificationsSettingsPage() {
             <li key={cat.key} className="flex items-center justify-between px-5 py-4">
               <span className="text-sm text-gray-700">{cat.label}</span>
               <Toggle
-                checked={settings.inapp[cat.key as NotifKey]}
-                onChange={(val) => handleToggle("inapp", cat.key as NotifKey, val)}
+                checked={settings.inapp[cat.key]}
+                disabled={loading}
+                onChange={(val) => handleToggle("inapp", cat.key, val)}
               />
             </li>
           ))}
@@ -116,11 +154,11 @@ export default function NotificationsSettingsPage() {
       <div className="flex items-center gap-3">
         <button
           onClick={handleSave}
-          className="bg-[#145B8C] text-white text-sm font-medium px-5 py-2 rounded-lg hover:bg-[#0B1F33] transition-colors"
+          disabled={loading || saving}
+          className="bg-[#145B8C] text-white text-sm font-medium px-5 py-2 rounded-lg hover:bg-[#0B1F33] transition-colors disabled:opacity-60"
         >
-          Enregistrer les préférences
+          {saving ? "Enregistrement..." : "Enregistrer les préférences"}
         </button>
-        <span className="text-xs text-gray-400 bg-gray-100 px-2 py-1 rounded-full">Bientôt disponible</span>
       </div>
     </div>
   );
