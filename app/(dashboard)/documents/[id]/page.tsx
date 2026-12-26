@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ChevronRight, Download, FileText, CheckCircle, Clock, Archive, X, Lock, GitBranch } from "lucide-react";
+import { ChevronRight, Download, Eye, Upload, FileText, CheckCircle, Clock, Archive, X, Lock, GitBranch } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 
 const STATUS_CONFIG = {
@@ -32,6 +32,9 @@ export default function DocumentDetailPage() {
   const [revising, setRevising] = useState(false);
   const [reviseError, setReviseError] = useState<string | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     fetch(`/api/documents/${id}`)
@@ -68,6 +71,24 @@ export default function DocumentDetailPage() {
       setReviseError(data.error ?? "Impossible de créer une nouvelle version.");
       setRevising(false);
     }
+  }
+
+  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setUploadError(null);
+    const fd = new FormData();
+    fd.append("file", file);
+    const res = await fetch(`/api/documents/${id}/file`, { method: "POST", body: fd });
+    const data = await res.json().catch(() => null);
+    if (res.ok) {
+      setDoc((prev) => prev ? { ...prev, ...data } : data);
+    } else {
+      setUploadError(data?.error ?? "Le dépôt du fichier a échoué.");
+    }
+    setUploading(false);
+    if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
   if (loading) return <div className="text-center py-12 text-sm text-gray-400">Chargement...</div>;
@@ -147,16 +168,40 @@ export default function DocumentDetailPage() {
       <div className="bg-white border border-gray-200 rounded-xl p-5">
         <p className="text-sm font-semibold text-gray-700 mb-3">Fichier</p>
         {doc.fileUrl ? (
-          <a
-            href={doc.fileUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 bg-[#145B8C] text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-[#16304f] transition-colors"
-          >
-            <Download className="w-4 h-4" /> Télécharger
-          </a>
+          <div className="flex items-center gap-2 flex-wrap">
+            <a
+              href={`/api/documents/${id}/file`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 border border-gray-300 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors"
+            >
+              <Eye className="w-4 h-4" /> Voir
+            </a>
+            <a
+              href={`/api/documents/${id}/file`}
+              download
+              className="inline-flex items-center gap-2 bg-[#145B8C] text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-[#16304f] transition-colors"
+            >
+              <Download className="w-4 h-4" /> Télécharger
+            </a>
+          </div>
         ) : (
-          <p className="text-sm text-gray-400 italic">Aucun fichier joint</p>
+          <p className="text-sm text-gray-400 italic mb-3">Aucun fichier joint</p>
+        )}
+
+        {doc.status !== "APPROVED" && (
+          <div className="mt-3">
+            <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileChange} />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading}
+              className="inline-flex items-center gap-2 text-sm font-medium text-[#145B8C] hover:underline disabled:opacity-60"
+            >
+              <Upload className="w-4 h-4" /> {uploading ? "Dépôt en cours..." : doc.fileUrl ? "Remplacer le fichier" : "Ajouter un fichier"}
+            </button>
+            {uploadError && <p className="text-sm text-red-600 mt-1">{uploadError}</p>}
+          </div>
         )}
       </div>
 

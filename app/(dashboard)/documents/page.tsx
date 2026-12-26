@@ -5,6 +5,7 @@ import { FileText, Upload, Download, Eye, FolderOpen } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination";
 import { Pagination } from "@/components/ui/pagination";
+import Link from "next/link";
 
 export const metadata = { title: "Documents" };
 
@@ -48,9 +49,9 @@ export default async function DocumentsPage({
           <h1 className="text-2xl font-bold text-gray-900">Documents</h1>
           <p className="text-sm text-gray-500 mt-1">{totalCount} document{totalCount > 1 ? "s" : ""}</p>
         </div>
-        <button className="flex items-center gap-2 bg-[#145B8C] text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-[#0B1F33] transition-colors">
+        <Link href="/documents/new" className="flex items-center gap-2 bg-[#145B8C] text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-[#0B1F33] transition-colors">
           <Upload className="w-4 h-4" /> Ajouter un document
-        </button>
+        </Link>
       </div>
 
       {documents.length === 0 ? (
@@ -102,13 +103,18 @@ export default async function DocumentsPage({
                     <td className="px-4 py-3 text-gray-500 hidden lg:table-cell text-xs">{formatDate(doc.updatedAt)}</td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
-                        <button className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors" title="Voir">
+                        <Link href={`/documents/${doc.id}`} className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors" title="Voir">
                           <Eye className="w-3.5 h-3.5" />
-                        </button>
-                        {doc.fileSize && (
-                          <button className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors" title="Télécharger">
+                        </Link>
+                        {doc.fileSize != null && (
+                          <a
+                            href={`/api/documents/${doc.id}/file`}
+                            download
+                            className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors"
+                            title="Télécharger"
+                          >
                             <Download className="w-3.5 h-3.5" />
-                          </button>
+                          </a>
                         )}
                       </div>
                     </td>

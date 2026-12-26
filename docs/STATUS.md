@@ -386,6 +386,20 @@ menés à bien :
   `where`, pour rester exactes malgré le découpage en pages. 822 tests
   + 24 E2E passent, build propre.
 
+- **Bouton "Partager" un certificat sans page de vérification, et page
+  "Documents" entièrement décorative** : signalés dans
+  `docs/HANDOFF.md`, **✅ CORRIGÉS et déployés en production
+  (2026-12-26)** après choix explicite de Bertrand ("nom + formation" /
+  "Vercel Blob"). Page publique `/verify/[code]` (sans authentification,
+  protégée contre l'énumération par le `verifyCode` déjà long et
+  aléatoire) affichant titulaire, formation, date de délivrance et
+  authenticité. Dépôt réel de fichiers sur `/documents` (Vercel Blob,
+  même convention que les photos de mesures et les sources DATA : chemin
+  de blob privé dans `Document.fileUrl`, lecture authentifiée et
+  cloisonnée par organisation via `/api/documents/[id]/file`,
+  verrouillage préservé pour les documents approuvés). 822 tests + 27
+  E2E passent, build propre.
+
 - **Suppression d'un brouillon RGPD sans confirmation** : audit de tous
   les boutons déclenchant un `fetch(..., { method: "DELETE" })` dans
   `app/`. Six des sept trouvés demandent déjà une confirmation (soit

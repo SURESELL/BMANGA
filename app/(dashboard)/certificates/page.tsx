@@ -1,11 +1,14 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
-import { Award, Download, ExternalLink } from "lucide-react";
+import { Award, Download } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination";
 import { Pagination } from "@/components/ui/pagination";
+import { ShareCertificateButton } from "./ShareCertificateButton";
 import Link from "next/link";
+
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
 
 export const metadata = { title: "Certificats" };
 
@@ -98,9 +101,7 @@ export default async function CertificatesPage({
                       <Download className="w-3 h-3" /> PDF
                     </Link>
                   )}
-                  <button className="flex-1 flex items-center justify-center gap-1.5 text-xs font-medium text-gray-600 border border-gray-200 py-1.5 rounded-lg hover:bg-gray-50 transition-colors">
-                    <ExternalLink className="w-3 h-3" /> Partager
-                  </button>
+                  <ShareCertificateButton verifyUrl={`${APP_URL}/verify/${cert.verifyCode}`} />
                 </div>
               </div>
             );

@@ -79,45 +79,30 @@ délibéré documenté dans le code :
 822 tests unitaires/intégration + 24 tests E2E Playwright passent,
 `tsc`/`eslint` propres, build de production réussi. Déployé sur `main`.
 
-## 🔵 À DÉCIDER — Bouton "Partager" un certificat sans page de vérification publique (pas touché, besoin de ton choix)
+## ✅ Vérification publique de certificat construite et déployée (2026-12-26)
 
-Sur `/certificates`, chaque certificat affiche un "Code de vérification"
-(`verifyCode`) et un bouton "Partager" — mais ce bouton n'a aucune action
-(pas d'`onClick`), et **aucune page publique de vérification n'existe
-nulle part dans le dépôt** pour consulter ce code (ex: une route
-`/verify/[code]` accessible sans connexion, qui confirmerait "ce
-certificat est authentique" à un tiers, un peu comme une page LinkedIn de
-vérification de certification). Le champ `verifyCode` est stocké mais
-n'est actuellement utilisable par personne.
+Sur ton choix ("nom + formation"), le bouton "Partager" de `/certificates`
+ouvre désormais une vraie page publique `/verify/[code]`, accessible sans
+connexion : elle affiche le titulaire, la formation, la date de
+délivrance et "Certificat authentique" (ou "expiré" le cas échéant), ou
+"Code invalide" si le code ne correspond à rien — sans fuite d'information
+dans ce second cas. Le `verifyCode` existant (`cuid`, déjà long et
+aléatoire) protège contre l'énumération ; aucune migration n'était
+nécessaire. Le bouton copie le lien dans le presse-papier (ou ouvre le
+partage natif du téléphone s'il est disponible).
 
-Pas construit maintenant : créer cette page soulève des questions de
-produit (doit-elle être publique sans authentification ? que doit-elle
-afficher exactement — juste "valide/invalide", ou aussi le nom du
-titulaire et la formation ? faut-il une protection contre l'énumération
-de codes ?) — donc je te le signale plutôt que de décider seul. Dis-moi
-si tu veux cette page, et ce qu'elle doit montrer.
+## ✅ Page "Documents" rendue fonctionnelle et déployée (2026-12-26)
 
-## 🔵 À DÉCIDER — Page "Documents" entièrement décorative (pas touché, besoin de ton choix)
-
-Pendant l'audit "ultra parfait" demandé, j'ai trouvé que toute la page
-`/documents` (section Reporting) est purement visuelle : le bouton
-"Ajouter un document", et les boutons "Voir"/"Télécharger" sur chaque
-ligne, n'ont aucune action du tout. Le modèle `Document` existe déjà en
-base (titre, type, catégorie, statut, version, taille, date d'expiration)
-mais rien ne permet de téléverser, consulter ou télécharger un vrai
-fichier — exactement le même genre de bouton mort que j'ai corrigé cette
-nuit dans l'en-tête, mais ici c'est une fonctionnalité entière, pas un
-petit raccourci.
-
-Je n'ai PAS construit cette fonctionnalité maintenant, parce qu'elle
-demande le même type de décision que pour la photo des mesures de
-prévention plus tôt dans ce projet : quel stockage de fichiers utiliser
-(Vercel Blob, probablement, puisqu'il est déjà en place pour les photos et
-les sources du parcours DATA — mais à confirmer), et quelle volumétrie tu
-anticipes. C'est un chantier à part entière (upload, aperçu/visionneuse,
-téléchargement sécurisé, suivi des versions), pas une correction
-ponctuelle — donc je te le signale plutôt que de l'entreprendre seul.
-Dis-moi si tu veux que je le construise, et avec quel stockage.
+Sur ton choix ("Vercel Blob"), `/documents` a maintenant un vrai dépôt de
+fichiers : "Ajouter un document" téléverse réellement le fichier choisi
+(PDF, Word, image, texte... 20 Mo max), "Voir" ouvre la fiche puis le
+fichier, "Télécharger" le récupère. Même principe que les photos de
+mesures et les sources du parcours DATA : chemin de blob privé stocké
+dans `Document.fileUrl`, jamais une URL publique — la lecture passe par
+une route authentifiée et cloisonnée par organisation
+(`/api/documents/[id]/file`). Un document approuvé reste verrouillé (pas
+de remplacement de fichier tant qu'il n'a pas une nouvelle version créée
+via "Créer une nouvelle version", comme pour le reste du contenu).
 
 ## ✅ Faille SSRF (DNS rebinding) corrigée et déployée (2026-12-24)
 

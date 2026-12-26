@@ -340,6 +340,13 @@ export async function cleanupOrgByName(orgNamePrefix: string): Promise<void> {
     await e2eDb.dataProposition.deleteMany({ where: { organizationId: org.id } });
     await e2eDb.dataExtract.deleteMany({ where: { organizationId: org.id } });
     await e2eDb.dataSource.deleteMany({ where: { organizationId: org.id } });
+    // Document référence Organization directement (pas de cascade) et se
+    // référence lui-même (previousVersionId, pour l'historique de version) :
+    // un seul deleteMany supprime tout le lot d'un coup, donc la contrainte
+    // NO ACTION sur previousVersionId (vérifiée en fin d'instruction par
+    // Postgres, pas ligne par ligne) ne bloque pas même si une version
+    // référence une autre version supprimée dans le même appel.
+    await e2eDb.document.deleteMany({ where: { organizationId: org.id } });
     // WorkUnit référencé par Risk (déjà supprimé ci-dessus) et par Site :
     // à supprimer avant Site/Organization.
     await e2eDb.workUnit.deleteMany({ where: { organizationId: org.id } });

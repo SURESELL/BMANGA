@@ -36,9 +36,7 @@ export default function DocumentNewPage() {
     const fd = new FormData(e.currentTarget);
 
     const fileInput = e.currentTarget.querySelector<HTMLInputElement>('input[type="file"]');
-    if (fileInput?.files?.length) {
-      alert("Upload S3 bientôt disponible. Enregistrement sans fichier.");
-    }
+    const file = fileInput?.files?.[0];
 
     const tagsRaw = (fd.get("tags") as string) ?? "";
     const tags = tagsRaw
@@ -70,10 +68,24 @@ export default function DocumentNewPage() {
       if (!res.ok) {
         const data = await res.json();
         setError(data.error?.message ?? data.error ?? "Erreur lors de la création");
-      } else {
-        router.push("/documents");
-        router.refresh();
+        return;
       }
+
+      const created = await res.json();
+
+      if (file) {
+        const fileForm = new FormData();
+        fileForm.append("file", file);
+        const uploadRes = await fetch(`/api/documents/${created.id}/file`, { method: "POST", body: fileForm });
+        if (!uploadRes.ok) {
+          const data = await uploadRes.json().catch(() => null);
+          setError(`Document créé, mais le fichier n'a pas pu être téléversé : ${data?.error ?? "erreur inconnue"}`);
+          return;
+        }
+      }
+
+      router.push("/documents");
+      router.refresh();
     } catch {
       setError("Erreur réseau");
     } finally {
@@ -184,9 +196,13 @@ export default function DocumentNewPage() {
             <label className="block text-sm font-medium text-gray-700 mb-1">Fichier</label>
             <div className="flex items-center gap-2 border border-dashed border-gray-300 rounded-lg px-3 py-4 bg-gray-50">
               <Upload className="w-4 h-4 text-gray-400 shrink-0" />
-              <input type="file" className="text-sm text-gray-600 flex-1" />
+              <input
+                type="file"
+                accept=".pdf,.doc,.docx,.txt,.md,.csv,.html,image/jpeg,image/png,image/webp,image/gif"
+                className="text-sm text-gray-600 flex-1"
+              />
             </div>
-            <p className="text-xs text-gray-400 mt-1">L&apos;upload direct sera disponible prochainement (S3)</p>
+            <p className="text-xs text-gray-400 mt-1">PDF, Word, image, texte... (20 Mo maximum)</p>
           </div>
 
           <div className="md:col-span-2">
