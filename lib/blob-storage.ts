@@ -32,6 +32,8 @@ const ALLOWED_DOCUMENT_TYPES = [
   "text/html",
   "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 ] as const;
 const MAX_DOCUMENT_BYTES = 20 * 1024 * 1024;
 
@@ -60,6 +62,8 @@ const MIME_EXTENSIONS: Record<string, string> = {
   "text/html": "html",
   "application/msword": "doc",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "application/vnd.ms-excel": "xls",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
 };
 
 export function extensionForMimeType(mimeType: string): string {

@@ -400,6 +400,23 @@ menés à bien :
   verrouillage préservé pour les documents approuvés). 822 tests + 27
   E2E passent, build propre.
 
+- **Preuve Qualiopi : même bug que Documents (`evidence/new` jetait le
+  fichier choisi), ✅ CORRIGÉ et déployé en production (2026-12-26)**,
+  même convention (`QualiopiEvidence.fileUrl`, lecture via
+  `/api/qualiopi/evidence/[id]/file`), aucune migration nécessaire. Bug
+  de navigation corrigé au passage (`router.back()` après création
+  pouvait rater le `router.refresh()` et laisser la preuve invisible
+  jusqu'à un rechargement manuel — remplacé par `router.push` vers l'URL
+  exacte, repéré par le test E2E). **Trouvaille plus large : le modèle
+  `QualiopiIndicator` n'est peuplé nulle part dans ce dépôt** (ni seed,
+  ni migration, ni UI) — sans indicateur, une fiche de critère Qualiopi
+  n'affiche jamais de bouton "Ajouter une preuve" : le module est
+  aujourd'hui invisible en pratique en production. Signalé en 🔵 À
+  DÉCIDER dans `docs/HANDOFF.md` plutôt que seedé de mémoire — c'est un
+  contenu réglementaire (Référentiel National Qualité), une erreur de
+  libellé serait pire qu'une absence. 822 tests + 28 E2E passent, build
+  propre.
+
 - **Suppression d'un brouillon RGPD sans confirmation** : audit de tous
   les boutons déclenchant un `fetch(..., { method: "DELETE" })` dans
   `app/`. Six des sept trouvés demandent déjà une confirmation (soit

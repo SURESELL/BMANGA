@@ -79,7 +79,7 @@ export default async function QualiopiCriterionPage({ params }: { params: Promis
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           {evidence.fileUrl && (
-                            <a href={evidence.fileUrl} className="text-xs text-[#145B8C] hover:underline">Voir</a>
+                            <a href={`/api/qualiopi/evidence/${evidence.id}/file`} target="_blank" rel="noopener noreferrer" className="text-xs text-[#145B8C] hover:underline">Voir</a>
                           )}
                           <span className="text-xs text-gray-400">{formatDate(evidence.createdAt)}</span>
                         </div>

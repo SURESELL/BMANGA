@@ -104,6 +104,47 @@ une route authentifiée et cloisonnée par organisation
 de remplacement de fichier tant qu'il n'a pas une nouvelle version créée
 via "Créer une nouvelle version", comme pour le reste du contenu).
 
+## ✅ Preuve Qualiopi : dépôt de fichier réel construit et déployé (2026-12-26)
+
+Même bug que la page Documents (`evidence/new` affichait "Upload S3
+bientôt disponible" et jetait le fichier choisi) : corrigé selon la même
+convention (chemin de blob privé dans `QualiopiEvidence.fileUrl`, lecture
+via route authentifiée cloisonnée par organisation,
+`/api/qualiopi/evidence/[id]/file`). Aucune migration nécessaire — pas de
+colonne `mimeType` dédiée, Vercel Blob garde son propre `Content-Type`.
+Formats Excel (`.xls`/`.xlsx`) ajoutés à la liste autorisée partagée
+(`lib/blob-storage.ts`), utilisés par ce formulaire et par Documents.
+
+Corrigé au passage : `router.back()` après la création d'une preuve
+dépendait de l'historique du navigateur et pouvait revenir sur la fiche
+du critère **avant** que `router.refresh()` n'ait invalidé le bon
+historique de navigation — la preuve tout juste créée restait alors
+invisible jusqu'à un rechargement manuel. Remplacé par `router.push`
+vers l'URL exacte du critère (même principe que `/documents/new`), plus
+fiable. Repéré par le test E2E ci-dessous, pas par un signalement.
+
+**Trouvaille plus large en construisant le test E2E** : le modèle
+`QualiopiIndicator` n'est peuplé **nulle part** dans ce dépôt — ni dans
+`prisma/seed.ts` (qui ne seed que les 7 critères), ni dans aucune
+migration, ni via une UI d'administration. Sans indicateur, une fiche de
+critère affiche "Aucune preuve ajoutée" nulle part : ce module Qualiopi
+est donc aujourd'hui **invisible en pratique** pour la version déployée,
+quelle que soit la qualité du formulaire de preuve. Le test E2E
+(`tests/e2e/qualiopi-evidence.spec.ts`) crée son propre indicateur de
+test plutôt que de dépendre de données absentes.
+
+🔵 **À décider** : je n'ai pas rédigé les ~32 intitulés officiels des
+indicateurs du Référentiel National Qualité (France Compétences) de
+mémoire ni sans vérification — c'est un contenu réglementaire, une
+erreur de libellé serait pire qu'une absence. Si tu veux que ce module
+devienne utilisable, dis-moi comment tu veux procéder : je peux aller
+chercher la liste officielle à jour sur francecompetences.fr et la
+soumettre à ta relecture avant de l'ajouter au seed (comme pour les 7
+critères), ou tu peux me fournir directement le texte à utiliser.
+
+Vérifié : 822 tests unitaires/intégration + 1 nouveau test E2E (28 au
+total) passent, `tsc`/`eslint` propres, build de production réussi.
+
 ## ✅ Faille SSRF (DNS rebinding) corrigée et déployée (2026-12-24)
 
 Sur ta demande explicite ("corrige la faille SSRF restante"), la fenêtre

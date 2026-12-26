@@ -198,7 +198,7 @@ export default function DocumentNewPage() {
               <Upload className="w-4 h-4 text-gray-400 shrink-0" />
               <input
                 type="file"
-                accept=".pdf,.doc,.docx,.txt,.md,.csv,.html,image/jpeg,image/png,image/webp,image/gif"
+                accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.md,.csv,.html,image/jpeg,image/png,image/webp,image/gif"
                 className="text-sm text-gray-600 flex-1"
               />
             </div>

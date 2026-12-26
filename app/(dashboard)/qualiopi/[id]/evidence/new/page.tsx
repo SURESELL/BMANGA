@@ -12,7 +12,7 @@ const COMPLIANCE_LEVELS = [
   { value: "TO_EVALUATE",     label: "À évaluer",        color: "text-blue-700 bg-blue-50 border-blue-200" },
 ];
 
-interface Indicator { id: string; code: string; title: string; criterion: { code: string; title: string } }
+interface Indicator { id: string; code: string; title: string; criterion: { id: string; code: string; title: string } }
 
 export default function QualiopiEvidenceNewPage() {
   const router = useRouter();
@@ -28,7 +28,7 @@ export default function QualiopiEvidenceNewPage() {
         for (const criterion of criteria) {
           for (const ind of criterion.indicators ?? []) {
             if (ind.id === id) {
-              setIndicator({ ...ind, criterion: { code: criterion.code, title: criterion.title } });
+              setIndicator({ ...ind, criterion: { id: criterion.id, code: criterion.code, title: criterion.title } });
               return;
             }
           }
@@ -45,9 +45,7 @@ export default function QualiopiEvidenceNewPage() {
     const fd = new FormData(e.currentTarget);
 
     const fileInput = e.currentTarget.querySelector<HTMLInputElement>('input[type="file"]');
-    if (fileInput?.files?.length) {
-      alert("Upload S3 bientôt disponible. Enregistrement sans fichier.");
-    }
+    const file = fileInput?.files?.[0];
 
     const body: Record<string, unknown> = {
       indicatorId: id,
@@ -71,10 +69,28 @@ export default function QualiopiEvidenceNewPage() {
       if (!res.ok) {
         const data = await res.json();
         setError(data.error?.message ?? data.error ?? "Erreur");
+        return;
+      }
+
+      const created = await res.json();
+
+      if (file) {
+        const fileForm = new FormData();
+        fileForm.append("file", file);
+        const uploadRes = await fetch(`/api/qualiopi/evidence/${created.id}/file`, { method: "POST", body: fileForm });
+        if (!uploadRes.ok) {
+          const data = await uploadRes.json().catch(() => null);
+          setError(`Preuve enregistrée, mais le fichier n'a pas pu être téléversé : ${data?.error ?? "erreur inconnue"}`);
+          return;
+        }
+      }
+
+      if (indicator) {
+        router.push(`/qualiopi/${indicator.criterion.id}`);
       } else {
         router.back();
-        router.refresh();
       }
+      router.refresh();
     } catch {
       setError("Erreur réseau");
     } finally {
@@ -156,7 +172,7 @@ export default function QualiopiEvidenceNewPage() {
               accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg"
               className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-[#145B8C]/10 file:text-[#145B8C] hover:file:bg-[#145B8C]/20"
             />
-            <p className="text-xs text-gray-400 mt-1">PDF, Word, Excel, images — Upload S3 bientôt disponible</p>
+            <p className="text-xs text-gray-400 mt-1">PDF, Word, Excel, images... (20 Mo maximum)</p>
           </div>
 
           <div>
