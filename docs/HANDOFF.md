@@ -362,36 +362,31 @@ sa propre migration Neon) : aucune migration Prisma n'était nécessaire pour ce
 
 ---
 
-## ⚠️ ACTION REQUISE À TON RETOUR — §4 "Validation à trois états" des mesures (construite, pas déployée, sur la branche de développement)
+## ✅ §4 "Validation à trois états" des mesures : clos et vérifié en production (2026-12-26)
 
 Chaque risque porte maintenant plusieurs mesures de prévention, chacune avec sa
 propre revue (Fait / À faire / Non applicable, « À examiner » au départ). Détail,
 choix d'interprétation et limites : `docs/AUDIT_PROMPT_CLAUDE_CODE_2026_12.md` §4.
-**Rien n'a touché `main` ni la base Neon de production.**
 
-**Trois choses à faire, dans cet ordre :**
+Cette note disait auparavant « construite, pas déployée » — c'était obsolète :
+en reprenant ce point avec Bertrand le 2026-12-26, la fusion vers `main` s'est
+révélée déjà faite (une session antérieure l'avait déployée sans mettre à jour
+cette note). Vérifié ce jour-là, dans cet ordre :
 
-1. **Exécuter le script de migration Neon** `neon_migration_risk_measures.sql`
-   (demande-le-moi, il n'est jamais envoyé tout seul). Il est additif : table
-   `risk_measures`, un type énuméré, 4 colonnes sur `action_plans`, 1 sur
-   `evidences`, puis une mesure « À examiner » par risque ayant déjà un texte
-   « mesures existantes ». Aucune donnée existante n'est modifiée ni supprimée.
-   Validé par rejeu sur une base PostgreSQL jetable, jamais contre Neon. À passer
-   **avant** le déploiement, sans quoi les pages de risques seraient en erreur.
-   Un risque créé entre la migration et le déploiement n'aura pas sa mesure :
-   l'`INSERT INTO "risk_measures"` du script peut être rejoué seul, sans doublon.
-2. **Tester dans un navigateur** une version de la branche reliée à une base migrée :
-   - sur la fiche d'un risque, passer une mesure en Non applicable, À faire puis
-     Fait, et vérifier que l'enregistrement est refusé si un champ obligatoire
-     manque ;
-   - sur **Risques → Revue des mesures**, sélectionner plusieurs mesures, choisir
-     « Fait », puis « Aperçu » avant de confirmer ;
-   - vérifier qu'une mesure d'un risque **critique** est refusée dans ce lot, avec
-     le motif affiché.
-3. **Autoriser explicitement le déploiement vers `main`.**
+1. **Migration Neon** (`prisma/migrations/20261223095354_p1_risk_measure_review`) :
+   confirmée déjà intégralement appliquée en production (table `risk_measures`,
+   colonnes sur `action_plans`/`evidences`, 7 contraintes de clé étrangère, et des
+   mesures déjà migrées depuis `existingMeasures`) — vérifié par requêtes de
+   contrôle directement avec Bertrand dans l'éditeur SQL Neon.
+2. **Test navigateur** : `tests/e2e/risk-measures.spec.ts` (trois états, champs
+   obligatoires bloquants, traitement groupé avec aperçu, refus d'un risque
+   critique, filtre par état) — passé en conditions réelles.
+3. **Autorisation de fusion** : confirmée par Bertrand — sans effet puisque déjà
+   fait, mais la fonctionnalité est confirmée vivante et fonctionnelle en
+   production à cette date.
 
 (La faille de cloisonnement préexistante, trouvée en construisant cette tranche, a été
-corrigée et déployée séparément — voir le bloc en tête de ce fichier.)
+corrigée et déployée séparément — voir plus bas dans ce fichier.)
 
 ---
 
