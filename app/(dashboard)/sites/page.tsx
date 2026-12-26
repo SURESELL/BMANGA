@@ -2,23 +2,37 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
+import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination";
+import { Pagination } from "@/components/ui/pagination";
 
-export default async function SitesPage() {
+export default async function SitesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
   if (!orgId) redirect("/login");
 
-  const sites = await db.site.findMany({
-    where: { organizationId: orgId },
-    orderBy: { name: "asc" },
-    include: {
-      _count: {
-        select: { workUnits: true, users: true },
+  const page = parsePage((await searchParams).page);
+  const where = { organizationId: orgId };
+
+  const [sites, totalCount] = await Promise.all([
+    db.site.findMany({
+      where,
+      orderBy: { name: "asc" },
+      include: {
+        _count: {
+          select: { workUnits: true, users: true },
+        },
       },
-    },
-  });
+      ...paginationArgs(page),
+    }),
+    db.site.count({ where }),
+  ]);
+  const pageCount = computeTotalPages(totalCount);
 
   return (
     <div className="max-w-6xl mx-auto py-10 px-4">
@@ -26,7 +40,7 @@ export default async function SitesPage() {
         <div>
           <h1 className="text-3xl font-bold text-[#145B8C]">Sites</h1>
           <p className="text-gray-500 text-sm mt-1">
-            {sites.length} site{sites.length !== 1 ? "s" : ""} enregistré{sites.length !== 1 ? "s" : ""}
+            {totalCount} site{totalCount !== 1 ? "s" : ""} enregistré{totalCount !== 1 ? "s" : ""}
           </p>
         </div>
         <div className="flex gap-2">
@@ -100,6 +114,7 @@ export default async function SitesPage() {
             </tbody>
             </table>
           </div>
+          <Pagination currentPage={page} totalPages={pageCount} basePath="/sites" />
         </div>
       )}
     </div>

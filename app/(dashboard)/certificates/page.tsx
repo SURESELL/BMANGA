@@ -3,27 +3,40 @@ import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { Award, Download, ExternalLink } from "lucide-react";
 import { formatDate } from "@/lib/utils";
+import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination";
+import { Pagination } from "@/components/ui/pagination";
 import Link from "next/link";
 
 export const metadata = { title: "Certificats" };
 
-export default async function CertificatesPage() {
+export default async function CertificatesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
   const userId = session.user.id;
+  const page = parsePage((await searchParams).page);
+  const where = { userId: userId! };
 
-  const certificates = await db.certificate.findMany({
-    where: { userId: userId! },
-    orderBy: { issuedAt: "desc" },
-    select: { id: true, title: true, issuedAt: true, expiresAt: true, score: true, pdfUrl: true, verifyCode: true },
-  });
+  const [certificates, totalCount] = await Promise.all([
+    db.certificate.findMany({
+      where,
+      orderBy: { issuedAt: "desc" },
+      select: { id: true, title: true, issuedAt: true, expiresAt: true, score: true, pdfUrl: true, verifyCode: true },
+      ...paginationArgs(page),
+    }),
+    db.certificate.count({ where }),
+  ]);
+  const pageCount = computeTotalPages(totalCount);
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Mes certificats</h1>
-        <p className="text-sm text-gray-500 mt-1">{certificates.length} certificat{certificates.length > 1 ? "s" : ""} obtenu{certificates.length > 1 ? "s" : ""}</p>
+        <p className="text-sm text-gray-500 mt-1">{totalCount} certificat{totalCount > 1 ? "s" : ""} obtenu{totalCount > 1 ? "s" : ""}</p>
       </div>
 
       {certificates.length === 0 ? (
@@ -94,6 +107,7 @@ export default async function CertificatesPage() {
           })}
         </div>
       )}
+      <Pagination currentPage={page} totalPages={pageCount} basePath="/certificates" />
     </div>
   );
 }

@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { PlusCircle, ShieldAlert, AlertTriangle, CheckCircle, FlaskConical } from "lucide-react";
 import { formatDate } from "@/lib/utils";
+import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination";
+import { Pagination } from "@/components/ui/pagination";
 import { PREUVIA_DISCLAIMER } from "@/types";
 import Link from "next/link";
 
@@ -15,28 +17,39 @@ const HAZARD_STYLES: Record<string, { label: string; bg: string; color: string }
   ALLERGEN:   { label: "Allergène",  bg: "bg-orange-100", color: "text-orange-700" },
 };
 
-export default async function HACCPPage() {
+export default async function HACCPPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  const page = parsePage((await searchParams).page);
+  const where = { organizationId: orgId ?? "__none__" };
 
-  const plans = orgId
-    ? await db.hACCPPlan.findMany({
-        where: { organizationId: orgId },
-        include: {
-          ccps: true,
-          prpos: true,
-        },
-        orderBy: { createdAt: "desc" },
-      })
-    : [];
+  const [plans, totalCount, validatedCount, ccpCount, prpoCount] = orgId
+    ? await Promise.all([
+        db.hACCPPlan.findMany({
+          where,
+          include: { ccps: true, prpos: true },
+          orderBy: { createdAt: "desc" },
+          ...paginationArgs(page),
+        }),
+        db.hACCPPlan.count({ where }),
+        db.hACCPPlan.count({ where: { ...where, validatedAt: { not: null } } }),
+        db.cCP.count({ where: { plan: where } }),
+        db.pRPo.count({ where: { plan: where } }),
+      ])
+    : [[], 0, 0, 0, 0];
+  const pageCount = computeTotalPages(totalCount);
 
   const stats = {
-    plans: plans.length,
-    ccps: plans.reduce((s, p) => s + p.ccps.length, 0),
-    prpos: plans.reduce((s, p) => s + p.prpos.length, 0),
-    validated: plans.filter((p) => p.validatedAt !== null).length,
+    plans: totalCount,
+    ccps: ccpCount,
+    prpos: prpoCount,
+    validated: validatedCount,
   };
 
   return (
@@ -221,6 +234,7 @@ export default async function HACCPPage() {
           ))}
         </div>
       )}
+      <Pagination currentPage={page} totalPages={pageCount} basePath="/haccp" />
 
       {/* Reference info */}
       <div className="bg-gray-50 border border-gray-200 rounded-xl p-5">

@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { AlertCircle, PlusCircle } from "lucide-react";
 import { formatDate, isOverdue } from "@/lib/utils";
 import { StatusBadge } from "@/components/ui/badge";
+import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination";
+import { Pagination } from "@/components/ui/pagination";
 import type { ActionStatus } from "@/types";
 import Link from "next/link";
 
@@ -15,25 +17,40 @@ const NC_TYPE_STYLES: Record<string, { label: string; bg: string; color: string 
   CRITICAL: { label: "Critique",  bg: "bg-red-100",    color: "text-red-700" },
 };
 
-export default async function NonConformitiesPage() {
+export default async function NonConformitiesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  const page = parsePage((await searchParams).page);
+  const where = { organizationId: orgId ?? "__none__" };
+  const openStatus = { notIn: ["DONE", "CANCELED"] as ActionStatus[] };
 
-  const ncs = orgId
-    ? await db.nonConformity.findMany({
-        where: { organizationId: orgId },
-        include: { audit: { select: { title: true, type: true } } },
-        orderBy: [{ type: "asc" }, { createdAt: "desc" }],
-      })
-    : [];
+  const [ncs, totalCount, openCount, criticalCount, overdueCount] = orgId
+    ? await Promise.all([
+        db.nonConformity.findMany({
+          where,
+          include: { audit: { select: { title: true, type: true } } },
+          orderBy: [{ type: "asc" }, { createdAt: "desc" }],
+          ...paginationArgs(page),
+        }),
+        db.nonConformity.count({ where }),
+        db.nonConformity.count({ where: { ...where, status: openStatus } }),
+        db.nonConformity.count({ where: { ...where, type: "CRITICAL", status: { not: "DONE" } } }),
+        db.nonConformity.count({ where: { ...where, status: openStatus, dueDate: { lt: new Date() } } }),
+      ])
+    : [[], 0, 0, 0, 0];
+  const pageCount = computeTotalPages(totalCount);
 
   const stats = {
-    total: ncs.length,
-    open: ncs.filter((n) => n.status !== "DONE" && n.status !== "CANCELED").length,
-    critical: ncs.filter((n) => n.type === "CRITICAL" && n.status !== "DONE").length,
-    overdue: ncs.filter((n) => n.status !== "DONE" && n.status !== "CANCELED" && isOverdue(n.dueDate)).length,
+    total: totalCount,
+    open: openCount,
+    critical: criticalCount,
+    overdue: overdueCount,
   };
 
   return (
@@ -41,7 +58,7 @@ export default async function NonConformitiesPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Non-conformités</h1>
-          <p className="text-sm text-gray-500 mt-1">{ncs.length} non-conformité{ncs.length > 1 ? "s" : ""}</p>
+          <p className="text-sm text-gray-500 mt-1">{totalCount} non-conformité{totalCount > 1 ? "s" : ""}</p>
         </div>
         <Link href="/non-conformities/new" className="flex items-center gap-2 bg-[#145B8C] text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-[#0B1F33] transition-colors">
           <PlusCircle className="w-4 h-4" /> Déclarer une NC
@@ -124,6 +141,7 @@ export default async function NonConformitiesPage() {
             </tbody>
             </table>
           </div>
+          <Pagination currentPage={page} totalPages={pageCount} basePath="/non-conformities" />
         </div>
       )}
     </div>

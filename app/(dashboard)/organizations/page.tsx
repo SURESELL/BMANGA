@@ -3,9 +3,15 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { formatDate } from "@/lib/utils";
+import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination";
+import { Pagination } from "@/components/ui/pagination";
 import { SUBSCRIPTION_PLANS } from "@/types";
 
-export default async function OrganizationsPage() {
+export default async function OrganizationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
@@ -13,22 +19,28 @@ export default async function OrganizationsPage() {
   const orgId = (session.user as { organizationId?: string })?.organizationId;
 
   if (role === "SUPER_ADMIN") {
-    const organizations = await db.organization.findMany({
-      orderBy: { createdAt: "desc" },
-      include: {
-        subscription: { select: { plan: true, status: true } },
-        _count: {
-          select: { users: true, sites: true },
+    const page = parsePage((await searchParams).page);
+    const [organizations, totalCount] = await Promise.all([
+      db.organization.findMany({
+        orderBy: { createdAt: "desc" },
+        include: {
+          subscription: { select: { plan: true, status: true } },
+          _count: {
+            select: { users: true, sites: true },
+          },
         },
-      },
-    });
+        ...paginationArgs(page),
+      }),
+      db.organization.count(),
+    ]);
+    const pageCount = computeTotalPages(totalCount);
 
     return (
       <div className="max-w-6xl mx-auto py-10 px-4">
         <div className="mb-8 flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold text-[#145B8C]">Organisations</h1>
-            <p className="text-gray-500 text-sm mt-1">{organizations.length} organisation{organizations.length !== 1 ? "s" : ""} enregistrée{organizations.length !== 1 ? "s" : ""}</p>
+            <p className="text-gray-500 text-sm mt-1">{totalCount} organisation{totalCount !== 1 ? "s" : ""} enregistrée{totalCount !== 1 ? "s" : ""}</p>
           </div>
         </div>
 
@@ -91,6 +103,7 @@ export default async function OrganizationsPage() {
               Aucune organisation enregistrée.
             </div>
           )}
+          <Pagination currentPage={page} totalPages={pageCount} basePath="/organizations" />
         </div>
       </div>
     );

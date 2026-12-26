@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ClipboardList, Plus } from "lucide-react";
+import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination";
+import { Pagination } from "@/components/ui/pagination";
 
 export const metadata = { title: "Programmes d'audit" };
 
@@ -13,18 +15,30 @@ const STATUS_STYLES: Record<string, { label: string; bg: string; color: string }
   CLOSED:   { label: "Clôturé",   color: "text-gray-500", bg: "bg-gray-100" },
 };
 
-export default async function AuditProgramsPage() {
+export default async function AuditProgramsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
-  const programs = orgId
-    ? await db.auditProgram.findMany({
-        where: { organizationId: orgId },
-        include: { _count: { select: { audits: true } } },
-        orderBy: [{ year: "desc" }, { createdAt: "desc" }],
-      })
-    : [];
+  const page = parsePage((await searchParams).page);
+  const where = { organizationId: orgId ?? "__none__" };
+
+  const [programs, totalCount] = orgId
+    ? await Promise.all([
+        db.auditProgram.findMany({
+          where,
+          include: { _count: { select: { audits: true } } },
+          orderBy: [{ year: "desc" }, { createdAt: "desc" }],
+          ...paginationArgs(page),
+        }),
+        db.auditProgram.count({ where }),
+      ])
+    : [[], 0];
+  const pageCount = computeTotalPages(totalCount);
 
   return (
     <div className="space-y-6">
@@ -85,6 +99,7 @@ export default async function AuditProgramsPage() {
             </tbody>
             </table>
           </div>
+          <Pagination currentPage={page} totalPages={pageCount} basePath="/audit-programs" />
         </div>
       )}
     </div>

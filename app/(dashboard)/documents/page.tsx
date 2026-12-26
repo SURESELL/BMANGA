@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { FileText, Upload, Download, Eye, FolderOpen } from "lucide-react";
 import { formatDate } from "@/lib/utils";
+import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination";
+import { Pagination } from "@/components/ui/pagination";
 
 export const metadata = { title: "Documents" };
 
@@ -14,27 +16,37 @@ const DOC_STATUS_STYLES: Record<string, { label: string; bg: string; color: stri
   OBSOLETE:       { label: "Obsolète",         bg: "bg-red-100",    color: "text-red-600" },
 };
 
-export default async function DocumentsPage() {
+export default async function DocumentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
-  const documents = orgId
-    ? await db.document.findMany({
-        where: { organizationId: orgId },
-        orderBy: { updatedAt: "desc" },
-        select: { id: true, title: true, type: true, category: true, status: true, version: true, fileSize: true, updatedAt: true, expiresAt: true, mimeType: true },
-      })
-    : [];
+  const page = parsePage((await searchParams).page);
+  const where = { organizationId: orgId ?? "__none__" };
 
-  // Group by category
+  const [documents, totalCount] = orgId
+    ? await Promise.all([
+        db.document.findMany({
+          where,
+          orderBy: { updatedAt: "desc" },
+          select: { id: true, title: true, type: true, category: true, status: true, version: true, fileSize: true, updatedAt: true, expiresAt: true, mimeType: true },
+          ...paginationArgs(page),
+        }),
+        db.document.count({ where }),
+      ])
+    : [[], 0];
+  const pageCount = computeTotalPages(totalCount);
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Documents</h1>
-          <p className="text-sm text-gray-500 mt-1">{documents.length} document{documents.length > 1 ? "s" : ""}</p>
+          <p className="text-sm text-gray-500 mt-1">{totalCount} document{totalCount > 1 ? "s" : ""}</p>
         </div>
         <button className="flex items-center gap-2 bg-[#145B8C] text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-[#0B1F33] transition-colors">
           <Upload className="w-4 h-4" /> Ajouter un document
@@ -106,6 +118,7 @@ export default async function DocumentsPage() {
             </tbody>
             </table>
           </div>
+          <Pagination currentPage={page} totalPages={pageCount} basePath="/documents" />
         </div>
       )}
     </div>

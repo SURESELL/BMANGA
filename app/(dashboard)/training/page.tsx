@@ -2,27 +2,41 @@ import { auth } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { redirect } from "next/navigation"
 import Link from "next/link"
+import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination"
+import { Pagination } from "@/components/ui/pagination"
 
-export default async function TrainingPage() {
+export default async function TrainingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>
+}) {
   const session = await auth()
   if (!session) redirect("/login")
   const orgId = (session?.user as { organizationId?: string })?.organizationId
   if (!orgId) redirect("/login")
 
-  const trainings = await db.trainingCourse.findMany({
-    where: { organizationId: orgId },
-    include: {
-      _count: { select: { enrollments: true } },
-    },
-    orderBy: { createdAt: "desc" },
-  })
+  const page = parsePage((await searchParams).page)
+  const where = { organizationId: orgId }
+
+  const [trainings, totalCount] = await Promise.all([
+    db.trainingCourse.findMany({
+      where,
+      include: {
+        _count: { select: { enrollments: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      ...paginationArgs(page),
+    }),
+    db.trainingCourse.count({ where }),
+  ])
+  const pageCount = computeTotalPages(totalCount)
 
   return (
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-[#0B1F33]">Formations</h1>
-          <p className="text-gray-500 text-sm mt-1">{trainings.length} formation(s) disponible(s)</p>
+          <p className="text-gray-500 text-sm mt-1">{totalCount} formation(s) disponible(s)</p>
         </div>
         <Link
           href="/training/new"
@@ -52,6 +66,7 @@ export default async function TrainingPage() {
           ))}
         </div>
       )}
+      <Pagination currentPage={page} totalPages={pageCount} basePath="/training" />
     </div>
   )
 }

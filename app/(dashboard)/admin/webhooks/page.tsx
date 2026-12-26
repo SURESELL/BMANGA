@@ -3,22 +3,33 @@ import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { AlertTriangle, CheckCircle, Clock } from "lucide-react";
 import { formatDateTime } from "@/lib/utils";
+import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination";
+import { Pagination } from "@/components/ui/pagination";
 
 export const metadata = { title: "Webhooks — Super Admin" };
 
-export default async function AdminWebhooksPage() {
+export default async function AdminWebhooksPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
   const role = (session.user as { role?: string }).role;
   if (role !== "SUPER_ADMIN") redirect("/dashboard");
 
-  const events = await db.webhookEvent.findMany({
-    orderBy: { createdAt: "desc" },
-    take: 200,
-  });
+  const page = parsePage((await searchParams).page);
 
-  const failedCount = events.filter((e) => e.error || !e.processedAt).length;
+  const [events, totalCount, failedCount] = await Promise.all([
+    db.webhookEvent.findMany({
+      orderBy: { createdAt: "desc" },
+      ...paginationArgs(page),
+    }),
+    db.webhookEvent.count(),
+    db.webhookEvent.count({ where: { OR: [{ error: { not: null } }, { processedAt: null }] } }),
+  ]);
+  const pageCount = computeTotalPages(totalCount);
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
@@ -29,8 +40,8 @@ export default async function AdminWebhooksPage() {
 
       <div className="grid grid-cols-2 gap-4">
         <div className="bg-white border border-gray-200 rounded-xl p-5">
-          <p className="text-2xl font-bold text-[#145B8C]">{events.length}</p>
-          <p className="text-xs text-gray-500 mt-0.5">Événements récents (200 derniers)</p>
+          <p className="text-2xl font-bold text-[#145B8C]">{totalCount}</p>
+          <p className="text-xs text-gray-500 mt-0.5">Événements au total</p>
         </div>
         <div className="bg-white border border-gray-200 rounded-xl p-5">
           <p className={`text-2xl font-bold ${failedCount > 0 ? "text-red-600" : "text-green-600"}`}>{failedCount}</p>
@@ -83,6 +94,7 @@ export default async function AdminWebhooksPage() {
           </tbody>
           </table>
         </div>
+        <Pagination currentPage={page} totalPages={pageCount} basePath="/admin/webhooks" />
       </div>
     </div>
   );

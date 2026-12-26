@@ -4,34 +4,47 @@ import { redirect } from "next/navigation";
 import { HelpCircle, CheckCircle, Clock } from "lucide-react";
 import Link from "next/link";
 import { formatDate } from "@/lib/utils";
+import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination";
+import { Pagination } from "@/components/ui/pagination";
 
 export const metadata = { title: "Quiz" };
 
-export default async function QuizPage() {
+export default async function QuizPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
   const userId = session.user.id!;
+  const page = parsePage((await searchParams).page);
+  const where = { module: { course: { OR: [{ organizationId: orgId ?? "__none__" }, { isPublic: true }] } } };
 
   // Get all quizzes from org's courses
-  const quizzes = orgId
-    ? await db.quiz.findMany({
-        where: { module: { course: { OR: [{ organizationId: orgId }, { isPublic: true }] } } },
-        include: {
-          module: { select: { title: true, course: { select: { id: true, title: true } } } },
-          _count: { select: { questions: true, attempts: { where: { userId } } } },
-          attempts: { where: { userId }, orderBy: { startedAt: "desc" }, take: 1 },
-        },
-      })
-    : [];
+  const [quizzes, totalCount] = orgId
+    ? await Promise.all([
+        db.quiz.findMany({
+          where,
+          include: {
+            module: { select: { title: true, course: { select: { id: true, title: true } } } },
+            _count: { select: { questions: true, attempts: { where: { userId } } } },
+            attempts: { where: { userId }, orderBy: { startedAt: "desc" }, take: 1 },
+          },
+          ...paginationArgs(page),
+        }),
+        db.quiz.count({ where }),
+      ])
+    : [[], 0];
+  const pageCount = computeTotalPages(totalCount);
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Quiz</h1>
-          <p className="text-sm text-gray-500 mt-1">{quizzes.length} quiz disponible{quizzes.length > 1 ? "s" : ""}</p>
+          <p className="text-sm text-gray-500 mt-1">{totalCount} quiz disponible{totalCount > 1 ? "s" : ""}</p>
         </div>
       </div>
 
@@ -104,6 +117,7 @@ export default async function QuizPage() {
           })}
         </div>
       )}
+      <Pagination currentPage={page} totalPages={pageCount} basePath="/quiz" />
     </div>
   );
 }

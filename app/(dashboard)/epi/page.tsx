@@ -3,36 +3,50 @@ import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { HardHat, PlusCircle, AlertTriangle, CheckCircle, Clock } from "lucide-react";
 import { formatDate, isOverdue, getDaysUntil } from "@/lib/utils";
+import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination";
+import { Pagination } from "@/components/ui/pagination";
 import { PREUVIA_DISCLAIMER } from "@/types";
 import Link from "next/link";
 
 export const metadata = { title: "EPI / Vérifications" };
 
-export default async function EPIPage() {
+export default async function EPIPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ epiPage?: string; verifPage?: string }>;
+}) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  const sp = await searchParams;
+  const epiPageNum = parsePage(sp.epiPage);
+  const verifPageNum = parsePage(sp.verifPage);
+  const where = { organizationId: orgId ?? "__none__" };
+  const in30Days = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
-  const [epiItems, verifications] = await Promise.all([
-    orgId
-      ? db.ePIItem.findMany({
-          where: { organizationId: orgId },
+  const [epiItems, epiTotal, epiExpiring, verifications, verifTotal, overdueVerifications] = orgId
+    ? await Promise.all([
+        db.ePIItem.findMany({
+          where,
           include: { site: { select: { name: true } } },
           orderBy: { expiryDate: "asc" },
-        })
-      : [],
-    orgId
-      ? db.periodicVerification.findMany({
-          where: { organizationId: orgId },
+          ...paginationArgs(epiPageNum),
+        }),
+        db.ePIItem.count({ where }),
+        db.ePIItem.count({ where: { ...where, expiryDate: { lte: in30Days } } }),
+        db.periodicVerification.findMany({
+          where,
           include: { site: { select: { name: true } } },
           orderBy: { nextVerificationAt: "asc" },
-        })
-      : [],
-  ]);
-
-  const epiExpiring = epiItems.filter((e) => e.expiryDate && getDaysUntil(e.expiryDate) <= 30).length;
-  const overdueVerifications = verifications.filter((v) => v.nextVerificationAt && isOverdue(v.nextVerificationAt)).length;
+          ...paginationArgs(verifPageNum),
+        }),
+        db.periodicVerification.count({ where }),
+        db.periodicVerification.count({ where: { ...where, nextVerificationAt: { lt: new Date() } } }),
+      ])
+    : [[], 0, 0, [], 0, 0];
+  const epiPageCount = computeTotalPages(epiTotal);
+  const verifPageCount = computeTotalPages(verifTotal);
 
   return (
     <div className="space-y-6">
@@ -77,9 +91,9 @@ export default async function EPIPage() {
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Stat label="EPI enregistrés" value={epiItems.length} color="blue" />
+        <Stat label="EPI enregistrés" value={epiTotal} color="blue" />
         <Stat label="EPI expirent bientôt" value={epiExpiring} color="orange" />
-        <Stat label="Vérifications planifiées" value={verifications.length} color="blue" />
+        <Stat label="Vérifications planifiées" value={verifTotal} color="blue" />
         <Stat label="Vérifications en retard" value={overdueVerifications} color="red" />
       </div>
 
@@ -87,7 +101,7 @@ export default async function EPIPage() {
       <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <h2 className="font-semibold text-gray-900">Équipements de protection individuelle (EPI)</h2>
-          <span className="text-xs text-gray-500">{epiItems.length} équipements</span>
+          <span className="text-xs text-gray-500">{epiTotal} équipements</span>
         </div>
         {epiItems.length === 0 ? (
           <div className="px-5 py-10 text-center">
@@ -153,13 +167,20 @@ export default async function EPIPage() {
             </table>
           </div>
         )}
+        <Pagination
+          currentPage={epiPageNum}
+          totalPages={epiPageCount}
+          basePath="/epi"
+          pageParam="epiPage"
+          searchParams={{ verifPage: sp.verifPage }}
+        />
       </div>
 
       {/* Periodic Verifications */}
       <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <h2 className="font-semibold text-gray-900">Vérifications périodiques réglementaires</h2>
-          <span className="text-xs text-gray-500">{verifications.length} équipements</span>
+          <span className="text-xs text-gray-500">{verifTotal} équipements</span>
         </div>
         {verifications.length === 0 ? (
           <div className="px-5 py-10 text-center">
@@ -213,6 +234,13 @@ export default async function EPIPage() {
             </table>
           </div>
         )}
+        <Pagination
+          currentPage={verifPageNum}
+          totalPages={verifPageCount}
+          basePath="/epi"
+          pageParam="verifPage"
+          searchParams={{ epiPage: sp.epiPage }}
+        />
       </div>
     </div>
   );

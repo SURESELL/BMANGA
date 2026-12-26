@@ -3,11 +3,13 @@ import { db } from "@/lib/db"
 import { redirect } from "next/navigation"
 import Link from "next/link"
 import { formatDate } from "@/lib/utils"
+import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination"
+import { Pagination } from "@/components/ui/pagination"
 
 export default async function IncidentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; severity?: string }>
+  searchParams: Promise<{ type?: string; severity?: string; page?: string }>
 }) {
   const session = await auth()
   if (!session) redirect("/login")
@@ -17,18 +19,26 @@ export default async function IncidentsPage({
   const params = await searchParams
   const typeFilter = params.type
   const severityFilter = params.severity
+  const page = parsePage(params.page)
 
-  const incidents = await db.incident.findMany({
-    where: {
-      organizationId: orgId,
-      ...(typeFilter ? { type: typeFilter } : {}),
-      ...(severityFilter ? { severity: severityFilter as "NEAR_MISS" | "MINOR" | "SIGNIFICANT" | "SERIOUS" | "CRITICAL" | "FATAL" } : {}),
-    },
-    include: {
-      reporter: { select: { firstName: true, lastName: true } },
-    },
-    orderBy: { occurredAt: "desc" },
-  })
+  const where = {
+    organizationId: orgId,
+    ...(typeFilter ? { type: typeFilter } : {}),
+    ...(severityFilter ? { severity: severityFilter as "NEAR_MISS" | "MINOR" | "SIGNIFICANT" | "SERIOUS" | "CRITICAL" | "FATAL" } : {}),
+  }
+
+  const [incidents, totalCount] = await Promise.all([
+    db.incident.findMany({
+      where,
+      include: {
+        reporter: { select: { firstName: true, lastName: true } },
+      },
+      orderBy: { occurredAt: "desc" },
+      ...paginationArgs(page),
+    }),
+    db.incident.count({ where }),
+  ])
+  const pageCount = computeTotalPages(totalCount)
 
   const TYPES = ["INCIDENT", "ACCIDENT", "NEAR_MISS"]
   const SEVERITIES = ["NEAR_MISS", "MINOR", "SIGNIFICANT", "SERIOUS", "CRITICAL", "FATAL"]
@@ -38,7 +48,7 @@ export default async function IncidentsPage({
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-[#0B1F33]">Incidents & Accidents</h1>
-          <p className="text-gray-500 text-sm mt-1">{incidents.length} événement(s) enregistré(s)</p>
+          <p className="text-gray-500 text-sm mt-1">{totalCount} événement(s) enregistré(s)</p>
         </div>
         <Link
           href="/incidents/new"
@@ -127,6 +137,12 @@ export default async function IncidentsPage({
           </tbody>
           </table>
         </div>
+        <Pagination
+          currentPage={page}
+          totalPages={pageCount}
+          basePath="/incidents"
+          searchParams={{ type: typeFilter, severity: severityFilter }}
+        />
       </div>
     </div>
   )

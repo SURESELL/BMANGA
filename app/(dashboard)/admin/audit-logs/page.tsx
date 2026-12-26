@@ -2,30 +2,42 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { formatDateTime } from "@/lib/utils";
+import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination";
+import { Pagination } from "@/components/ui/pagination";
 
 export const metadata = { title: "Journal d'audit — Super Admin" };
 
-export default async function AdminAuditLogsPage() {
+export default async function AdminAuditLogsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
   const role = (session.user as { role?: string }).role;
   if (role !== "SUPER_ADMIN") redirect("/dashboard");
 
-  const logs = await db.auditLog.findMany({
-    orderBy: { createdAt: "desc" },
-    take: 200,
-    include: {
-      organization: { select: { name: true } },
-      user: { select: { email: true } },
-    },
-  });
+  const page = parsePage((await searchParams).page);
+
+  const [logs, totalCount] = await Promise.all([
+    db.auditLog.findMany({
+      orderBy: { createdAt: "desc" },
+      include: {
+        organization: { select: { name: true } },
+        user: { select: { email: true } },
+      },
+      ...paginationArgs(page),
+    }),
+    db.auditLog.count(),
+  ]);
+  const pageCount = computeTotalPages(totalCount);
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-[#145B8C]">Journal d&apos;audit</h1>
-        <p className="text-sm text-gray-500 mt-0.5">Actions journalisées sur l&apos;ensemble de la plateforme (200 dernières)</p>
+        <p className="text-sm text-gray-500 mt-0.5">Actions journalisées sur l&apos;ensemble de la plateforme ({totalCount})</p>
       </div>
 
       <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
@@ -59,6 +71,7 @@ export default async function AdminAuditLogsPage() {
           </tbody>
           </table>
         </div>
+        <Pagination currentPage={page} totalPages={pageCount} basePath="/admin/audit-logs" />
       </div>
     </div>
   );

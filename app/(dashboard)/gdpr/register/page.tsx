@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ShieldCheck, Plus } from "lucide-react";
 import { canAccess } from "@/lib/rbac";
+import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination";
+import { Pagination } from "@/components/ui/pagination";
 import type { UserRole } from "@/types";
 
 export const metadata = { title: "Registre des traitements (RGPD)" };
@@ -23,7 +25,11 @@ const LEGAL_BASIS_LABELS: Record<string, string> = {
   LEGITIMATE_INTEREST: "Intérêt légitime",
 };
 
-export default async function GdprRegisterPage() {
+export default async function GdprRegisterPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
@@ -40,12 +46,20 @@ export default async function GdprRegisterPage() {
     );
   }
 
-  const activities = orgId
-    ? await db.processingActivity.findMany({
-        where: { organizationId: orgId },
-        orderBy: [{ status: "asc" }, { createdAt: "desc" }],
-      })
-    : [];
+  const page = parsePage((await searchParams).page);
+  const where = { organizationId: orgId ?? "__none__" };
+
+  const [activities, totalCount] = orgId
+    ? await Promise.all([
+        db.processingActivity.findMany({
+          where,
+          orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+          ...paginationArgs(page),
+        }),
+        db.processingActivity.count({ where }),
+      ])
+    : [[], 0];
+  const pageCount = computeTotalPages(totalCount);
 
   return (
     <div className="space-y-6">
@@ -118,6 +132,7 @@ export default async function GdprRegisterPage() {
             </tbody>
             </table>
           </div>
+          <Pagination currentPage={page} totalPages={pageCount} basePath="/gdpr/register" />
         </div>
       )}
     </div>

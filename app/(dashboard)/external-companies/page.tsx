@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Building2, PlusCircle, ShieldAlert, AlertTriangle } from "lucide-react";
 import { formatDate } from "@/lib/utils";
+import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination";
+import { Pagination } from "@/components/ui/pagination";
 
 export const metadata = { title: "Entreprises extérieures & permis" };
 
@@ -25,31 +27,43 @@ const PERMIT_STATUS_LABELS: Record<string, { label: string; className: string }>
   CLOSED: { label: "Clôturé", className: "bg-gray-100 text-gray-500" },
 };
 
-export default async function ExternalCompaniesPage() {
+export default async function ExternalCompaniesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ companiesPage?: string; permitsPage?: string }>;
+}) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  const sp = await searchParams;
+  const companiesPageNum = parsePage(sp.companiesPage);
+  const permitsPageNum = parsePage(sp.permitsPage);
+  const where = { organizationId: orgId ?? "__none__" };
 
-  const [companies, permits] = await Promise.all([
-    orgId
-      ? db.externalCompany.findMany({
-          where: { organizationId: orgId },
+  const [companies, companiesTotal, permits, permitsTotal, issuedCount, suspendedCount] = orgId
+    ? await Promise.all([
+        db.externalCompany.findMany({
+          where,
           include: { _count: { select: { workPermits: true, preventionPlans: true } } },
           orderBy: { name: "asc" },
-        })
-      : [],
-    orgId
-      ? db.workPermit.findMany({
-          where: { organizationId: orgId },
+          ...paginationArgs(companiesPageNum),
+        }),
+        db.externalCompany.count({ where }),
+        db.workPermit.findMany({
+          where,
           include: { externalCompany: { select: { name: true } }, site: { select: { name: true } } },
           orderBy: { createdAt: "desc" },
-          take: 50,
-        })
-      : [],
-  ]);
-
-  const activePermits = permits.filter((p) => p.status === "ISSUED" || p.status === "SUSPENDED").length;
+          ...paginationArgs(permitsPageNum),
+        }),
+        db.workPermit.count({ where }),
+        db.workPermit.count({ where: { ...where, status: "ISSUED" } }),
+        db.workPermit.count({ where: { ...where, status: "SUSPENDED" } }),
+      ])
+    : [[], 0, [], 0, 0, 0];
+  const companiesPageCount = computeTotalPages(companiesTotal);
+  const permitsPageCount = computeTotalPages(permitsTotal);
+  const activePermits = issuedCount + suspendedCount;
 
   return (
     <div className="space-y-6">
@@ -69,16 +83,16 @@ export default async function ExternalCompaniesPage() {
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Stat label="Entreprises" value={companies.length} />
+        <Stat label="Entreprises" value={companiesTotal} />
         <Stat label="Permis actifs" value={activePermits} highlight={activePermits > 0} />
-        <Stat label="Permis émis" value={permits.filter((p) => p.status === "ISSUED").length} />
-        <Stat label="Permis suspendus" value={permits.filter((p) => p.status === "SUSPENDED").length} />
+        <Stat label="Permis émis" value={issuedCount} />
+        <Stat label="Permis suspendus" value={suspendedCount} />
       </div>
 
       <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <h2 className="font-semibold text-gray-900">Entreprises extérieures</h2>
-          <span className="text-xs text-gray-500">{companies.length}</span>
+          <span className="text-xs text-gray-500">{companiesTotal}</span>
         </div>
         {companies.length === 0 ? (
           <div className="px-5 py-10 text-center">
@@ -104,12 +118,19 @@ export default async function ExternalCompaniesPage() {
             ))}
           </div>
         )}
+        <Pagination
+          currentPage={companiesPageNum}
+          totalPages={companiesPageCount}
+          basePath="/external-companies"
+          pageParam="companiesPage"
+          searchParams={{ permitsPage: sp.permitsPage }}
+        />
       </div>
 
       <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <h2 className="font-semibold text-gray-900">Permis de travail</h2>
-          <span className="text-xs text-gray-500">{permits.length}</span>
+          <span className="text-xs text-gray-500">{permitsTotal}</span>
         </div>
         {permits.length === 0 ? (
           <div className="px-5 py-10 text-center">
@@ -154,6 +175,13 @@ export default async function ExternalCompaniesPage() {
             </table>
           </div>
         )}
+        <Pagination
+          currentPage={permitsPageNum}
+          totalPages={permitsPageCount}
+          basePath="/external-companies"
+          pageParam="permitsPage"
+          searchParams={{ companiesPage: sp.companiesPage }}
+        />
       </div>
     </div>
   );

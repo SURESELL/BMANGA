@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { PlusCircle, Clock, CheckCircle, AlertCircle, ClipboardList } from "lucide-react";
 import { formatDate, isOverdue } from "@/lib/utils";
 import { StatusBadge } from "@/components/ui/badge";
+import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination";
+import { Pagination } from "@/components/ui/pagination";
 import type { ActionStatus } from "@/types";
 import Link from "next/link";
 
@@ -17,31 +19,43 @@ const PRIORITY_LABELS: Record<number, { label: string; color: string }> = {
   5: { label: "P5 - Très basse", color: "text-gray-600 bg-gray-100" },
 };
 
-export default async function ActionPlansPage() {
+export default async function ActionPlansPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  const page = parsePage((await searchParams).page);
 
-  const actions = orgId
-    ? await db.actionPlan.findMany({
-        where: { organizationId: orgId },
-        orderBy: [{ priority: "asc" }, { dueDate: "asc" }],
-        include: {
-          owner: { select: { name: true } },
-          risk: { select: { hazardDescription: true } },
-          incident: { select: { title: true } },
-        },
-      })
-    : [];
+  const where = { organizationId: orgId ?? "__none__" };
 
-  const stats = {
-    total: actions.length,
-    todo: actions.filter((a) => a.status === "TODO").length,
-    inProgress: actions.filter((a) => a.status === "IN_PROGRESS").length,
-    done: actions.filter((a) => a.status === "DONE").length,
-    overdue: actions.filter((a) => a.status !== "DONE" && a.status !== "CANCELED" && isOverdue(a.dueDate)).length,
-  };
+  const [actions, totalCount, todo, inProgress, done, overdue] = orgId
+    ? await Promise.all([
+        db.actionPlan.findMany({
+          where,
+          orderBy: [{ priority: "asc" }, { dueDate: "asc" }],
+          include: {
+            owner: { select: { name: true } },
+            risk: { select: { hazardDescription: true } },
+            incident: { select: { title: true } },
+          },
+          ...paginationArgs(page),
+        }),
+        db.actionPlan.count({ where }),
+        db.actionPlan.count({ where: { ...where, status: "TODO" } }),
+        db.actionPlan.count({ where: { ...where, status: "IN_PROGRESS" } }),
+        db.actionPlan.count({ where: { ...where, status: "DONE" } }),
+        db.actionPlan.count({
+          where: { ...where, status: { notIn: ["DONE", "CANCELED"] }, dueDate: { lt: new Date() } },
+        }),
+      ])
+    : [[], 0, 0, 0, 0, 0];
+  const pageCount = computeTotalPages(totalCount);
+
+  const stats = { total: totalCount, todo, inProgress, done, overdue };
 
   return (
     <div className="space-y-6">
@@ -120,6 +134,7 @@ export default async function ActionPlansPage() {
             </tbody>
             </table>
           </div>
+          <Pagination currentPage={page} totalPages={pageCount} basePath="/action-plans" />
         </div>
       )}
     </div>

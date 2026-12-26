@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { Database, PlusCircle, AlertTriangle, FileWarning } from "lucide-react";
 import { canAccess } from "@/lib/rbac";
 import { isDataParcoursEnabled } from "@/lib/data-knowledge";
+import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination";
+import { Pagination } from "@/components/ui/pagination";
 import type { UserRole } from "@/types";
 import Link from "next/link";
 
@@ -15,7 +17,11 @@ const ORIGIN_LABELS: Record<string, string> = {
   WEB: "Web",
 };
 
-export default async function DataSourcesPage() {
+export default async function DataSourcesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
@@ -33,17 +39,24 @@ export default async function DataSourcesPage() {
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
   const role = (session.user as { role?: UserRole })?.role;
+  const page = parsePage((await searchParams).page);
+  const where = { organizationId: orgId ?? "__none__" };
 
-  const sources = orgId
-    ? await db.dataSource.findMany({
-        where: { organizationId: orgId },
-        include: { _count: { select: { extracts: true } } },
-        orderBy: { createdAt: "desc" },
-      })
-    : [];
+  const [sources, totalCount, quarantined] = orgId
+    ? await Promise.all([
+        db.dataSource.findMany({
+          where,
+          include: { _count: { select: { extracts: true } } },
+          orderBy: { createdAt: "desc" },
+          ...paginationArgs(page),
+        }),
+        db.dataSource.count({ where }),
+        db.dataSource.count({ where: { ...where, quarantineStatus: "PENDING", deletedAt: null } }),
+      ])
+    : [[], 0, 0];
+  const pageCount = computeTotalPages(totalCount);
 
   const canCreate = role ? canAccess(role, "data", "create") : false;
-  const quarantined = sources.filter((s) => s.quarantineStatus === "PENDING" && !s.deletedAt).length;
 
   return (
     <div className="space-y-6">
@@ -78,7 +91,7 @@ export default async function DataSourcesPage() {
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <h2 className="font-semibold text-gray-900">Sources déposées</h2>
           <span className="text-xs text-gray-500">
-            {sources.length} source{sources.length > 1 ? "s" : ""}
+            {totalCount} source{totalCount > 1 ? "s" : ""}
             {quarantined > 0 ? ` · ${quarantined} en quarantaine` : ""}
           </span>
         </div>
@@ -128,6 +141,7 @@ export default async function DataSourcesPage() {
             </table>
           </div>
         )}
+        <Pagination currentPage={page} totalPages={pageCount} basePath="/data-sources" />
       </div>
     </div>
   );

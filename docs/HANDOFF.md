@@ -52,31 +52,32 @@ vulnerabilities list --scope suresells-projects --repository
 SURESELL/Preuvia-360 --git-branch main` ? Je corrigerai volontiers une
 fois qu'on sait ce qu'il signale.
 
-## 🔵 À DÉCIDER — 27 pages de liste sans pagination (pas touché, besoin de ton choix)
+## ✅ CLOS — 27 pages de liste sans pagination (construit et déployé le 2026-12-26)
 
-Pendant l'audit "ultra parfait", j'ai vérifié toutes les pages de liste
-du tableau de bord (`/risks`, `/incidents`, `/documents`, `/epi`,
-`/sites`, etc. — 27 sur 36 au total) : aucune ne limite le nombre de
-lignes chargées (`findMany` sans `take`). Avec peu de données, c'est
-invisible. Mais à mesure qu'une organisation accumule des risques, des
-incidents, des documents, ces pages vont charger et afficher **toutes**
-les lignes d'un coup : page de plus en plus lente à charger, DOM de plus
-en plus gros côté navigateur, et scroll interminable pour l'utilisateur.
-L'index `organizationId` ajouté cette nuit accélère la requête elle-même,
-mais ne change rien à la taille de la réponse ni au rendu.
+Suite à ton feu vert ("Oui, construis-la maintenant"), j'ai ajouté une
+pagination par numéro de page (`?page=N`, 25 lignes/page) à toutes les
+pages de liste candidates du tableau de bord (`/risks`, `/incidents`,
+`/documents`, `/epi`, `/sites`, etc.), cohérente avec les filtres déjà
+présents en URL (ex. `/risks?riskLevel=X`). Composant partagé
+`components/ui/pagination.tsx` (se masque seul s'il n'y a qu'une page),
+helpers dans `lib/pagination.ts`. Les statistiques affichées en haut de
+page (totaux, compteurs par statut) qui étaient calculées par
+`.filter()`/`.reduce()` sur le tableau complet ont été converties en
+requêtes `count()`/`groupBy()` indépendantes pour rester exactes malgré
+le découpage.
 
-Je n'ai PAS construit de pagination maintenant, parce que — contrairement
-au correctif de scroll horizontal des tableaux (purement visuel, un seul
-motif mécanique répété à l'identique) — une vraie pagination demande des
-choix de conception qui varient d'une page à l'autre : taille de page (10
-? 20 ? 50 lignes ?), pagination par numéro de page dans l'URL ou bouton
-"charger plus", et comment elle s'articule avec les filtres déjà présents
-sur certaines pages (ex. "Filtrer par niveau" sur `/risks`). Vu le volume
-de données actuel de PREUVIA 360 (encore modeste), ce n'est probablement
-pas urgent — mais à surveiller : le jour où une page de liste devient
-visiblement lente à charger pour un client, c'est le signe qu'il est
-temps de construire ça. Dis-moi si tu veux que je m'y attaque maintenant
-ou qu'on attende ce signal.
+Trois pages volontairement laissées sans pagination, par choix
+délibéré documenté dans le code :
+- `admin/consultancy-workspaces` et `consultant/consultation-requests`
+  : listes bornées par nature, pilotées par un composant client
+  (tableau de bord/kanban), pas un tableau serveur classique.
+- `/risks/measures` : écran de revue par lot avec sélection multiple
+  et tri par urgence calculé en mémoire sur l'ensemble filtré — paginer
+  casserait soit ce tri inter-pages, soit la sémantique de "Tout
+  sélectionner".
+
+822 tests unitaires/intégration + 24 tests E2E Playwright passent,
+`tsc`/`eslint` propres, build de production réussi. Déployé sur `main`.
 
 ## 🔵 À DÉCIDER — Bouton "Partager" un certificat sans page de vérification publique (pas touché, besoin de ton choix)
 

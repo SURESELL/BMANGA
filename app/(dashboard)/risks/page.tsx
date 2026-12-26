@@ -3,12 +3,14 @@ import { db } from "@/lib/db"
 import { redirect } from "next/navigation"
 import Link from "next/link"
 import { getRiskLevel } from "@/lib/utils"
+import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination"
+import { Pagination } from "@/components/ui/pagination"
 import type { RiskLevel } from "@/types"
 
 export default async function RisksPage({
   searchParams,
 }: {
-  searchParams: Promise<{ riskLevel?: string }>
+  searchParams: Promise<{ riskLevel?: string; page?: string }>
 }) {
   const session = await auth()
   if (!session) redirect("/login")
@@ -17,19 +19,27 @@ export default async function RisksPage({
 
   const params = await searchParams
   const riskLevelFilter = params.riskLevel as RiskLevel | undefined
+  const page = parsePage(params.page)
 
-  const risks = await db.risk.findMany({
-    where: {
-      organizationId: orgId,
-      ...(riskLevelFilter ? { riskLevel: riskLevelFilter } : {}),
-    },
-    include: {
-      workUnit: { select: { name: true } },
-      hazard: { select: { family: true, name: true } },
-      actionPlans: { select: { status: true } },
-    },
-    orderBy: { grossRisk: "desc" },
-  })
+  const where = {
+    organizationId: orgId,
+    ...(riskLevelFilter ? { riskLevel: riskLevelFilter } : {}),
+  }
+
+  const [risks, totalCount] = await Promise.all([
+    db.risk.findMany({
+      where,
+      include: {
+        workUnit: { select: { name: true } },
+        hazard: { select: { family: true, name: true } },
+        actionPlans: { select: { status: true } },
+      },
+      orderBy: { grossRisk: "desc" },
+      ...paginationArgs(page),
+    }),
+    db.risk.count({ where }),
+  ])
+  const pageCount = computeTotalPages(totalCount)
 
   const RISK_LEVELS: RiskLevel[] = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "NEGLIGIBLE"]
 
@@ -38,7 +48,7 @@ export default async function RisksPage({
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-[#0B1F33]">Évaluation des risques</h1>
-          <p className="text-gray-500 text-sm mt-1">{risks.length} risque(s) identifié(s)</p>
+          <p className="text-gray-500 text-sm mt-1">{totalCount} risque(s) identifié(s)</p>
         </div>
         <div className="flex items-center gap-3">
           <Link
@@ -129,6 +139,7 @@ export default async function RisksPage({
           </tbody>
           </table>
         </div>
+        <Pagination currentPage={page} totalPages={pageCount} basePath="/risks" searchParams={{ riskLevel: riskLevelFilter }} />
       </div>
     </div>
   )

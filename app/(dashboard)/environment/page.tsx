@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { Leaf, PlusCircle, AlertTriangle, CheckCircle, Clock } from "lucide-react";
 import { formatDate, isOverdue } from "@/lib/utils";
 import { ComplianceBadge } from "@/components/ui/badge";
+import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination";
+import { Pagination } from "@/components/ui/pagination";
 import { PREUVIA_DISCLAIMER } from "@/types";
 import type { ComplianceLevel } from "@/types";
 
@@ -31,36 +33,41 @@ const TRANSPORT_MODE_LABELS: Record<string, string> = {
   WATERWAY_ADN:"Voie navigable (ADN)",
 };
 
-export default async function EnvironmentPage() {
+export default async function EnvironmentPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ aspectsPage?: string; icpePage?: string; tmdPage?: string }>;
+}) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  const sp = await searchParams;
+  const aspectsPageNum = parsePage(sp.aspectsPage);
+  const icpePageNum = parsePage(sp.icpePage);
+  const tmdPageNum = parsePage(sp.tmdPage);
+  const where = { organizationId: orgId ?? "__none__" };
 
-  const [aspects, icpeItems, tmdItems] = await Promise.all([
-    orgId
-      ? db.environmentalAspect.findMany({
-          where: { organizationId: orgId },
-          orderBy: [{ significance: "asc" }, { impactType: "asc" }],
-        })
-      : [],
-    orgId
-      ? db.iCPEItem.findMany({
-          where: { organizationId: orgId },
-          orderBy: { regime: "asc" },
-        })
-      : [],
-    orgId
-      ? db.tMDItem.findMany({
-          where: { organizationId: orgId },
-          orderBy: { hazardClass: "asc" },
-        })
-      : [],
-  ]);
-
-  const significantAspects = aspects.filter((a) => a.significance === "SIGNIFICANT").length;
-  const icpeAuth = icpeItems.filter((i) => i.regime === "AUTORISATION").length;
-  const icpeOverdue = icpeItems.filter((i) => i.nextInspectionAt && isOverdue(i.nextInspectionAt)).length;
+  const [
+    aspects, aspectsTotal, significantAspects,
+    icpeItems, icpeTotal, icpeAuth, icpeOverdue,
+    tmdItems, tmdTotal,
+  ] = orgId
+    ? await Promise.all([
+        db.environmentalAspect.findMany({ where, orderBy: [{ significance: "asc" }, { impactType: "asc" }], ...paginationArgs(aspectsPageNum) }),
+        db.environmentalAspect.count({ where }),
+        db.environmentalAspect.count({ where: { ...where, significance: "SIGNIFICANT" } }),
+        db.iCPEItem.findMany({ where, orderBy: { regime: "asc" }, ...paginationArgs(icpePageNum) }),
+        db.iCPEItem.count({ where }),
+        db.iCPEItem.count({ where: { ...where, regime: "AUTORISATION" } }),
+        db.iCPEItem.count({ where: { ...where, nextInspectionAt: { lt: new Date() } } }),
+        db.tMDItem.findMany({ where, orderBy: { hazardClass: "asc" }, ...paginationArgs(tmdPageNum) }),
+        db.tMDItem.count({ where }),
+      ])
+    : [[], 0, 0, [], 0, 0, 0, [], 0];
+  const aspectsPageCount = computeTotalPages(aspectsTotal);
+  const icpePageCount = computeTotalPages(icpeTotal);
+  const tmdPageCount = computeTotalPages(tmdTotal);
 
   return (
     <div className="space-y-6">
@@ -102,7 +109,7 @@ export default async function EnvironmentPage() {
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div className="bg-white border border-gray-200 rounded-xl p-4 text-center">
-          <p className="text-2xl font-bold text-[#145B8C]">{aspects.length}</p>
+          <p className="text-2xl font-bold text-[#145B8C]">{aspectsTotal}</p>
           <p className="text-xs text-gray-500 mt-0.5">Aspects environnementaux</p>
         </div>
         <div className="bg-orange-50 border border-gray-200 rounded-xl p-4 text-center">
@@ -114,7 +121,7 @@ export default async function EnvironmentPage() {
           <p className="text-xs text-gray-500 mt-0.5">ICPE sous autorisation</p>
         </div>
         <div className="bg-blue-50 border border-gray-200 rounded-xl p-4 text-center">
-          <p className="text-2xl font-bold text-blue-600">{tmdItems.length}</p>
+          <p className="text-2xl font-bold text-blue-600">{tmdTotal}</p>
           <p className="text-xs text-gray-500 mt-0.5">Matières TMD/ADR</p>
         </div>
       </div>
@@ -123,7 +130,7 @@ export default async function EnvironmentPage() {
       <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <h2 className="font-semibold text-gray-900">Aspects environnementaux</h2>
-          <span className="text-xs text-gray-500">{aspects.length} aspects</span>
+          <span className="text-xs text-gray-500">{aspectsTotal} aspects</span>
         </div>
         {aspects.length === 0 ? (
           <div className="px-5 py-10 text-center">
@@ -178,13 +185,20 @@ export default async function EnvironmentPage() {
             </table>
           </div>
         )}
+        <Pagination
+          currentPage={aspectsPageNum}
+          totalPages={aspectsPageCount}
+          basePath="/environment"
+          pageParam="aspectsPage"
+          searchParams={{ icpePage: sp.icpePage, tmdPage: sp.tmdPage }}
+        />
       </div>
 
       {/* ICPE Items */}
       <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <h2 className="font-semibold text-gray-900">Installations classées (ICPE)</h2>
-          <span className="text-xs text-gray-500">{icpeItems.length} rubriques</span>
+          <span className="text-xs text-gray-500">{icpeTotal} rubriques</span>
         </div>
         {icpeItems.length === 0 ? (
           <div className="px-5 py-10 text-center">
@@ -241,6 +255,13 @@ export default async function EnvironmentPage() {
             </table>
           </div>
         )}
+        <Pagination
+          currentPage={icpePageNum}
+          totalPages={icpePageCount}
+          basePath="/environment"
+          pageParam="icpePage"
+          searchParams={{ aspectsPage: sp.aspectsPage, tmdPage: sp.tmdPage }}
+        />
       </div>
 
       {/* TMD / ADR */}
@@ -296,6 +317,13 @@ export default async function EnvironmentPage() {
             </table>
           </div>
         )}
+        <Pagination
+          currentPage={tmdPageNum}
+          totalPages={tmdPageCount}
+          basePath="/environment"
+          pageParam="tmdPage"
+          searchParams={{ aspectsPage: sp.aspectsPage, icpePage: sp.icpePage }}
+        />
       </div>
     </div>
   );

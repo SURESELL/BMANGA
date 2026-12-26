@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Eye, Plus } from "lucide-react";
 import { canAccess } from "@/lib/rbac";
+import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination";
+import { Pagination } from "@/components/ui/pagination";
 import type { UserRole } from "@/types";
 import { formatDate } from "@/lib/utils";
 
@@ -24,21 +26,32 @@ const CATEGORY_LABELS: Record<string, string> = {
   OTHER: "Autre",
 };
 
-export default async function SafetyObservationsPage() {
+export default async function SafetyObservationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
   const role = (session.user as { role?: UserRole })?.role;
   const canCreate = role ? canAccess(role, "safety_observations", "create") : false;
+  const page = parsePage((await searchParams).page);
+  const where = { organizationId: orgId ?? "__none__" };
 
-  const observations = orgId
-    ? await db.safetyObservation.findMany({
-        where: { organizationId: orgId },
-        include: { reportedBy: { select: { name: true, email: true } } },
-        orderBy: [{ status: "asc" }, { createdAt: "desc" }],
-      })
-    : [];
+  const [observations, totalCount] = orgId
+    ? await Promise.all([
+        db.safetyObservation.findMany({
+          where,
+          include: { reportedBy: { select: { name: true, email: true } } },
+          orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+          ...paginationArgs(page),
+        }),
+        db.safetyObservation.count({ where }),
+      ])
+    : [[], 0];
+  const pageCount = computeTotalPages(totalCount);
 
   return (
     <div className="space-y-6">
@@ -106,6 +119,7 @@ export default async function SafetyObservationsPage() {
             </tbody>
             </table>
           </div>
+          <Pagination currentPage={page} totalPages={pageCount} basePath="/safety-observations" />
         </div>
       )}
     </div>

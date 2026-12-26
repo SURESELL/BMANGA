@@ -6,43 +6,62 @@ import { formatDate, isOverdue, getDaysUntil } from "@/lib/utils";
 import { PREUVIA_DISCLAIMER } from "@/types";
 import Link from "next/link";
 import { ValidateWorkerSkillButton } from "./ValidateWorkerSkillButton";
+import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination";
+import { Pagination } from "@/components/ui/pagination";
 
 export const metadata = { title: "Compétences & habilitations" };
 
-export default async function SkillsPage() {
+export default async function SkillsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ skillsPage?: string; reqsPage?: string; assignPage?: string }>;
+}) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
   const currentUserId = session.user.id;
+  const sp = await searchParams;
+  const skillsPageNum = parsePage(sp.skillsPage);
+  const reqsPageNum = parsePage(sp.reqsPage);
+  const assignPageNum = parsePage(sp.assignPage);
+  const where = { organizationId: orgId ?? "__none__" };
 
-  const [skills, workerSkills, jobRequirements] = await Promise.all([
-    orgId ? db.skill.findMany({ where: { organizationId: orgId }, orderBy: { name: "asc" } }) : [],
-    orgId
-      ? db.workerSkill.findMany({
-          where: { organizationId: orgId },
+  const [
+    skills, skillsTotal,
+    workerSkills, assignTotal,
+    jobRequirements, reqsTotal,
+    pendingValidations, expiringSoon, expired,
+  ] = orgId
+    ? await Promise.all([
+        db.skill.findMany({ where, orderBy: { name: "asc" }, ...paginationArgs(skillsPageNum) }),
+        db.skill.count({ where }),
+        db.workerSkill.findMany({
+          where,
           include: {
             skill: { select: { name: true, requiresValidator: true } },
             user: { select: { name: true, email: true } },
             validator: { select: { name: true } },
           },
           orderBy: { expiresAt: "asc" },
-        })
-      : [],
-    orgId
-      ? db.jobRequirement.findMany({
-          where: { organizationId: orgId },
+          ...paginationArgs(assignPageNum),
+        }),
+        db.workerSkill.count({ where }),
+        db.jobRequirement.findMany({
+          where,
           include: { skill: { select: { name: true } } },
           orderBy: { jobTitle: "asc" },
-        })
-      : [],
-  ]);
-
-  const pendingValidations = workerSkills.filter((w) => w.status === "PENDING_VALIDATION").length;
-  const expiringSoon = workerSkills.filter(
-    (w) => w.status === "VALID" && w.expiresAt && !isOverdue(w.expiresAt) && getDaysUntil(w.expiresAt) <= 30
-  ).length;
-  const expired = workerSkills.filter((w) => w.status === "EXPIRED" || (w.expiresAt && isOverdue(w.expiresAt))).length;
+          ...paginationArgs(reqsPageNum),
+        }),
+        db.jobRequirement.count({ where }),
+        db.workerSkill.count({ where: { ...where, status: "PENDING_VALIDATION" } }),
+        db.workerSkill.count({ where: { ...where, status: "VALID", expiresAt: { gte: new Date(), lte: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) } } }),
+        db.workerSkill.count({ where: { ...where, OR: [{ status: "EXPIRED" }, { expiresAt: { lt: new Date() } }] } }),
+      ])
+    : [[], 0, [], 0, [], 0, 0, 0, 0];
+  const skillsPageCount = computeTotalPages(skillsTotal);
+  const reqsPageCount = computeTotalPages(reqsTotal);
+  const assignPageCount = computeTotalPages(assignTotal);
 
   return (
     <div className="space-y-6">
@@ -82,7 +101,7 @@ export default async function SkillsPage() {
       )}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Stat label="Compétences au catalogue" value={skills.length} color="blue" />
+        <Stat label="Compétences au catalogue" value={skillsTotal} color="blue" />
         <Stat label="En attente de validation" value={pendingValidations} color="orange" />
         <Stat label="Expirent bientôt" value={expiringSoon} color="orange" />
         <Stat label="Expirées / révoquées" value={expired} color="red" />
@@ -92,7 +111,7 @@ export default async function SkillsPage() {
       <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <h2 className="font-semibold text-gray-900">Catalogue des compétences et habilitations</h2>
-          <span className="text-xs text-gray-500">{skills.length} entrées</span>
+          <span className="text-xs text-gray-500">{skillsTotal} entrées</span>
         </div>
         {skills.length === 0 ? (
           <div className="px-5 py-10 text-center">
@@ -141,13 +160,20 @@ export default async function SkillsPage() {
             </table>
           </div>
         )}
+        <Pagination
+          currentPage={skillsPageNum}
+          totalPages={skillsPageCount}
+          basePath="/skills"
+          pageParam="skillsPage"
+          searchParams={{ reqsPage: sp.reqsPage, assignPage: sp.assignPage }}
+        />
       </div>
 
       {/* Exigences par poste */}
       <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <h2 className="font-semibold text-gray-900">Exigences de compétences par poste</h2>
-          <span className="text-xs text-gray-500">{jobRequirements.length} exigences</span>
+          <span className="text-xs text-gray-500">{reqsTotal} exigences</span>
         </div>
         {jobRequirements.length === 0 ? (
           <div className="px-5 py-10 text-center">
@@ -181,13 +207,20 @@ export default async function SkillsPage() {
             </table>
           </div>
         )}
+        <Pagination
+          currentPage={reqsPageNum}
+          totalPages={reqsPageCount}
+          basePath="/skills"
+          pageParam="reqsPage"
+          searchParams={{ skillsPage: sp.skillsPage, assignPage: sp.assignPage }}
+        />
       </div>
 
       {/* Habilitations attribuées */}
       <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <h2 className="font-semibold text-gray-900">Compétences et habilitations attribuées</h2>
-          <span className="text-xs text-gray-500">{workerSkills.length} attributions</span>
+          <span className="text-xs text-gray-500">{assignTotal} attributions</span>
         </div>
         {workerSkills.length === 0 ? (
           <div className="px-5 py-10 text-center">
@@ -253,6 +286,13 @@ export default async function SkillsPage() {
             </table>
           </div>
         )}
+        <Pagination
+          currentPage={assignPageNum}
+          totalPages={assignPageCount}
+          basePath="/skills"
+          pageParam="assignPage"
+          searchParams={{ skillsPage: sp.skillsPage, reqsPage: sp.reqsPage }}
+        />
       </div>
     </div>
   );

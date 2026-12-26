@@ -363,15 +363,28 @@ menés à bien :
     auto` bien appliqué. 813 tests + 24 E2E passent, build propre.
     **DÉPLOYÉ EN PRODUCTION** le 2026-12-24 (même autorisation).
 
-- **27 pages de liste sur 36 n'ont aucune pagination** (`findMany` sans
-  `take`) : à faible volume invisible, mais chaque page chargera et
-  affichera un jour toutes les lignes de l'organisation sans limite.
-  **Pas corrigé** — contrairement au scroll horizontal des tableaux
-  (un seul motif mécanique uniforme), une vraie pagination demande des
-  choix de conception par page (taille de page, URL vs. "charger plus",
-  interaction avec les filtres existants). Signalé dans
-  `docs/HANDOFF.md` pour arbitrage de Bertrand plutôt que construit à
-  l'aveugle.
+- **27 pages de liste sur 36 n'avaient aucune pagination** (`findMany`
+  sans `take`) : à faible volume invisible, mais chaque page aurait un
+  jour chargé et affiché toutes les lignes de l'organisation sans
+  limite. **✅ CORRIGÉ et déployé en production (2026-12-26)**, avec
+  l'autorisation explicite de Bertrand ("Oui, construis-la maintenant")
+  après signalement dans `docs/HANDOFF.md`. Choix retenus : pagination
+  par numéro de page dans l'URL (`?page=N`, cohérent avec les filtres
+  déjà présents en `?riskLevel=X`), 25 lignes par page
+  (`lib/pagination.ts`), composant `<Pagination>` partagé
+  (`components/ui/pagination.tsx`) qui se masque seul si une seule
+  page. Appliqué aux 25 pages candidates génériquement adaptées ; deux
+  pages volontairement laissées sans pagination car bornées par nature
+  et pilotées par un composant client (`admin/consultancy-workspaces`,
+  `consultant/consultation-requests`) ; `/risks/measures` (revue par
+  lot avec sélection multiple et tri par urgence calculé en mémoire)
+  laissée sans pagination par choix délibéré — paginer casserait soit
+  le tri par urgence inter-pages, soit la sémantique de « Tout
+  sélectionner » sur l'ensemble filtré. Les statistiques calculées par
+  `.filter()`/`.reduce()` sur le tableau complet ont été converties en
+  requêtes `count()`/`groupBy()` indépendantes scoped sur le même
+  `where`, pour rester exactes malgré le découpage en pages. 822 tests
+  + 24 E2E passent, build propre.
 
 - **Suppression d'un brouillon RGPD sans confirmation** : audit de tous
   les boutons déclenchant un `fetch(..., { method: "DELETE" })` dans

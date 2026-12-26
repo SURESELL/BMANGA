@@ -2,22 +2,36 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
+import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination";
+import { Pagination } from "@/components/ui/pagination";
 
-export default async function WorkUnitsPage() {
+export default async function WorkUnitsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
   if (!orgId) redirect("/login");
 
-  const workUnits = await db.workUnit.findMany({
-    where: { organizationId: orgId, deletedAt: null },
-    orderBy: { name: "asc" },
-    include: {
-      site: { select: { name: true } },
-      _count: { select: { risks: true } },
-    },
-  });
+  const page = parsePage((await searchParams).page);
+  const where = { organizationId: orgId, deletedAt: null };
+
+  const [workUnits, totalCount] = await Promise.all([
+    db.workUnit.findMany({
+      where,
+      orderBy: { name: "asc" },
+      include: {
+        site: { select: { name: true } },
+        _count: { select: { risks: true } },
+      },
+      ...paginationArgs(page),
+    }),
+    db.workUnit.count({ where }),
+  ]);
+  const pageCount = computeTotalPages(totalCount);
 
   return (
     <div className="max-w-6xl mx-auto py-10 px-4">
@@ -26,7 +40,7 @@ export default async function WorkUnitsPage() {
           <Link href="/sites" className="text-sm text-[#145B8C] hover:underline">← Retour aux sites</Link>
           <h1 className="text-3xl font-bold text-[#145B8C] mt-1">Unités de travail</h1>
           <p className="text-gray-500 text-sm mt-1">
-            {workUnits.length} unité{workUnits.length !== 1 ? "s" : ""} enregistrée{workUnits.length !== 1 ? "s" : ""}
+            {totalCount} unité{totalCount !== 1 ? "s" : ""} enregistrée{totalCount !== 1 ? "s" : ""}
           </p>
         </div>
         <Link
@@ -86,6 +100,7 @@ export default async function WorkUnitsPage() {
             </tbody>
             </table>
           </div>
+          <Pagination currentPage={page} totalPages={pageCount} basePath="/work-units" />
         </div>
       )}
     </div>

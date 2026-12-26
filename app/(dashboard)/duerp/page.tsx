@@ -3,20 +3,34 @@ import { db } from "@/lib/db"
 import { redirect } from "next/navigation"
 import Link from "next/link"
 import { formatDate } from "@/lib/utils"
+import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination"
+import { Pagination } from "@/components/ui/pagination"
 
-export default async function DuerpPage() {
+export default async function DuerpPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>
+}) {
   const session = await auth()
   if (!session) redirect("/login")
   const orgId = (session?.user as { organizationId?: string })?.organizationId
   if (!orgId) redirect("/login")
 
-  const duerps = await db.dUERP.findMany({
-    where: { organizationId: orgId },
-    include: {
-      _count: { select: { workUnits: true, risks: true } },
-    },
-    orderBy: { year: "desc" },
-  })
+  const page = parsePage((await searchParams).page)
+  const where = { organizationId: orgId }
+
+  const [duerps, totalCount] = await Promise.all([
+    db.dUERP.findMany({
+      where,
+      include: {
+        _count: { select: { workUnits: true, risks: true } },
+      },
+      orderBy: { year: "desc" },
+      ...paginationArgs(page),
+    }),
+    db.dUERP.count({ where }),
+  ])
+  const pageCount = computeTotalPages(totalCount)
 
   return (
     <div className="p-6 space-y-6">
@@ -88,6 +102,7 @@ export default async function DuerpPage() {
           </tbody>
           </table>
         </div>
+        <Pagination currentPage={page} totalPages={pageCount} basePath="/duerp" />
       </div>
     </div>
   )

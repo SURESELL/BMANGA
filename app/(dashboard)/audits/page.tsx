@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { PlusCircle, ClipboardList, Calendar } from "lucide-react";
 import { formatDate } from "@/lib/utils";
+import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination";
+import { Pagination } from "@/components/ui/pagination";
 import Link from "next/link";
 
 export const metadata = { title: "Audits" };
@@ -24,29 +26,41 @@ const AUDIT_STATUS_STYLES: Record<string, { label: string; bg: string; color: st
   CLOSED:      { label: "Clôturé",    bg: "bg-gray-100",   color: "text-gray-600" },
 };
 
-export default async function AuditsPage() {
+export default async function AuditsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
-  const audits = orgId
-    ? await db.audit.findMany({
-        where: { organizationId: orgId },
-        orderBy: { createdAt: "desc" },
-        include: {
-          site: { select: { name: true } },
-          findings: { select: { id: true } },
-          nonConformities: { select: { id: true } },
-        },
-      })
-    : [];
+  const page = parsePage((await searchParams).page);
+  const where = { organizationId: orgId ?? "__none__" };
+
+  const [audits, totalCount] = orgId
+    ? await Promise.all([
+        db.audit.findMany({
+          where,
+          orderBy: { createdAt: "desc" },
+          include: {
+            site: { select: { name: true } },
+            findings: { select: { id: true } },
+            nonConformities: { select: { id: true } },
+          },
+          ...paginationArgs(page),
+        }),
+        db.audit.count({ where }),
+      ])
+    : [[], 0];
+  const pageCount = computeTotalPages(totalCount);
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Audits</h1>
-          <p className="text-sm text-gray-500 mt-1">{audits.length} audit{audits.length > 1 ? "s" : ""}</p>
+          <p className="text-sm text-gray-500 mt-1">{totalCount} audit{totalCount > 1 ? "s" : ""}</p>
         </div>
         <Link href="/audits/new" className="flex items-center gap-2 bg-[#145B8C] text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-[#0B1F33] transition-colors">
           <PlusCircle className="w-4 h-4" /> Planifier un audit
@@ -109,6 +123,7 @@ export default async function AuditsPage() {
           })}
         </div>
       )}
+      <Pagination currentPage={page} totalPages={pageCount} basePath="/audits" />
     </div>
   );
 }

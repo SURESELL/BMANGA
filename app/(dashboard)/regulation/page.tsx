@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { FileText, AlertTriangle, ExternalLink } from "lucide-react";
 import { ComplianceBadge } from "@/components/ui/badge";
+import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination";
+import { Pagination } from "@/components/ui/pagination";
 import { PREUVIA_DISCLAIMER } from "@/types";
 import type { ComplianceLevel, RiskLevel } from "@/types";
 import { RISK_LEVELS } from "@/types";
@@ -19,31 +21,47 @@ const DOMAIN_LABELS: Record<string, { label: string; color: string }> = {
   FISCAL:    { label: "Fiscal",      color: "bg-gray-100 text-gray-600" },
 };
 
-export default async function RegulationPage() {
+export default async function RegulationPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  const page = parsePage((await searchParams).page);
+  const where = { OR: [{ organizationId: null }, { organizationId: orgId }] };
 
   // Global regulations + org-specific
-  const regulations = await db.regulation.findMany({
-    where: { OR: [{ organizationId: null }, { organizationId: orgId }] },
-    include: {
-      obligations: {
-        select: {
-          id: true, title: true, complianceLevel: true, criticality: true,
-          dueDate: true, disclaimer: true, isValidatedByExpert: true,
+  const [regulations, totalCount, aggregateStats] = await Promise.all([
+    db.regulation.findMany({
+      where,
+      include: {
+        obligations: {
+          select: {
+            id: true, title: true, complianceLevel: true, criticality: true,
+            dueDate: true, disclaimer: true, isValidatedByExpert: true,
+          },
         },
       },
-    },
-    orderBy: { domain: "asc" },
-  });
+      orderBy: { domain: "asc" },
+      ...paginationArgs(page),
+    }),
+    db.regulation.count({ where }),
+    db.obligation.groupBy({
+      by: ["complianceLevel", "criticality"],
+      where: { regulation: where },
+      _count: true,
+    }),
+  ]);
+  const pageCount = computeTotalPages(totalCount);
 
   const stats = {
-    total: regulations.reduce((s, r) => s + r.obligations.length, 0),
-    compliant: regulations.reduce((s, r) => s + r.obligations.filter((o) => o.complianceLevel === "COMPLIANT").length, 0),
-    critical: regulations.reduce((s, r) => s + r.obligations.filter((o) => o.criticality === "CRITICAL" && o.complianceLevel !== "COMPLIANT").length, 0),
-    toEvaluate: regulations.reduce((s, r) => s + r.obligations.filter((o) => o.complianceLevel === "TO_EVALUATE").length, 0),
+    total: aggregateStats.reduce((s, g) => s + g._count, 0),
+    compliant: aggregateStats.filter((g) => g.complianceLevel === "COMPLIANT").reduce((s, g) => s + g._count, 0),
+    critical: aggregateStats.filter((g) => g.criticality === "CRITICAL" && g.complianceLevel !== "COMPLIANT").reduce((s, g) => s + g._count, 0),
+    toEvaluate: aggregateStats.filter((g) => g.complianceLevel === "TO_EVALUATE").reduce((s, g) => s + g._count, 0),
   };
 
   return (
@@ -155,6 +173,7 @@ export default async function RegulationPage() {
           })}
         </div>
       )}
+      <Pagination currentPage={page} totalPages={pageCount} basePath="/regulation" />
     </div>
   );
 }

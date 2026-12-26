@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { Beaker, PlusCircle, AlertTriangle } from "lucide-react";
 import { canAccess } from "@/lib/rbac";
+import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination";
+import { Pagination } from "@/components/ui/pagination";
 import { PREUVIA_DISCLAIMER } from "@/types";
 import type { UserRole } from "@/types";
 import Link from "next/link";
@@ -15,25 +17,36 @@ const STATUS_LABELS: Record<string, { label: string; bg: string; color: string }
   WITHDRAWN: { label: "Retiré", bg: "bg-gray-100", color: "text-gray-500" },
 };
 
-export default async function ChemicalPage() {
+export default async function ChemicalPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
   const role = (session.user as { role?: UserRole })?.role;
+  const page = parsePage((await searchParams).page);
+  const where = { organizationId: orgId ?? "__none__" };
 
-  const products = orgId
-    ? await db.chemicalProduct.findMany({
-        where: { organizationId: orgId },
-        include: {
-          site: { select: { name: true } },
-          _count: { select: { safetyDataSheets: true, exposureAssessments: true, substitutionReviews: true } },
-        },
-        orderBy: [{ status: "asc" }, { createdAt: "desc" }],
-      })
-    : [];
-
-  const withoutCurrentFds = products.filter((p) => p.status === "ACTIVE" && p._count.safetyDataSheets === 0).length;
+  const [products, totalCount, activeCount, withoutCurrentFds] = orgId
+    ? await Promise.all([
+        db.chemicalProduct.findMany({
+          where,
+          include: {
+            site: { select: { name: true } },
+            _count: { select: { safetyDataSheets: true, exposureAssessments: true, substitutionReviews: true } },
+          },
+          orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+          ...paginationArgs(page),
+        }),
+        db.chemicalProduct.count({ where }),
+        db.chemicalProduct.count({ where: { ...where, status: "ACTIVE" } }),
+        db.chemicalProduct.count({ where: { ...where, status: "ACTIVE", safetyDataSheets: { none: {} } } }),
+      ])
+    : [[], 0, 0, 0];
+  const pageCount = computeTotalPages(totalCount);
   const canCreate = role ? canAccess(role, "chemical", "create") : false;
 
   return (
@@ -75,15 +88,15 @@ export default async function ChemicalPage() {
       )}
 
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-        <Stat label="Produits enregistrés" value={products.length} color="blue" />
-        <Stat label="En usage" value={products.filter((p) => p.status === "ACTIVE").length} color="blue" />
+        <Stat label="Produits enregistrés" value={totalCount} color="blue" />
+        <Stat label="En usage" value={activeCount} color="blue" />
         <Stat label="Sans FDS à jour" value={withoutCurrentFds} color="red" />
       </div>
 
       <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <h2 className="font-semibold text-gray-900">Inventaire des produits chimiques</h2>
-          <span className="text-xs text-gray-500">{products.length} produit{products.length > 1 ? "s" : ""}</span>
+          <span className="text-xs text-gray-500">{totalCount} produit{totalCount > 1 ? "s" : ""}</span>
         </div>
         {products.length === 0 ? (
           <div className="px-5 py-10 text-center">
@@ -140,6 +153,7 @@ export default async function ChemicalPage() {
             </table>
           </div>
         )}
+        <Pagination currentPage={page} totalPages={pageCount} basePath="/chemical" />
       </div>
     </div>
   );

@@ -5,25 +5,37 @@ import Link from "next/link";
 import { HardHat, PlusCircle, AlertTriangle, Megaphone, FileText } from "lucide-react";
 import { PREUVIA_DISCLAIMER } from "@/types";
 import { formatDate } from "@/lib/utils";
+import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination";
+import { Pagination } from "@/components/ui/pagination";
 
 export const metadata = { title: "Prévention opérationnelle" };
 
 const COMM_TYPE_LABELS: Record<string, string> = { POSTER: "Affiche", FLASH: "Flash sécurité" };
 
-export default async function PreventionPage() {
+export default async function PreventionPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ sheetsPage?: string; commsPage?: string }>;
+}) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
   const orgId = (session.user as { organizationId?: string })?.organizationId;
+  const sp = await searchParams;
+  const sheetsPageNum = parsePage(sp.sheetsPage);
+  const commsPageNum = parsePage(sp.commsPage);
+  const where = { organizationId: orgId ?? "__none__" };
 
-  const [jobRiskSheets, communications] = await Promise.all([
-    orgId
-      ? db.jobRiskSheet.findMany({ where: { organizationId: orgId }, include: { site: { select: { name: true } } }, orderBy: { jobTitle: "asc" } })
-      : [],
-    orgId
-      ? db.safetyCommunication.findMany({ where: { organizationId: orgId }, orderBy: { createdAt: "desc" }, take: 30 })
-      : [],
-  ]);
+  const [jobRiskSheets, sheetsTotal, communications, commsTotal] = orgId
+    ? await Promise.all([
+        db.jobRiskSheet.findMany({ where, include: { site: { select: { name: true } } }, orderBy: { jobTitle: "asc" }, ...paginationArgs(sheetsPageNum) }),
+        db.jobRiskSheet.count({ where }),
+        db.safetyCommunication.findMany({ where, orderBy: { createdAt: "desc" }, ...paginationArgs(commsPageNum) }),
+        db.safetyCommunication.count({ where }),
+      ])
+    : [[], 0, [], 0];
+  const sheetsPageCount = computeTotalPages(sheetsTotal);
+  const commsPageCount = computeTotalPages(commsTotal);
 
   return (
     <div className="space-y-6">
@@ -52,7 +64,7 @@ export default async function PreventionPage() {
       <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <h2 className="font-semibold text-gray-900">Fiches de poste</h2>
-          <span className="text-xs text-gray-500">{jobRiskSheets.length}</span>
+          <span className="text-xs text-gray-500">{sheetsTotal}</span>
         </div>
         {jobRiskSheets.length === 0 ? (
           <div className="px-5 py-10 text-center">
@@ -74,12 +86,19 @@ export default async function PreventionPage() {
             ))}
           </div>
         )}
+        <Pagination
+          currentPage={sheetsPageNum}
+          totalPages={sheetsPageCount}
+          basePath="/prevention"
+          pageParam="sheetsPage"
+          searchParams={{ commsPage: sp.commsPage }}
+        />
       </div>
 
       <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <h2 className="font-semibold text-gray-900">Communication sécurité</h2>
-          <span className="text-xs text-gray-500">{communications.length}</span>
+          <span className="text-xs text-gray-500">{commsTotal}</span>
         </div>
         {communications.length === 0 ? (
           <div className="px-5 py-10 text-center">
@@ -104,6 +123,13 @@ export default async function PreventionPage() {
             ))}
           </div>
         )}
+        <Pagination
+          currentPage={commsPageNum}
+          totalPages={commsPageCount}
+          basePath="/prevention"
+          pageParam="commsPage"
+          searchParams={{ sheetsPage: sp.sheetsPage }}
+        />
       </div>
     </div>
   );
