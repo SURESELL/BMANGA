@@ -43,7 +43,9 @@ export default async function DUERPDetailPage({ params }: PageProps) {
           hazard: true,
           workUnit: true,
           actionPlans: {
-            include: { owner: true },
+            // Voir app/api/duerp/[id]/route.ts : `include: { owner: true }`
+            // renverrait le User complet (passwordHash, mfaSecret en clair).
+            include: { owner: { select: { id: true, name: true, email: true } } },
           },
         },
       },

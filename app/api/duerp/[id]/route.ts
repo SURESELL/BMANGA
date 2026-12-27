@@ -36,7 +36,11 @@ export async function GET(req: NextRequest, ctx: RouteContext) {
           hazard: true,
           workUnit: true,
           actionPlans: {
-            include: { owner: true },
+            // `owner` est un User complet : select explicite obligatoire,
+            // sinon `include: { owner: true }` renvoie aussi passwordHash et
+            // mfaSecret/mfaBackupCodes (en clair) dans la réponse JSON — déjà
+            // évité ainsi dans export/pdf/route.ts, jamais ici.
+            include: { owner: { select: { id: true, name: true, email: true } } },
             orderBy: { dueDate: "asc" },
           },
         },

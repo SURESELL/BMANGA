@@ -84,7 +84,10 @@ export default async function RiskDetailPage({ params }: PageProps) {
       hazard: true,
       actionPlans: {
         include: {
-          owner: true,
+          // `owner` est un User complet : select explicite obligatoire, sinon
+          // `include: { owner: true }` renvoie aussi passwordHash et
+          // mfaSecret/mfaBackupCodes (en clair) — voir app/api/duerp/[id]/route.ts.
+          owner: { select: { id: true, name: true, email: true } },
           evidences: true,
           riskMeasure: { select: { id: true } },
         },

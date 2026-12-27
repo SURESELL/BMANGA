@@ -500,6 +500,38 @@ menés à bien :
   appliquée. 824 tests + 33 E2E passent, build propre. **DÉPLOYÉ EN
   PRODUCTION** le 2026-12-27 (aucune migration requise).
 
+- **Deuxième trouvaille critique du tableau Vercel confirmée : `GET
+  /api/duerp/[id]` renvoyait le hash de mot de passe et le secret MFA
+  (en clair) des responsables de plans d'action** (2026-12-27) —
+  "Automatic risk attachment exposes action owners' password hashes and
+  MFA secrets". `actionPlans: { include: { owner: true } }` : `owner`
+  est une relation vers `User` complet, et sans `select` explicite,
+  Prisma inclut tous ses champs scalaires — `passwordHash`,
+  `mfaSecret`/`mfaBackupCodes` compris (ce dernier en clair, par
+  nécessité de vérification, voir le commentaire du schéma). Cette
+  route ne vérifie même aucun rôle (juste une session active) :
+  **n'importe quel compte authentifié de l'organisation, même VIEWER,
+  pouvait donc récupérer les identifiants complets de n'importe quel
+  responsable de plan d'action rattaché à un risque du DUERP** —
+  potentiellement un ORG_ADMIN. Reproduit en local pour confirmer avant
+  correctif (valeurs exactes du hash et du secret retrouvées telles
+  quelles dans la réponse JSON). Même défaut trouvé par le même
+  balayage dans `app/(dashboard)/duerp/[id]/page.tsx` et
+  `app/(dashboard)/risks/[id]/page.tsx` — non exploitable depuis ces
+  deux Server Components (la donnée brute n'atteint jamais le
+  navigateur, seuls `owner.name`/`owner.id` sont effectivement rendus
+  ou retransmis), mais corrigés par prudence pour ne pas laisser le
+  même piège en place. Corrigé partout par un `select` explicite
+  (`id`, `name`, `email` — déjà le pattern utilisé dans
+  `export/pdf/route.ts`, jamais repris ici). Balayage complet du dépôt
+  pour toute autre relation vers `User` incluse sans `select` : aucune
+  autre occurrence. Nouveau test E2E créant un plan d'action avec un
+  responsable réel, confirmant que son hash et son secret MFA
+  n'apparaissent jamais dans la réponse, et que l'affichage légitime du
+  nom continue de fonctionner (faux négatif exclu : le test échoue bien
+  en rejouant l'ancien code). 824 tests + 34 E2E passent, build propre.
+  **DÉPLOYÉ EN PRODUCTION** le 2026-12-27 (aucune migration requise).
+
 - **Suppression d'un brouillon RGPD sans confirmation** : audit de tous
   les boutons déclenchant un `fetch(..., { method: "DELETE" })` dans
   `app/`. Six des sept trouvés demandent déjà une confirmation (soit

@@ -70,6 +70,7 @@ Conforme à la cible « Next.js + Prisma + Zod + PostgreSQL » de `PRODUCT_SPEC.
 | 5 | Table `Account` détournée pour mot de passe | Moyen | Corrigé Phase 0 (nouveau champ `User.passwordHash`) |
 | 6 | `PATCH /api/epi/[id]` et `PATCH /api/haccp/[id]` : liste noire (`omitProtectedFields`) au lieu d'un schéma Zod, permettant une écriture Prisma imbriquée via un nom de relation (`organization`) non filtré — escalade SITE_MANAGER → SUPER_ADMIN | Critique | Corrigé et déployé le 2026-12-27 (schémas Zod stricts, `omitProtectedFields` retiré) |
 | 7 | `checkRateLimit` (Upstash) autorisait sans condition toute requête en cas de panne Redis — une panne, même transitoire, supprimait la limite sur `forgot-password`/`register`/`activate` | Élevé | Corrigé et déployé le 2026-12-27 (repli sur le limiteur en mémoire plutôt qu'autorisation inconditionnelle) |
+| 8 | `GET /api/duerp/[id]` renvoyait le hash de mot de passe et le secret MFA en clair des responsables de plans d'action (`include: { owner: true }` sans `select` sur une relation `User`), à tout compte authentifié de l'organisation | Critique | Corrigé et déployé le 2026-12-27 (`select` explicite partout où cette relation était incluse) |
 
 ## 7. Éléments à conserver tels quels
 

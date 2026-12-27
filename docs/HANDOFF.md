@@ -81,13 +81,20 @@ supplémentaire (autorisation de déploiement autonome déjà donnée).
 Ta capture d'écran du tableau de bord Vercel (filtré Branch=main,
 Environment=Production, **Status=Closed**, Severity=Critical) montre 11
 trouvailles au total. Celle ci-dessus (escalade SITE_MANAGER →
-SUPER_ADMIN) et la n°3 ci-dessous (panne Redis) sont traitées. Les 9
-autres n'ont pas encore été investiguées une par une :
+SUPER_ADMIN), la n°2 et la n°3 ci-dessous sont traitées. Les 8 autres
+n'ont pas encore été investiguées une par une :
 
 1. "Disabled Google-linked users can repeatedly obtain fresh authorized
    sessions" (il y a 2j)
-2. "Automatic risk attachment exposes action owners' password hashes and
-   MFA secrets" (18/12)
+2. ✅ TRAITÉ (2026-12-27) — "Automatic risk attachment exposes action
+   owners' password hashes and MFA secrets" : confirmé et reproduit,
+   `GET /api/duerp/[id]` renvoyait le hash de mot de passe et le secret
+   MFA en clair de n'importe quel responsable de plan d'action, à
+   n'importe quel compte authentifié de l'organisation (cette route ne
+   vérifie même aucun rôle). Cause : `include: { owner: true }` sur une
+   relation `User` sans `select`. Corrigé par un `select` explicite,
+   même pattern que `export/pdf/route.ts`. Même défaut corrigé par
+   prudence dans deux Server Components non exploitables en pratique.
 3. ✅ TRAITÉ (2026-12-27) — "Redis failures permit unthrottled
    password-reset email floods" : confirmé, le rate-limiter Upstash
    autorisait sans condition (fail-open) en cas de panne Redis. Replié
