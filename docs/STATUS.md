@@ -599,6 +599,36 @@ menés à bien :
   rejouée sans régression. 834 tests + 33 E2E passent, build propre.
   **DÉPLOYÉ EN PRODUCTION** le 2026-12-27 (aucune migration requise).
 
+- **Cinquième trouvaille critique du tableau Vercel confirmée : un
+  fichier approuvé pouvait être remplacé par un dépôt "en vol"**
+  (2026-12-27) — "In-flight uploads can replace document files after
+  managerial approval". `POST /api/documents/[id]/file` ne vérifiait le
+  verrouillage (`status === "APPROVED"`) qu'au tout début de la
+  requête — avant la lecture du corps multipart et le dépôt vers le
+  blob, deux opérations lentes ("en vol"). **Un document pouvait donc
+  être approuvé pendant qu'un dépôt de fichier lancé juste avant était
+  encore en cours ; ce dépôt se terminait ensuite et écrasait
+  `fileUrl` malgré l'approbation**, laissant le document affiché comme
+  "approuvé" (même `approvedBy`/`approvedAt`) avec un contenu que
+  personne n'a réellement approuvé — une faille d'intégrité sérieuse
+  pour un outil de conformité QHSE où la provenance d'un document fait
+  foi. Même défaut, par construction identique ("Même principe que les
+  sources DATA", commentaire déjà présent dans le code), trouvé et
+  corrigé dans `POST /api/data-sources/[id]/file` (remplacement du
+  fichier d'une source après son invalidation `deletedAt`). Corrigé en
+  revérifiant la condition (`status != APPROVED` /
+  `deletedAt == null`) **dans la même écriture atomique** que le commit
+  du fichier (`updateMany` + `where`, pas un SELECT puis UPDATE
+  séparés) — extrait dans `lib/file-upload-guards.ts` (hors
+  `lib/auth.ts`, qui importe `next-auth` et casse Vitest) pour rester
+  testable en isolation. Nouveaux tests d'intégration reproduisant
+  explicitement le scénario (document/source déjà verrouillé au moment
+  du commit) et confirmant qu'aucun fichier ni journal d'audit n'est
+  modifié dans ce cas ; suite E2E existante (`documents.spec.ts`,
+  `data-sources.spec.ts`) rejouée sans régression. 838 tests + 33 E2E
+  passent, build propre. **DÉPLOYÉ EN PRODUCTION** le 2026-12-27
+  (aucune migration requise).
+
 - **Suppression d'un brouillon RGPD sans confirmation** : audit de tous
   les boutons déclenchant un `fetch(..., { method: "DELETE" })` dans
   `app/`. Six des sept trouvés demandent déjà une confirmation (soit

@@ -6,6 +6,7 @@ import { requirePermission } from "@/lib/rbac";
 import type { UserRole } from "@/types";
 import { dataParcoursDisabledResponse, isDataParcoursEnabled } from "@/lib/data-knowledge";
 import { extensionForMimeType, uploadImage, downloadImage, validateDocumentUpload, shouldServeInline } from "@/lib/blob-storage";
+import { commitDataSourceFileUpload, DataSourceDeletedDuringUploadError } from "@/lib/file-upload-guards";
 
 /**
  * Dépôt/lecture du fichier d'une source (DEC-10). Même principe que les
@@ -49,23 +50,22 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: `Le dépôt du fichier a échoué : ${message}` }, { status: 502 });
   }
 
-  const updated = await db.$transaction(async (tx) => {
-    const result = await tx.dataSource.update({
-      where: { id: source.id },
-      data: { filePathname: pathname, fileMimeType: file.type, fileSize: file.size },
-    });
-    await tx.auditLog.create({
-      data: {
-        organizationId: orgId,
-        userId,
-        action: "UPLOAD_DATA_SOURCE_FILE",
-        resource: "DataSource",
-        resourceId: source.id,
-        details: { pathname, mimeType: file.type, size: file.size, simulated },
-      },
-    });
-    return result;
-  });
+  // Le statut a déjà été vérifié ci-dessus, mais l'upload vers le blob
+  // prend du temps : la source a pu être invalidée entre-temps (voir
+  // lib/file-upload-guards.ts).
+  let updated;
+  try {
+    updated = await commitDataSourceFileUpload(
+      source.id,
+      { pathname, mimeType: file.type, fileSize: file.size },
+      { organizationId: orgId, userId, simulated }
+    );
+  } catch (error) {
+    if (error instanceof DataSourceDeletedDuringUploadError) {
+      return NextResponse.json({ error: "Source invalidée pendant le dépôt du fichier : aucun fichier conservé." }, { status: 409 });
+    }
+    throw error;
+  }
 
   return NextResponse.json({ ...updated, simulated }, { status: 201 });
 }

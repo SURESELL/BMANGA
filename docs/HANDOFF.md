@@ -81,7 +81,7 @@ supplémentaire (autorisation de déploiement autonome déjà donnée).
 Ta capture d'écran du tableau de bord Vercel (filtré Branch=main,
 Environment=Production, **Status=Closed**, Severity=Critical) montre 11
 trouvailles au total. Celle ci-dessus (escalade SITE_MANAGER →
-SUPER_ADMIN), les n°1, n°2, n°3 et n°4 ci-dessous sont traitées. Les 6 autres
+SUPER_ADMIN), les n°1 à n°5 ci-dessous sont traitées. Les 5 autres
 n'ont pas encore été investiguées une par une :
 
 1. ✅ TRAITÉ (2026-12-27) — "Disabled Google-linked users can repeatedly
@@ -117,8 +117,15 @@ n'ont pas encore été investiguées une par une :
    migration), envoyé à l'inscription, requis pour recevoir l'alerte
    par e-mail (pas la notification in-app, inchangée). `POST
    /api/incidents` limité à 20/heure/organisation en complément.
-5. "In-flight uploads can replace document files after managerial
-   approval" (il y a 3h)
+5. ✅ TRAITÉ (2026-12-27) — "In-flight uploads can replace document
+   files after managerial approval" : confirmé, le verrouillage d'un
+   document approuvé n'était vérifié qu'au début de la requête d'upload
+   — avant la lecture du fichier et le dépôt vers le blob (lent). Un
+   document pouvait être approuvé pendant ce dépôt, qui se terminait
+   ensuite et écrasait quand même le fichier malgré l'approbation. Même
+   défaut trouvé et corrigé sur les sources DATA (invalidation plutôt
+   qu'approbation). Corrigé en revérifiant la condition dans la même
+   écriture atomique que le commit du fichier (`updateMany` + `where`).
 6. "IPv6 literal normalization enables private-network SSRF through
    mapped addresses" (il y a 2j) — probablement une variante non
    couverte par `lib/ssrf-guard.ts`
