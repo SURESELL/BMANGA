@@ -306,8 +306,22 @@ export async function applyMeasureUpdate(
   const target = input.reviewStatus ?? measure.reviewStatus;
   const entering = target !== measure.reviewStatus;
 
+  // Une approbation ne porte que sur un contenu donné, jamais sur "la
+  // mesure" en général : un employé (permission risks.update, contrairement
+  // à risks.validate réservé au responsable de site) pouvait remplacer la
+  // description d'une mesure déjà au statut DONE avec efficacité vérifiée
+  // sans que cette vérification ne soit jamais invalidée — le tampon du
+  // responsable restait affiché sur un contenu qu'il n'a jamais revu.
+  // CLEARED_DECISION ci-dessus ne couvre que le changement de statut
+  // (`entering`), pas la correction en place dans le même statut —
+  // trouvaille Vercel "Employees can replace verified measures without
+  // invalidating manager approval" (2026-12-27).
+  const descriptionChanged = input.description !== undefined && input.description !== measure.description;
+  const invalidatesApproval = !entering && descriptionChanged && measure.efficacyVerified;
+
   const data: Prisma.RiskMeasureUncheckedUpdateInput = {
     ...(entering ? CLEARED_DECISION : {}),
+    ...(invalidatesApproval ? { efficacyVerified: false, efficacyVerifiedAt: null, efficacyVerifiedByUserId: null } : {}),
     reviewStatus: target,
     description: input.description,
     comment: input.comment,
@@ -322,7 +336,13 @@ export async function applyMeasureUpdate(
     if (input.completedAt) data.completedAt = input.completedAt;
     if (input.completionJustification !== undefined) data.completionJustification = input.completionJustification;
     if (input.verificationRequired !== undefined) data.verificationRequired = input.verificationRequired;
-    if (input.efficacyVerified !== undefined && input.efficacyVerified !== measure.efficacyVerified) {
+    // Comparé à l'état effectif après invalidation éventuelle ci-dessus, pas
+    // à l'ancien : sans cela, un responsable qui re-confirme
+    // efficacyVerified: true dans la même requête que la modification du
+    // contenu serait ignoré (true !== true), laissant un horodatage/
+    // approbateur périmés au lieu d'enregistrer sa nouvelle décision.
+    const previousEfficacyVerified = invalidatesApproval ? false : measure.efficacyVerified;
+    if (input.efficacyVerified !== undefined && input.efficacyVerified !== previousEfficacyVerified) {
       data.efficacyVerified = input.efficacyVerified;
       data.efficacyVerifiedAt = input.efficacyVerified ? now : null;
       data.efficacyVerifiedByUserId = input.efficacyVerified ? actor.userId : null;

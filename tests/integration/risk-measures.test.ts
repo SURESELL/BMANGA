@@ -191,6 +191,54 @@ describe("Fait et efficacité", () => {
     expect((await lastLog(risk.id))?.action).toBe("RISK_RESIDUAL_RESET");
   });
 
+  it("remplacer la description d'une mesure vérifiée invalide l'approbation (employé) ou la renouvelle (responsable qui reconfirme)", async () => {
+    const risk = await makeRisk();
+    const measure = await makeMeasure(risk.id);
+    await patch(measure.id, { reviewStatus: "DONE", completionJustification: "PV", verificationRequired: true });
+    await patch(measure.id, { efficacyVerified: true });
+    await patchRisk(request({ residualMastery: 3 }), ctx(risk.id));
+    expect(await db.risk.findUnique({ where: { id: risk.id } })).toMatchObject({ residualRisk: 3, residualMastery: 3 });
+
+    // Un employé (risks.update) ne peut pas valider l'efficacité
+    // (risks.validate), mais pouvait jusqu'ici remplacer la description
+    // d'une mesure déjà validée sans que cette validation ne soit jamais
+    // invalidée — le tampon du responsable restait affiché sur un contenu
+    // qu'il n'a jamais revu.
+    loginAs("EMPLOYEE");
+    const replaced = await patch(measure.id, { description: "Installer un garde-corps ET un filet" });
+    expect(replaced.status).toBe(200);
+    expect(replaced.body).toMatchObject({
+      description: "Installer un garde-corps ET un filet",
+      reviewStatus: "DONE", // la correction reste dans le même état, ce n'est pas une annulation
+      efficacyVerified: false,
+      efficacyVerifiedByUser: null,
+      residualRiskReset: true,
+    });
+    expect(await db.risk.findUnique({ where: { id: risk.id } })).toMatchObject({ residualRisk: 9, residualMastery: 1 });
+
+    // Un responsable qui corrige le contenu ET reconfirme l'efficacité dans
+    // la même requête enregistre une nouvelle décision (horodatage et
+    // approbateur à jour), pas l'ancienne laissée en place par erreur.
+    loginAs("SITE_MANAGER");
+    const reverified = await patch(measure.id, { description: "Garde-corps renforcé", efficacyVerified: true });
+    expect(reverified.status).toBe(200);
+    expect(reverified.body.efficacyVerified).toBe(true);
+    expect(reverified.body.efficacyVerifiedByUser.id).toBe(manager.id);
+    expect(reverified.body.efficacyVerifiedAt).not.toBeNull();
+  });
+
+  it("modifier un champ hors description (commentaire) sur une mesure vérifiée n'invalide pas l'approbation", async () => {
+    const measure = await makeMeasure((await makeRisk()).id);
+    await patch(measure.id, { reviewStatus: "DONE", completionJustification: "PV", verificationRequired: true });
+    await patch(measure.id, { efficacyVerified: true });
+
+    loginAs("EMPLOYEE");
+    const commented = await patch(measure.id, { comment: "RAS lors du dernier contrôle" });
+    expect(commented.status).toBe(200);
+    expect(commented.body).toMatchObject({ comment: "RAS lors du dernier contrôle", efficacyVerified: true });
+    expect(commented.body.efficacyVerifiedByUser.id).toBe(manager.id);
+  });
+
   it("une réévaluation brute à la hausse n'est pas une baisse déguisée du résiduel", async () => {
     const risk = await makeRisk();
     expect((await patchRisk(request({ grossFrequency: 5, grossGravity: 5 }), ctx(risk.id))).status).toBe(200);

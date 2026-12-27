@@ -718,6 +718,40 @@ menés à bien :
   n'est bloquée). 843 tests + 35 E2E passent, build propre.
   **DÉPLOYÉ EN PRODUCTION** le 2026-12-27 (aucune migration requise).
 
+- **Neuvième trouvaille critique du tableau Vercel confirmée : remplacer
+  le contenu d'une mesure validée n'invalidait jamais l'approbation**
+  (2026-12-27) — "Employees can replace verified measures without
+  invalidating manager approval". La revue des mesures (§4) distingue
+  volontairement `risks.update` (EMPLOYEE, correction courante) de
+  `risks.validate` (SITE_MANAGER, décision de validation qui autorise
+  la baisse du risque résiduel). **Mais `applyMeasureUpdate`
+  n'invalidait l'efficacité vérifiée (`CLEARED_DECISION`) que lors
+  d'un changement de statut de revue — jamais lors d'une correction en
+  place dans le même statut.** Un employé pouvait donc remplacer la
+  `description` d'une mesure déjà au statut DONE avec efficacité
+  vérifiée, sans que cette vérification ne soit jamais invalidée : le
+  tampon du responsable restait affiché (même horodatage, même
+  approbateur, risque résiduel toujours abaissé) sur un contenu qu'il
+  n'a jamais revu. Corrigé en invalidant `efficacyVerified` (et
+  l'horodatage/approbateur associés) dès que la description change
+  sur une mesure déjà vérifiée, même sans changement de statut — tout
+  en permettant à un responsable de reconfirmer l'efficacité dans la
+  même requête que la correction (nouvel horodatage/approbateur,
+  jamais les anciens laissés en place par erreur). Les champs
+  périphériques (commentaire, présence du danger) n'invalident rien :
+  seul le remplacement du contenu réellement approuvé déclenche
+  l'invalidation. Deux nouveaux tests d'intégration (employé qui
+  remplace la description d'une mesure vérifiée → efficacité
+  invalidée et risque résiduel réinitialisé ; responsable qui corrige
+  et reconfirme dans la même requête → nouvelle décision enregistrée ;
+  modification d'un champ périphérique → aucune invalidation) ;
+  confirmé par la discipline habituelle (correctif retiré
+  temporairement : le premier test échoue bien, l'approbation reste
+  intacte) ; suite d'intégration et E2E existantes
+  (`risk-measures.test.ts`, `risk-measures.spec.ts`) rejouées sans
+  régression. 845 tests + 35 E2E passent, build propre. **DÉPLOYÉ EN
+  PRODUCTION** le 2026-12-27 (aucune migration requise).
+
 - **Suppression d'un brouillon RGPD sans confirmation** : audit de tous
   les boutons déclenchant un `fetch(..., { method: "DELETE" })` dans
   `app/`. Six des sept trouvés demandent déjà une confirmation (soit

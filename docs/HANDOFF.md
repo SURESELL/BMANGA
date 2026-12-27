@@ -81,8 +81,8 @@ supplémentaire (autorisation de déploiement autonome déjà donnée).
 Ta capture d'écran du tableau de bord Vercel (filtré Branch=main,
 Environment=Production, **Status=Closed**, Severity=Critical) montre 11
 trouvailles au total. Celle ci-dessus (escalade SITE_MANAGER →
-SUPER_ADMIN), les n°1 à n°8 ci-dessous sont traitées. Les 2 autres
-n'ont pas encore été investiguées une par une :
+SUPER_ADMIN), les n°1 à n°9 ci-dessous sont traitées. Le dernier (n°10)
+n'a pas encore été investigué :
 
 1. ✅ TRAITÉ (2026-12-27) — "Disabled Google-linked users can repeatedly
    obtain fresh authorized sessions" : confirmé, le provider Google
@@ -146,8 +146,14 @@ n'ont pas encore été investiguées une par une :
    qu'après — deux requêtes concurrentes sur la même source
    passaient toutes les deux. Corrigé par un compteur Redis par
    source, incrémenté atomiquement au moment du contrôle.
-9. "Employees can replace verified measures without invalidating manager
-   approval" (23/12)
+9. ✅ TRAITÉ (2026-12-27) — "Employees can replace verified measures
+   without invalidating manager approval" : confirmé,
+   `applyMeasureUpdate` n'invalidait l'efficacité vérifiée que lors
+   d'un changement de statut de revue, jamais lors d'une correction
+   en place (même statut) — un employé pouvait remplacer la
+   description d'une mesure déjà validée sans invalider la
+   validation. Corrigé en invalidant `efficacyVerified` dès que la
+   description change sur une mesure déjà vérifiée.
 10. "Organization-less consultants can still modify shared
     training-catalogue courses" (23/12)
 
