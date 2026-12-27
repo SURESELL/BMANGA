@@ -354,6 +354,11 @@ export async function cleanupOrgByName(orgNamePrefix: string): Promise<void> {
     await e2eDb.evidence.deleteMany({ where: { OR: [{ epiItem: { organizationId: org.id } }, { verification: { organizationId: org.id } }] } });
     await e2eDb.ePIItem.deleteMany({ where: { organizationId: org.id } });
     await e2eDb.periodicVerification.deleteMany({ where: { organizationId: org.id } });
+    // CCP et PRPo référencent HACCPPlan (pas de cascade déclarée) : à
+    // supprimer avant lui, qui référence Organization directement.
+    await e2eDb.cCP.deleteMany({ where: { plan: { organizationId: org.id } } });
+    await e2eDb.pRPo.deleteMany({ where: { plan: { organizationId: org.id } } });
+    await e2eDb.hACCPPlan.deleteMany({ where: { organizationId: org.id } });
     // WorkUnit référencé par Risk (déjà supprimé ci-dessus) et par Site :
     // à supprimer avant Site/Organization.
     await e2eDb.workUnit.deleteMany({ where: { organizationId: org.id } });

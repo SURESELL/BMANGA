@@ -425,8 +425,8 @@ menés à bien :
   fait tourner plusieurs instances. Repli automatique sur l'ancien
   comportement en mémoire si les identifiants Upstash ne sont pas
   configurés (dev/tests). 827 tests + 31 E2E passent, build propre.
-  **Non déployé** — en attente de la création du compte Upstash par
-  Bertrand, voir `docs/HANDOFF.md`.
+  **DÉPLOYÉ EN PRODUCTION** le 2026-12-26, après création du compte
+  Upstash et configuration des variables sur Vercel par Bertrand.
 
 - **Fiche `/epi/[id]` : bouton "Modifier" décoratif (`alert(...)`) alors
   que `PATCH /api/epi/[id]` fonctionnait déjà pleinement côté serveur**,
@@ -451,8 +451,37 @@ menés à bien :
   l'envoi, contrairement aux autres formulaires du même type), corrigé
   dans le même commit. Sondage périodique ajouté sur la cloche de
   notifications (ne se rafraîchissait jamais sans rechargement complet).
-  827 tests + 32 E2E passent, build propre. **Non déployé** — migration
-  bloquante en attente d'exécution par Bertrand, voir `docs/HANDOFF.md`.
+  827 tests + 32 E2E passent, build propre. **DÉPLOYÉ EN PRODUCTION** le
+  2026-12-27, après exécution de la migration par Bertrand.
+
+- **Faille critique confirmée par le scanner Vercel puis reproduite
+  localement : escalade de privilèges SITE_MANAGER → SUPER_ADMIN via
+  `PATCH /api/epi/[id]` et `PATCH /api/haccp/[id]`** (2026-12-27). Les
+  deux routes passaient le corps de la requête (après une simple liste
+  noire, `omitProtectedFields`) directement en `data` à un `update()`
+  Prisma. `EPIItem`/`PeriodicVerification` ont une relation `organization`
+  (distincte du scalaire `organizationId`, lui bien filtré) : Prisma
+  interprète un nom de relation inclus dans le corps comme une **écriture
+  imbriquée** sur la ressource liée. Un compte n'ayant que la permission
+  "epi:update"/"haccp:update" (rôle minimum SITE_MANAGER, un rôle non
+  admin) pouvait donc, via un simple PATCH, exécuter n'importe quelle
+  écriture sur son organisation — reproduit en local avec succès :
+  renommage de l'organisation, falsification de l'audit SIRET, montée en
+  gamme gratuite de l'abonnement, et surtout **promotion de son propre
+  compte (ou de n'importe quel autre) en SUPER_ADMIN** via
+  `organization.update.users.updateMany`. Corrigé en remplaçant la liste
+  noire par des schémas Zod stricts (`.strict()`) n'autorisant que les
+  champs scalaires légitimes de chaque ressource (EPI, vérification
+  périodique, plan HACCP, CCP) — la convention déjà utilisée par toutes
+  les autres routes `[id]/route.ts` de l'application ; seules ces deux
+  routes dérogeaient à cette convention. `omitProtectedFields` retiré de
+  `lib/api-utils.ts` (devenu inutilisé, et dangereux à réutiliser).
+  Nouveau test de régression E2E reproduisant l'attaque exacte (incluant
+  la tentative de promotion SUPER_ADMIN) et vérifiant son rejet (400) et
+  l'absence de toute modification. 823 tests + 33 E2E passent, build
+  propre. **DÉPLOYÉ EN PRODUCTION** le 2026-12-27 (aucune migration
+  requise, autorisation de déploiement autonome déjà donnée vu la
+  sévérité).
 
 - **Suppression d'un brouillon RGPD sans confirmation** : audit de tous
   les boutons déclenchant un `fetch(..., { method: "DELETE" })` dans

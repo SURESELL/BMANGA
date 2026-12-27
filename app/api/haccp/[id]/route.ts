@@ -1,9 +1,36 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/rbac";
-import { omitProtectedFields } from "@/lib/api-utils";
 import type { UserRole } from "@/types";
+
+// Allowlist stricte (voir app/api/epi/[id]/route.ts pour le détail de la
+// faille corrigée ici) : `omitProtectedFields` laissait passer un nom de
+// relation Prisma (`organization`, `plan`) tel quel dans `data`, interprété
+// par Prisma comme une écriture imbriquée sur la ressource liée plutôt
+// qu'un champ du modèle courant.
+const PatchPlanSchema = z
+  .object({
+    name: z.string().min(2).max(200).optional(),
+    productType: z.string().nullable().optional(),
+    scope: z.string().nullable().optional(),
+    version: z.number().int().positive().optional(),
+  })
+  .strict();
+
+const PatchCCPSchema = z
+  .object({
+    step: z.string().min(1).optional(),
+    hazard: z.string().min(1).optional(),
+    hazardType: z.enum(["BIOLOGICAL", "CHEMICAL", "PHYSICAL", "ALLERGEN"]).optional(),
+    criticalLimit: z.string().min(1).optional(),
+    monitoring: z.string().min(1).optional(),
+    correctiveAction: z.string().nullable().optional(),
+    verification: z.string().nullable().optional(),
+    records: z.string().nullable().optional(),
+  })
+  .strict();
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -50,20 +77,23 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 
   const { resourceType, ...rawFields } = body;
-  // organizationId/planId ne doivent jamais être assignables depuis le corps
-  // de la requête — sans ce filtre, un appelant pourrait réassigner sa propre
-  // ressource à une AUTRE organisation (ou un CCP à un plan d'une autre
-  // organisation) en incluant simplement le champ dans le PATCH.
-  const fields = omitProtectedFields(rawFields, ["planId"]);
 
   if (resourceType === "plan") {
+    const parsed = PatchPlanSchema.safeParse(rawFields);
+    if (!parsed.success) {
+      return NextResponse.json({ error: "Données invalides", details: parsed.error.flatten() }, { status: 400 });
+    }
     const existing = await db.hACCPPlan.findFirst({ where: { id: id, organizationId: orgId } });
     if (!existing) return NextResponse.json({ error: "Plan HACCP introuvable" }, { status: 404 });
-    const updated = await db.hACCPPlan.update({ where: { id: id }, data: fields });
+    const updated = await db.hACCPPlan.update({ where: { id: id }, data: parsed.data });
     return NextResponse.json({ ...updated, resourceType: "plan" });
   }
 
   if (resourceType === "ccp") {
+    const parsed = PatchCCPSchema.safeParse(rawFields);
+    if (!parsed.success) {
+      return NextResponse.json({ error: "Données invalides", details: parsed.error.flatten() }, { status: 400 });
+    }
     const existing = await db.cCP.findFirst({
       where: { id: id },
       include: { plan: { select: { organizationId: true } } },
@@ -71,7 +101,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (!existing || existing.plan.organizationId !== orgId) {
       return NextResponse.json({ error: "CCP introuvable" }, { status: 404 });
     }
-    const updated = await db.cCP.update({ where: { id: id }, data: fields });
+    const updated = await db.cCP.update({ where: { id: id }, data: parsed.data });
     return NextResponse.json({ ...updated, resourceType: "ccp" });
   }
 

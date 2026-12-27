@@ -68,6 +68,7 @@ Conforme à la cible « Next.js + Prisma + Zod + PostgreSQL » de `PRODUCT_SPEC.
 | 3 | Pas de rate limiting / verrouillage sur le login | Élevé | Corrigé Phase 0, puis store partagé Upstash Redis ajouté (2026-12-26) — repli en mémoire conservé si `UPSTASH_REDIS_REST_URL`/`TOKEN` absentes (dev/tests uniquement) |
 | 4 | Secrets potentiellement absents de `.gitignore` pour nouveaux fichiers d'env | Faible | `.env` déjà ignoré ; vérifié |
 | 5 | Table `Account` détournée pour mot de passe | Moyen | Corrigé Phase 0 (nouveau champ `User.passwordHash`) |
+| 6 | `PATCH /api/epi/[id]` et `PATCH /api/haccp/[id]` : liste noire (`omitProtectedFields`) au lieu d'un schéma Zod, permettant une écriture Prisma imbriquée via un nom de relation (`organization`) non filtré — escalade SITE_MANAGER → SUPER_ADMIN | Critique | Corrigé et déployé le 2026-12-27 (schémas Zod stricts, `omitProtectedFields` retiré) |
 
 ## 7. Éléments à conserver tels quels
 

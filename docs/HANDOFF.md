@@ -1,32 +1,9 @@
 # HANDOFF.md — reprise de session
 
-## ⚠️ ACTION REQUISE AVANT DÉPLOIEMENT — compte Upstash Redis (anti-bruteforce login)
+## ✅ CLOS — Rate limiting anti-bruteforce sur Upstash Redis (déployé le 2026-12-26)
 
-En poursuivant l'audit sécurité, j'ai confirmé un risque déjà documenté
-(`docs/REPOSITORY_AUDIT.md` §6, risque n°3) : le rate-limiter anti-
-bruteforce du login (et de la MFA, du reset de mot de passe, etc.) vivait
-en mémoire locale au process Node — donc inefficace dès que Vercel fait
-tourner plusieurs instances simultanées de l'application (ce qui arrive
-sous charge, même faible, sur une architecture serverless). Sur ta
-confirmation, j'ai basculé vers un store Redis partagé via **Upstash**
-(plan gratuit, largement suffisant : 10 000 requêtes/jour).
-
-**Marche à suivre :**
-1. Crée un compte sur [upstash.com](https://upstash.com) (gratuit, pas de
-   carte bancaire requise) et une base Redis (région la plus proche de
-   Vercel, ex. `eu-west-1`).
-2. Dans le dashboard Upstash, copie `UPSTASH_REDIS_REST_URL` et
-   `UPSTASH_REDIS_REST_TOKEN`.
-3. Ajoute ces deux variables dans Vercel (type **Secret** cette fois — ce
-   sont de vrais identifiants d'accès) puis relance un Redeploy.
-4. Dis-le-moi : je fusionnerai vers `main`.
-
-Sans ces deux variables configurées, le code bascule automatiquement sur
-l'ancien comportement en mémoire (pas de régression, juste la protection
-affaiblie sous multi-instance qu'on cherche justement à corriger) — donc
-pas bloquant pour fusionner si tu préfères le faire en différé, mais la
-protection ne sera réellement renforcée qu'une fois ces variables en
-place.
+Compte Upstash créé, variables `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN`
+ajoutées sur Vercel, redéploiement confirmé. Rien à refaire.
 
 ## ✅ Les 2 migrations Neon (index) sont confirmées appliquées (2026-12-26)
 
@@ -35,25 +12,6 @@ Neon : les deux retournent `relation "..." already exists` sur chaque
 index (`notifications_userId_createdAt_idx`, puis les 44 index
 `*_organizationId_idx`, de `action_plans` à `worker_skills`) — preuve
 qu'ils étaient déjà en place en production. Rien à refaire.
-
-## ⚠️ ACTION REQUISE AVANT DÉPLOIEMENT — migration Neon pour `/settings/notifications`
-
-Contrairement aux deux migrations d'index ci-dessus (purement
-différables), celle-ci est **bloquante** : le nouveau code (alerte
-incident grave) lit une colonne qui n'existe pas encore en production.
-Si je fusionne vers `main` avant que tu l'exécutes, toute déclaration
-d'incident échouerait avec une erreur de base de données. Je n'ai donc
-**pas encore fusionné** — le code est seulement poussé sur la branche de
-développement.
-
-**Marche à suivre :**
-1. Exécute ce script dans l'éditeur SQL Neon (production) :
-   ```sql
-   ALTER TABLE "users" ADD COLUMN "notificationPreferences" JSONB;
-   ```
-   (`prisma/migrations/20261226225346_add_user_notification_preferences/migration.sql`
-   — purement additive, colonne nullable, aucune donnée existante touchée.)
-2. Dis-le-moi : je fusionne alors vers `main` et déploie.
 
 ## ✅ `/settings/notifications` : préférences réelles + première alerte fonctionnelle (2026-12-26)
 
@@ -86,23 +44,86 @@ de persister des préférences sans effet :
   pendant la session restait invisible sans rechargement complet. Ajout
   d'un sondage toutes les 60 s + rechargement à l'ouverture de la cloche.
 
-827 tests + 32 E2E passent, build propre. **Pas encore déployé** — voir
-le bandeau ACTION REQUISE ci-dessus.
+827 tests + 32 E2E passent, build propre. **DÉPLOYÉ EN PRODUCTION** le
+2026-12-27, après exécution de la migration par Bertrand.
 
-## 🔵 À DÉCIDER — Check GitHub "Vercel Security Review" en échec (pas investigué, besoin de ton accès Vercel)
+## ✅ CRITIQUE — Escalade SITE_MANAGER → SUPER_ADMIN via PATCH EPI/HACCP, corrigée et déployée (2026-12-27)
 
-En vérifiant l'état des checks GitHub après un des déploiements de cette
-nuit, j'ai remarqué que "Vercel Security Review" échoue (et ce depuis au
-moins avant cette nuit — pas une régression de mes changements). C'est
-un scan de sécurité propre à Vercel, distinct de `npm audit`/`audit-ci`
-(ceux-là, vérifiés propres ce soir). Son détail n'est consultable que
-via le tableau de bord Vercel ou le CLI Vercel authentifié avec ton
-compte — cette session n'y a pas accès. Peux-tu jeter un œil à
-https://vercel.com/suresells-projects/preuvia-360/security/vulnerabilities?branch=main
-(lien donné par le check lui-même) ou lancer `vercel security
-vulnerabilities list --scope suresells-projects --repository
-SURESELL/Preuvia-360 --git-branch main` ? Je corrigerai volontiers une
-fois qu'on sait ce qu'il signale.
+Suite à la capture d'écran du tableau de bord Vercel "Vulnerabilities"
+(voir entrée suivante), j'ai confirmé et reproduit localement la
+trouvaille la plus grave : `PATCH /api/epi/[id]` et `PATCH
+/api/haccp/[id]` passaient le corps de la requête (après une simple
+liste noire, `omitProtectedFields`) directement en `data` à Prisma.
+`EPIItem`/`PeriodicVerification` ont une relation `organization`
+(distincte du scalaire `organizationId`, lui bien filtré) — en incluant
+`{ "organization": { "update": { "users": { "updateMany": { "data":
+{ "role": "SUPER_ADMIN" } } } } } }` dans le corps du PATCH, Prisma
+exécute cette écriture imbriquée. **Un compte SITE_MANAGER (rôle non
+admin, seul requis pour `epi:update`/`haccp:update`) pouvait donc
+promouvoir n'importe quel compte de son organisation — le sien compris —
+en SUPER_ADMIN**, en plus de pouvoir modifier n'importe quel autre champ
+de l'organisation (nom, statut SIRET, abonnement). Reproduit avec succès
+en local avant correctif pour en être certain.
+
+Corrigé en remplaçant la liste noire par des schémas Zod stricts
+(`.strict()`), la convention déjà utilisée par toutes les autres routes
+`[id]/route.ts` de l'application — seules ces deux routes dérogeaient.
+`omitProtectedFields` retiré de `lib/api-utils.ts` (devenu inutilisé, et
+dangereux à laisser traîner comme tentation pour une future route).
+Nouveau test de régression E2E rejouant l'attaque exacte et vérifiant
+son rejet. 823 tests + 33 E2E passent, build propre. **DÉPLOYÉ EN
+PRODUCTION** le 2026-12-27 — aucune migration requise, sévérité
+justifiant le déploiement immédiat sans attendre de validation
+supplémentaire (autorisation de déploiement autonome déjà donnée).
+
+## 🔵 À DÉCIDER — Les 10 autres trouvailles du tableau Vercel "Vulnerabilities" restent à traiter une par une
+
+Ta capture d'écran du tableau de bord Vercel (filtré Branch=main,
+Environment=Production, **Status=Closed**, Severity=Critical) montre 11
+trouvailles au total. Celle ci-dessus (escalade SITE_MANAGER →
+SUPER_ADMIN) est traitée. Les 10 autres n'ont pas encore été
+investiguées une par une :
+
+1. "Disabled Google-linked users can repeatedly obtain fresh authorized
+   sessions" (il y a 2j)
+2. "Automatic risk attachment exposes action owners' password hashes and
+   MFA secrets" (18/12)
+3. "Redis failures permit unthrottled password-reset email floods" (il y
+   a 20min) — plausible : le rate-limiter Upstash construit cette nuit
+   est conçu pour **autoriser la requête** (fail-open) si Redis est
+   indisponible, exactement le scénario décrit. À reconsidérer : repli
+   fermé (ou sur l'ancien limiteur en mémoire comme filet de secours) au
+   moins pour les routes pré-authentification qui envoient un email
+   (`forgot-password`, `register`, `activate`).
+4. "Critical-incident alerts allow email bombing of unverified signup
+   addresses" (il y a 52min) — plausible : `users/invite` active le
+   compte immédiatement (`isActive: true`) avant toute vérification
+   d'email, et `POST /api/incidents` n'a aucun rate limiting. Un compte
+   peut donc inviter une adresse arbitraire comme `ORG_ADMIN` puis
+   créer des incidents graves en rafale pour la bombarder d'emails.
+5. "In-flight uploads can replace document files after managerial
+   approval" (il y a 3h)
+6. "IPv6 literal normalization enables private-network SSRF through
+   mapped addresses" (il y a 2j) — probablement une variante non
+   couverte par `lib/ssrf-guard.ts`
+7. "Restored quiz submissions bypass configured attempt limits" (il y a
+   3j)
+8. "Concurrent AI reads bypass the paid-call throttle" (23/12) — lié au
+   rate limiting de `data-sources/[id]/ai-read` (DEC-10)
+9. "Employees can replace verified measures without invalidating manager
+   approval" (23/12)
+10. "Organization-less consultants can still modify shared
+    training-catalogue courses" (23/12)
+
+Avant d'aller plus loin : ce que signifie le filtre "Status=Closed" dans
+ta capture n'est pas clair — le check GitHub lui-même parlait de "Open
+findings". Est-ce que ces 11 trouvailles sont déjà closes/résolues côté
+Vercel (donc peut-être déjà pas critiques), ou le filtre était-il
+simplement actif par hasard pendant que tu regardais ? Dans le doute, et
+vu que la première s'est avérée bien réelle et exploitable dans le code
+actuel indépendamment de son statut Vercel, je pars du principe que les
+10 autres méritent la même vérification directe dans le code plutôt que
+de me fier à ce statut.
 
 ## ✅ CLOS — 27 pages de liste sans pagination (construit et déployé le 2026-12-26)
 
