@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { slugify } from "@/lib/utils";
 import { hashPassword, isPasswordStrong } from "@/lib/password";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { createEmailVerificationToken, sendVerificationEmail } from "@/lib/email-verification";
 
 const registerSchema = z.object({
   firstName: z.string().min(1).max(50),
@@ -100,6 +101,9 @@ export async function POST(req: NextRequest) {
 
       return { user, org };
     });
+
+    const verificationToken = createEmailVerificationToken(result.user.id);
+    await sendVerificationEmail(result.user.email, verificationToken, { recipientName: firstName });
 
     return NextResponse.json({ success: true, userId: result.user.id }, { status: 201 });
   } catch (err) {

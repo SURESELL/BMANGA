@@ -4,7 +4,11 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/rbac";
 import { notifyCriticalIncident } from "@/lib/critical-incident-alert";
+import { checkRateLimit } from "@/lib/rate-limit";
 import type { UserRole } from "@/types";
+
+const INCIDENT_CREATE_RATE_LIMIT = 20;
+const INCIDENT_CREATE_RATE_WINDOW_MS = 60 * 60 * 1000;
 
 const createIncidentSchema = z.object({
   title:            z.string().min(3).max(200),
@@ -50,6 +54,15 @@ export async function POST(req: NextRequest) {
 
   const forbidden = requirePermission((session.user as { role?: UserRole }).role, "incidents", "create");
   if (forbidden) return forbidden;
+
+  // Chaque incident grave déclenche un e-mail à tous les ORG_ADMIN de
+  // l'organisation (lib/critical-incident-alert.ts) : sans limite, cette
+  // route permettait d'en créer en rafale pour les bombarder de courriels
+  // (trouvaille Vercel du 2026-12-27).
+  const rl = await checkRateLimit(`incident-create:${orgId}`, INCIDENT_CREATE_RATE_LIMIT, INCIDENT_CREATE_RATE_WINDOW_MS);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: "Trop de déclarations d'incident récentes. Réessayez plus tard." }, { status: 429 });
+  }
 
   const body = await req.json().catch(() => null);
   const parsed = createIncidentSchema.safeParse(body);

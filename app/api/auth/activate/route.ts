@@ -62,6 +62,11 @@ export async function POST(req: NextRequest) {
         mustChangePassword: false,
         failedLoginAttempts: 0,
         lockedUntil: null,
+        // Recevoir et cliquer ce lien, propre à cette adresse, prouve que
+        // son titulaire la contrôle — condition désormais requise pour
+        // recevoir les alertes d'incident critique (voir
+        // lib/critical-incident-alert.ts et lib/email-verification.ts).
+        emailVerified: new Date(),
       },
     }),
     db.activationToken.update({

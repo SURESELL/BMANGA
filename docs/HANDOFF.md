@@ -81,7 +81,7 @@ supplémentaire (autorisation de déploiement autonome déjà donnée).
 Ta capture d'écran du tableau de bord Vercel (filtré Branch=main,
 Environment=Production, **Status=Closed**, Severity=Critical) montre 11
 trouvailles au total. Celle ci-dessus (escalade SITE_MANAGER →
-SUPER_ADMIN), les n°1, n°2 et n°3 ci-dessous sont traitées. Les 7 autres
+SUPER_ADMIN), les n°1, n°2, n°3 et n°4 ci-dessous sont traitées. Les 6 autres
 n'ont pas encore été investiguées une par une :
 
 1. ✅ TRAITÉ (2026-12-27) — "Disabled Google-linked users can repeatedly
@@ -107,12 +107,16 @@ n'ont pas encore été investiguées une par une :
    autorisait sans condition (fail-open) en cas de panne Redis. Replié
    sur le même limiteur en mémoire que lorsque Upstash n'est pas
    configuré du tout — jamais une autorisation inconditionnelle.
-4. "Critical-incident alerts allow email bombing of unverified signup
-   addresses" (il y a 52min) — plausible : `users/invite` active le
-   compte immédiatement (`isActive: true`) avant toute vérification
-   d'email, et `POST /api/incidents` n'a aucun rate limiting. Un compte
-   peut donc inviter une adresse arbitraire comme `ORG_ADMIN` puis
-   créer des incidents graves en rafale pour la bombarder d'emails.
+4. ✅ TRAITÉ (2026-12-27) — "Critical-incident alerts allow email
+   bombing of unverified signup addresses" : confirmé, ni l'inscription
+   libre ni l'invitation ne vérifiaient jamais qu'un ORG_ADMIN contrôle
+   son adresse e-mail avant de pouvoir recevoir les alertes d'incident
+   critique — un attaquant pouvait s'inscrire avec l'adresse de
+   n'importe qui puis créer des incidents en rafale pour la bombarder.
+   Corrigé par un jeton de vérification HMAC auto-porté (aucune
+   migration), envoyé à l'inscription, requis pour recevoir l'alerte
+   par e-mail (pas la notification in-app, inchangée). `POST
+   /api/incidents` limité à 20/heure/organisation en complément.
 5. "In-flight uploads can replace document files after managerial
    approval" (il y a 3h)
 6. "IPv6 literal normalization enables private-network SSRF through

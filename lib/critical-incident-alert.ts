@@ -50,7 +50,7 @@ async function sendCriticalIncidentAlerts(incident: {
 }): Promise<void> {
   const admins = await db.user.findMany({
     where: { organizationId: incident.organizationId, role: "ORG_ADMIN", isActive: true, deletedAt: null },
-    select: { id: true, email: true, name: true, notificationPreferences: true },
+    select: { id: true, email: true, name: true, notificationPreferences: true, emailVerified: true },
   });
   if (admins.length === 0) return;
 
@@ -63,7 +63,17 @@ async function sendCriticalIncidentAlerts(incident: {
 
       const tasks: Promise<unknown>[] = [];
 
-      if (prefs.email.incidents) {
+      // `admin.emailVerified` : sans ce contrôle, créer un incident grave
+      // dans une organisation dont un ORG_ADMIN n'a jamais prouvé
+      // contrôler son adresse (inscription libre avec l'e-mail de
+      // quelqu'un d'autre, invitation jamais ouverte) enverrait quand même
+      // l'alerte à cette adresse — un bombardement d'e-mails "légitimes"
+      // vers une victime n'ayant rien demandé (trouvaille Vercel du
+      // 2026-12-27, voir lib/email-verification.ts). N'affecte que
+      // l'e-mail : la notification in-app, elle, n'est visible que par
+      // quelqu'un déjà connecté à ce compte et ne constitue donc aucun
+      // vecteur de bombardement.
+      if (prefs.email.incidents && admin.emailVerified) {
         tasks.push(
           sendEmail({
             to: admin.email,

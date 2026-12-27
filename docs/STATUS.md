@@ -561,6 +561,44 @@ menés à bien :
   2026-12-27 (aucune migration requise — pas de nouveau champ, aucune
   donnée touchée).
 
+- **Quatrième trouvaille critique du tableau Vercel confirmée : les
+  alertes d'incident critique permettaient de bombarder par e-mail une
+  adresse jamais vérifiée** (2026-12-27) — "Critical-incident alerts
+  allow email bombing of unverified signup addresses". Ni l'inscription
+  libre (`/register`, mot de passe choisi par le déclarant lui-même,
+  aucune preuve qu'il contrôle l'adresse saisie) ni l'invitation
+  (`isActive: true` posé avant toute activation) ne vérifiaient jamais
+  qu'un compte ORG_ADMIN contrôle réellement son adresse e-mail —
+  pourtant suffisant pour recevoir les alertes d'incident critique
+  (`lib/critical-incident-alert.ts`, par défaut activées). **Un
+  attaquant pouvait donc s'inscrire librement avec l'adresse e-mail de
+  n'importe qui comme administrateur de sa propre organisation (ou
+  l'inviter dans une organisation existante), puis déclarer des
+  incidents graves en rafale pour bombarder cette adresse d'e-mails
+  PREUVIA légitimes** — sans que sa victime n'ait jamais rien demandé
+  ni cliqué. Aggravé par l'absence totale de limite de débit sur la
+  création d'incidents. Corrigé par une vérification d'adresse e-mail
+  à preuve cryptographique : jeton HMAC auto-porté (signé avec
+  `NEXTAUTH_SECRET`, aucune nouvelle table ni migration — un réemploi
+  du système `ActivationToken` existant aurait permis de détourner un
+  jeton de vérification en réinitialisation de mot de passe d'un compte
+  autrui), envoyé par e-mail à l'inscription (`lib/email-verification.ts`,
+  nouvelle route `GET /api/auth/verify-email`) ; la même preuve est
+  acquise automatiquement pour un compte invité qui complète son
+  activation (déjà la preuve qu'il a reçu et cliqué un lien propre à son
+  adresse). `lib/critical-incident-alert.ts` ne déclenche plus l'envoi
+  d'e-mail que vers les ORG_ADMIN ayant cette preuve — la notification
+  in-app, elle, reste inchangée pour tous (visible seulement par
+  quelqu'un déjà connecté à ce compte, donc sans risque de
+  bombardement). `POST /api/incidents` limité à 20 déclarations/heure
+  par organisation en défense en profondeur. Nouveaux tests unitaires
+  (génération/vérification du jeton, y compris son expiration à 7
+  jours) et d'intégration (un ORG_ADMIN non vérifié ne reçoit jamais
+  l'e-mail d'alerte mais reçoit bien la notification in-app) ; suite
+  E2E existante (`critical-incident-alert.spec.ts`, `auth.spec.ts`)
+  rejouée sans régression. 834 tests + 33 E2E passent, build propre.
+  **DÉPLOYÉ EN PRODUCTION** le 2026-12-27 (aucune migration requise).
+
 - **Suppression d'un brouillon RGPD sans confirmation** : audit de tous
   les boutons déclenchant un `fetch(..., { method: "DELETE" })` dans
   `app/`. Six des sept trouvés demandent déjà une confirmation (soit
