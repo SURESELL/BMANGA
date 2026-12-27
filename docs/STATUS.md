@@ -529,8 +529,37 @@ menés à bien :
   responsable réel, confirmant que son hash et son secret MFA
   n'apparaissent jamais dans la réponse, et que l'affichage légitime du
   nom continue de fonctionner (faux négatif exclu : le test échoue bien
-  en rejouant l'ancien code). 824 tests + 34 E2E passent, build propre.
+  en rejouant l'ancien code). 824 tests + 33 E2E passent, build propre.
   **DÉPLOYÉ EN PRODUCTION** le 2026-12-27 (aucune migration requise).
+
+- **Troisième trouvaille critique du tableau Vercel confirmée : un
+  compte désactivé/supprimé mais lié à un compte Google pouvait se
+  reconnecter à volonté** (2026-12-27) — "Disabled Google-linked users
+  can repeatedly obtain fresh authorized sessions". Le provider
+  Credentials vérifie `isActive`/`deletedAt` dans `authorize()`, mais le
+  provider Google (adapter Prisma) ne passe jamais par cette fonction :
+  rien ne contrôlait l'état du compte à la connexion OAuth. Le callback
+  `jwt` existant (ajouté le 2026-12-24) revérifie bien le compte contre
+  la base, mais seulement sur les jetons déjà émis, toutes les
+  `SESSION_REVALIDATE_INTERVAL_MS` (5 min) — pas à l'émission initiale.
+  Résultat : **un compte désactivé, tant qu'il contrôle toujours le
+  compte Google lié, pouvait se reconnecter indéfiniment via Google
+  pour obtenir une session fraîche**, chaque nouvelle connexion
+  repoussant la prochaine revérification — correspond exactement au mot
+  "repeatedly" du titre de la trouvaille. Corrigé par un nouveau
+  callback `signIn` qui revérifie `isActive`/`deletedAt` avant
+  d'accepter toute connexion, quel que soit le provider (vérification
+  redondante mais inoffensive pour Credentials, seul garde-fou réel pour
+  Google). Logique extraite dans `lib/account-status.ts`
+  (`isUserAllowedToSignIn`) plutôt que directement dans `lib/auth.ts`,
+  qui importe `next-auth` et casse donc Vitest hors runtime Next — pour
+  rester testable en isolation. Nouveau test d'intégration couvrant
+  compte actif / désactivé / supprimé / inexistant ; suite E2E
+  d'authentification existante (`auth.spec.ts`) rejouée pour confirmer
+  qu'aucune régression n'affecte la connexion par mot de passe. 828
+  tests + 33 E2E passent, build propre. **DÉPLOYÉ EN PRODUCTION** le
+  2026-12-27 (aucune migration requise — pas de nouveau champ, aucune
+  donnée touchée).
 
 - **Suppression d'un brouillon RGPD sans confirmation** : audit de tous
   les boutons déclenchant un `fetch(..., { method: "DELETE" })` dans

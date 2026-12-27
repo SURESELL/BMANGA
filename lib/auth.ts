@@ -4,6 +4,7 @@ import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { isUserAllowedToSignIn } from "@/lib/account-status";
 import { verifyPassword } from "@/lib/password";
 import { checkRateLimit, resetRateLimit } from "@/lib/rate-limit";
 import { authConfig } from "@/lib/auth.config";
@@ -191,6 +192,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   // revérification périodique ci-dessous sans jamais risquer de charger
   // Prisma dans le middleware Edge (qui garde la version simple partagée).
   callbacks: {
+    async signIn({ user }) {
+      if (!user.id) return true;
+      return isUserAllowedToSignIn(user.id);
+    },
     async jwt({ token, user }) {
       if (user) {
         token.role = (user as { role?: string }).role;

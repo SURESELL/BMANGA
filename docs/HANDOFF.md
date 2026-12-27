@@ -81,11 +81,18 @@ supplémentaire (autorisation de déploiement autonome déjà donnée).
 Ta capture d'écran du tableau de bord Vercel (filtré Branch=main,
 Environment=Production, **Status=Closed**, Severity=Critical) montre 11
 trouvailles au total. Celle ci-dessus (escalade SITE_MANAGER →
-SUPER_ADMIN), la n°2 et la n°3 ci-dessous sont traitées. Les 8 autres
+SUPER_ADMIN), les n°1, n°2 et n°3 ci-dessous sont traitées. Les 7 autres
 n'ont pas encore été investiguées une par une :
 
-1. "Disabled Google-linked users can repeatedly obtain fresh authorized
-   sessions" (il y a 2j)
+1. ✅ TRAITÉ (2026-12-27) — "Disabled Google-linked users can repeatedly
+   obtain fresh authorized sessions" : confirmé, le provider Google
+   (adapter Prisma) ne passe jamais par `authorize()`, seul endroit où
+   `isActive`/`deletedAt` étaient vérifiés — un compte désactivé mais
+   toujours lié à un compte Google pouvait se reconnecter à volonté et
+   obtenir une session fraîche à chaque fois, repoussant indéfiniment
+   la revérification périodique du jeton. Corrigé par un callback
+   `signIn` qui revérifie l'état du compte avant toute connexion, quel
+   que soit le provider.
 2. ✅ TRAITÉ (2026-12-27) — "Automatic risk attachment exposes action
    owners' password hashes and MFA secrets" : confirmé et reproduit,
    `GET /api/duerp/[id]` renvoyait le hash de mot de passe et le secret
