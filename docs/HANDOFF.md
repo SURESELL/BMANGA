@@ -76,13 +76,12 @@ PRODUCTION** le 2026-12-27 — aucune migration requise, sévérité
 justifiant le déploiement immédiat sans attendre de validation
 supplémentaire (autorisation de déploiement autonome déjà donnée).
 
-## 🔵 À DÉCIDER — Les 10 autres trouvailles du tableau Vercel "Vulnerabilities" restent à traiter une par une
+## ✅ Les 11 trouvailles du tableau Vercel "Vulnerabilities" sont toutes traitées
 
 Ta capture d'écran du tableau de bord Vercel (filtré Branch=main,
 Environment=Production, **Status=Closed**, Severity=Critical) montre 11
 trouvailles au total. Celle ci-dessus (escalade SITE_MANAGER →
-SUPER_ADMIN), les n°1 à n°9 ci-dessous sont traitées. Le dernier (n°10)
-n'a pas encore été investigué :
+SUPER_ADMIN), les 10 trouvailles n°1 à n°10 ci-dessous sont traitées :
 
 1. ✅ TRAITÉ (2026-12-27) — "Disabled Google-linked users can repeatedly
    obtain fresh authorized sessions" : confirmé, le provider Google
@@ -154,8 +153,23 @@ n'a pas encore été investigué :
    description d'une mesure déjà validée sans invalider la
    validation. Corrigé en invalidant `efficacyVerified` dès que la
    description change sur une mesure déjà vérifiée.
-10. "Organization-less consultants can still modify shared
-    training-catalogue courses" (23/12)
+10. ✅ TRAITÉ (2026-12-27) — "Organization-less consultants can still
+    modify shared training-catalogue courses" : confirmé. Le catalogue
+    partagé (`isPublic: true`) se crée avec `organizationId: null` ; un
+    compte sans organisation (CONSULTANT, SUPER_ADMIN — même valeur
+    `null` que ces cours) passe le contrôle RBAC générique de
+    `training.update`/`delete` (hiérarchie de rôles, aucune notion de
+    "propriétaire du catalogue partagé"), et le filtre
+    `{ organizationId: orgId }` avec `orgId === null` matchait alors
+    n'importe quel cours lui-même sans organisation — PATCH/DELETE
+    pouvait donc modifier ou archiver le catalogue partagé sans
+    autorisation réelle dessus. Corrigé par un rejet explicite
+    (`400 Aucune organisation`) de tout compte sans organisation sur
+    PATCH/DELETE `/api/training/[id]`, la liste "de mon organisation"
+    `GET /api/training`, et l'inscription `POST
+    /api/training/[id]/enroll` (même défaut sur la branche `OR`
+    applicable au GET détail et à l'inscription) — la consultation du
+    catalogue public reste accessible sans organisation.
 
 Avant d'aller plus loin : ce que signifie le filtre "Status=Closed" dans
 ta capture n'est pas clair — le check GitHub lui-même parlait de "Open

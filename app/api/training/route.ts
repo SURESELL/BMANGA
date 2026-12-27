@@ -30,6 +30,13 @@ export async function GET(req: NextRequest) {
   const status = searchParams.get("status");
   const isPublic = searchParams.get("public") === "true";
 
+  // `organizationId: undefined` serait éliminé par Prisma (clé à `undefined`
+  // = absente du filtre) : un compte sans organisation (consultant, super
+  // admin) demandant le catalogue "de mon organisation" recevrait alors les
+  // cours de TOUTES les organisations, pas seulement les publics — même
+  // trouvaille Vercel que PATCH/DELETE /api/training/[id] (2026-12-27).
+  if (!isPublic && !orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
+
   const courses = await db.trainingCourse.findMany({
     where: {
       ...(isPublic ? { isPublic: true } : { organizationId: orgId }),

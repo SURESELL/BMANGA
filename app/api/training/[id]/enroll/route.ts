@@ -13,8 +13,12 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   // Sans ce filtre, n'importe quel compte authentifié pouvait s'inscrire à
   // la formation CONFIDENTIELLE d'une autre organisation en connaissant son
   // identifiant (aucun contrôle d'organisation ni de catalogue public).
-  // Même convention que GET /api/training/[id].
-  const course = await db.trainingCourse.findFirst({ where: { id: courseId, OR: [{ organizationId: orgId }, { isPublic: true }] } });
+  // Même convention que GET /api/training/[id] — y compris son garde-fou
+  // contre `organizationId: undefined` (compte sans organisation), qui
+  // réduirait sinon la branche OR à `{}` et la rendrait toujours vraie.
+  const course = await db.trainingCourse.findFirst({
+    where: orgId ? { id: courseId, OR: [{ organizationId: orgId }, { isPublic: true }] } : { id: courseId, isPublic: true },
+  });
   if (!course) return NextResponse.json({ error: "Formation introuvable" }, { status: 404 });
 
   const existing = await db.trainingEnrollment.findUnique({

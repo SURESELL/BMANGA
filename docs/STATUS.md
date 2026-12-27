@@ -752,6 +752,38 @@ menés à bien :
   régression. 845 tests + 35 E2E passent, build propre. **DÉPLOYÉ EN
   PRODUCTION** le 2026-12-27 (aucune migration requise).
 
+- **Dixième et dernière trouvaille critique du tableau Vercel confirmée :
+  un consultant ou super admin sans organisation pouvait modifier le
+  catalogue de formation partagé** (2026-12-27) — "Organization-less
+  consultants can still modify shared training-catalogue courses". Le
+  catalogue partagé (`isPublic: true`) se crée avec
+  `organizationId: null`. Un compte sans organisation a aussi
+  `organizationId: null` en session — pas `undefined` — donc
+  `db.trainingCourse.findFirst({ where: { id, organizationId: orgId } })`
+  matchait précisément, par coïncidence d'égalité, les cours du
+  catalogue partagé (les seuls à avoir aussi `organizationId: null`).
+  Un rôle CONSULTANT passe le contrôle RBAC générique de
+  `training.update` (hiérarchie de rôles : CONSULTANT est "au-dessus"
+  de TRAINER) sans avoir la moindre autorisation réelle sur le
+  catalogue partagé ; un SUPER_ADMIN passe de même celui de
+  `training.delete`. **Corrigé en rejetant explicitement (400) tout
+  compte sans organisation sur `PATCH`/`DELETE
+  /api/training/[id]`, la liste "de mon organisation" `GET
+  /api/training`, et l'inscription `POST
+  /api/training/[id]/enroll`** — la consultation du catalogue public
+  (`GET /api/training/[id]`, liste `?public=true`) reste accessible
+  sans organisation, elle n'était pas en cause. Nouveaux tests
+  d'intégration couvrant les quatre routes avec un compte CONSULTANT et
+  un compte SUPER_ADMIN, tous deux sans organisation ; confirmés par la
+  discipline habituelle (les trois garde-fous retirés temporairement :
+  PATCH, DELETE et la liste réussissent bien avec 200 au lieu du 400
+  attendu) ; suite d'intégration existante
+  (`training-enroll-cross-org.test.ts` et consorts) rejouée sans
+  régression. 849 tests passent, build propre. **DÉPLOYÉ EN
+  PRODUCTION** le 2026-12-27 (aucune migration requise) — les 11
+  trouvailles critiques du tableau Vercel sont désormais toutes
+  traitées.
+
 - **Suppression d'un brouillon RGPD sans confirmation** : audit de tous
   les boutons déclenchant un `fetch(..., { method: "DELETE" })` dans
   `app/`. Six des sept trouvés demandent déjà une confirmation (soit

@@ -26,9 +26,13 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
   const { id } = await params;
   const orgId = (session.user as { organizationId?: string }).organizationId;
-
+  // `organizationId: undefined` dans la branche OR serait éliminé par Prisma
+  // (clé à `undefined` = absente du filtre), réduisant cette branche à `{}` —
+  // qui matche n'importe quel cours, rendant le OR toujours vrai pour un
+  // compte sans organisation (consultant, super admin) : même défaut que
+  // PATCH/DELETE ci-dessous, même trouvaille Vercel.
   const course = await db.trainingCourse.findFirst({
-    where: { id, OR: [{ organizationId: orgId }, { isPublic: true }] },
+    where: orgId ? { id, OR: [{ organizationId: orgId }, { isPublic: true }] } : { id, isPublic: true },
     include: {
       modules: {
         orderBy: { order: "asc" },
@@ -49,6 +53,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const { id } = await params;
   const orgId = (session.user as { organizationId?: string }).organizationId;
+  // Prisma ignore un filtre `organizationId: undefined` : sans ce
+  // garde-fou, un compte sans organisation (consultant, super admin)
+  // atteindrait n'importe quel cours de n'importe quelle organisation —
+  // trouvaille Vercel "Organization-less consultants can still modify
+  // shared training-catalogue courses" (2026-12-27).
+  if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
 
   const forbidden = requirePermission((session.user as { role?: UserRole }).role, "training", "update");
   if (forbidden) return forbidden;
@@ -70,6 +80,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
 
   const { id } = await params;
   const orgId = (session.user as { organizationId?: string }).organizationId;
+  if (!orgId) return NextResponse.json({ error: "Aucune organisation" }, { status: 400 });
 
   const forbidden = requirePermission((session.user as { role?: UserRole }).role, "training", "delete");
   if (forbidden) return forbidden;
