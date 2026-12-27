@@ -65,10 +65,11 @@ Conforme à la cible « Next.js + Prisma + Zod + PostgreSQL » de `PRODUCT_SPEC.
 |---|---|---|---|
 | 1 | Authentification par mot de passe totalement contournable | Critique | Corrigé Phase 0 |
 | 2 | RBAC déclaré mais non appliqué serveur | Élevé | Corrigé partiellement Phase 0 (helper appliqué aux routes retouchées ; couverture totale = travail restant) |
-| 3 | Pas de rate limiting / verrouillage sur le login | Élevé | Corrigé Phase 0, puis store partagé Upstash Redis ajouté (2026-12-26) — repli en mémoire conservé si `UPSTASH_REDIS_REST_URL`/`TOKEN` absentes (dev/tests uniquement) |
+| 3 | Pas de rate limiting / verrouillage sur le login | Élevé | Corrigé Phase 0, puis store partagé Upstash Redis ajouté (2026-12-26) — repli en mémoire conservé si `UPSTASH_REDIS_REST_URL`/`TOKEN` absentes (dev/tests uniquement), et en cas de panne Redis en production (corrigé 2026-12-27, voir risque n°7 : une panne autorisait auparavant sans condition) |
 | 4 | Secrets potentiellement absents de `.gitignore` pour nouveaux fichiers d'env | Faible | `.env` déjà ignoré ; vérifié |
 | 5 | Table `Account` détournée pour mot de passe | Moyen | Corrigé Phase 0 (nouveau champ `User.passwordHash`) |
 | 6 | `PATCH /api/epi/[id]` et `PATCH /api/haccp/[id]` : liste noire (`omitProtectedFields`) au lieu d'un schéma Zod, permettant une écriture Prisma imbriquée via un nom de relation (`organization`) non filtré — escalade SITE_MANAGER → SUPER_ADMIN | Critique | Corrigé et déployé le 2026-12-27 (schémas Zod stricts, `omitProtectedFields` retiré) |
+| 7 | `checkRateLimit` (Upstash) autorisait sans condition toute requête en cas de panne Redis — une panne, même transitoire, supprimait la limite sur `forgot-password`/`register`/`activate` | Élevé | Corrigé et déployé le 2026-12-27 (repli sur le limiteur en mémoire plutôt qu'autorisation inconditionnelle) |
 
 ## 7. Éléments à conserver tels quels
 

@@ -81,20 +81,18 @@ supplémentaire (autorisation de déploiement autonome déjà donnée).
 Ta capture d'écran du tableau de bord Vercel (filtré Branch=main,
 Environment=Production, **Status=Closed**, Severity=Critical) montre 11
 trouvailles au total. Celle ci-dessus (escalade SITE_MANAGER →
-SUPER_ADMIN) est traitée. Les 10 autres n'ont pas encore été
-investiguées une par une :
+SUPER_ADMIN) et la n°3 ci-dessous (panne Redis) sont traitées. Les 9
+autres n'ont pas encore été investiguées une par une :
 
 1. "Disabled Google-linked users can repeatedly obtain fresh authorized
    sessions" (il y a 2j)
 2. "Automatic risk attachment exposes action owners' password hashes and
    MFA secrets" (18/12)
-3. "Redis failures permit unthrottled password-reset email floods" (il y
-   a 20min) — plausible : le rate-limiter Upstash construit cette nuit
-   est conçu pour **autoriser la requête** (fail-open) si Redis est
-   indisponible, exactement le scénario décrit. À reconsidérer : repli
-   fermé (ou sur l'ancien limiteur en mémoire comme filet de secours) au
-   moins pour les routes pré-authentification qui envoient un email
-   (`forgot-password`, `register`, `activate`).
+3. ✅ TRAITÉ (2026-12-27) — "Redis failures permit unthrottled
+   password-reset email floods" : confirmé, le rate-limiter Upstash
+   autorisait sans condition (fail-open) en cas de panne Redis. Replié
+   sur le même limiteur en mémoire que lorsque Upstash n'est pas
+   configuré du tout — jamais une autorisation inconditionnelle.
 4. "Critical-incident alerts allow email bombing of unverified signup
    addresses" (il y a 52min) — plausible : `users/invite` active le
    compte immédiatement (`isActive: true`) avant toute vérification

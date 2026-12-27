@@ -72,12 +72,16 @@ export async function checkRateLimit(
   try {
     return await checkRateLimitRedis(key, limit, windowMs);
   } catch (error) {
-    // Panne/latence Redis : on choisit la disponibilité plutôt que de
-    // bloquer tous les logins, comme pour l'isolation des notifications
-    // (lib/critical-incident-alert.ts) — une erreur d'infra ne doit jamais
-    // devenir un refus de service pour l'utilisateur.
-    console.error("[rate-limit] Upstash indisponible, requête autorisée par défaut :", error);
-    return { allowed: true, retryAfterMs: 0 };
+    // Panne/latence Redis : autoriser sans condition (comme pour l'isolation
+    // des notifications, lib/critical-incident-alert.ts) transformerait
+    // toute panne, même transitoire, en absence totale de limite — exactement
+    // le trou qu'Upstash a été ajouté pour combler (signalé par le scanner
+    // Vercel : "Redis failures permit unthrottled password-reset email
+    // floods"). On replie donc sur le même limiteur en mémoire que lorsque
+    // Upstash n'est pas configuré : affaibli sous multi-instance, mais
+    // jamais totalement absent.
+    console.error("[rate-limit] Upstash indisponible, repli sur le limiteur en mémoire :", error);
+    return checkRateLimitMemory(key, limit, windowMs);
   }
 }
 

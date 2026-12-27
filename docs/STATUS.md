@@ -483,6 +483,23 @@ menés à bien :
   requise, autorisation de déploiement autonome déjà donnée vu la
   sévérité).
 
+- **Suite directe de l'audit du tableau Vercel : le rate-limiter Upstash
+  (construit la veille) choisissait l'autorisation inconditionnelle en
+  cas de panne Redis** (2026-12-27) — exactement la trouvaille n°4 du
+  scanner ("Redis failures permit unthrottled password-reset email
+  floods"). Une panne, même transitoire, supprimait donc totalement la
+  limite sur les routes pré-authentification qui envoient un email
+  (`forgot-password`, `register`, `activate`) : un attaquant pouvait soit
+  profiter d'un vrai incident Upstash, soit simplement attendre une
+  erreur réseau transitoire, pour envoyer un nombre illimité d'e-mails à
+  une adresse arbitraire. Corrigé en repliant sur le même limiteur en
+  mémoire que lorsque Upstash n'est pas configuré du tout (affaibli sous
+  multi-instance, mais jamais totalement absent) plutôt que d'autoriser
+  sans condition. Nouveau test unitaire simulant une panne Redis
+  (mock du module `@upstash/redis`) et vérifiant que la limite reste
+  appliquée. 824 tests + 33 E2E passent, build propre. **DÉPLOYÉ EN
+  PRODUCTION** le 2026-12-27 (aucune migration requise).
+
 - **Suppression d'un brouillon RGPD sans confirmation** : audit de tous
   les boutons déclenchant un `fetch(..., { method: "DELETE" })` dans
   `app/`. Six des sept trouvés demandent déjà une confirmation (soit
