@@ -137,8 +137,13 @@ export default async function RiskDetailPage({ params }: PageProps) {
         <Link href="/risks" className="text-sm text-[#145B8C] hover:underline">
           ← Retour aux risques
         </Link>
-        <h1 className="mt-2 text-3xl font-bold text-[#145B8C]">
+        <h1 className="mt-2 text-3xl font-bold text-[#145B8C] flex items-center gap-3 flex-wrap">
           {risk.hazardDescription ?? "Risque sans description"}
+          {risk.origin === "SECTOR_TEMPLATE" && (
+            <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-700 border border-indigo-200">
+              Suggestion automatique — à adapter à votre situation réelle
+            </span>
+          )}
         </h1>
         <p className="text-gray-500 text-sm mt-1">
           {risk.workUnit?.name}

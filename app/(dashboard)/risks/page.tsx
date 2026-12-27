@@ -5,6 +5,8 @@ import Link from "next/link"
 import { getRiskLevel } from "@/lib/utils"
 import { parsePage, paginationArgs, totalPages as computeTotalPages } from "@/lib/pagination"
 import { Pagination } from "@/components/ui/pagination"
+import { findSectorTemplate } from "@/lib/duerp/sector-templates"
+import { GenerateSectorRisksButton } from "@/components/risk-measures/GenerateSectorRisksButton"
 import type { RiskLevel } from "@/types"
 
 export default async function RisksPage({
@@ -26,7 +28,7 @@ export default async function RisksPage({
     ...(riskLevelFilter ? { riskLevel: riskLevelFilter } : {}),
   }
 
-  const [risks, totalCount] = await Promise.all([
+  const [risks, totalCount, organization] = await Promise.all([
     db.risk.findMany({
       where,
       include: {
@@ -38,8 +40,14 @@ export default async function RisksPage({
       ...paginationArgs(page),
     }),
     db.risk.count({ where }),
+    db.organization.findUnique({ where: { id: orgId }, select: { sector: true } }),
   ])
   const pageCount = computeTotalPages(totalCount)
+
+  const sectorTemplate = findSectorTemplate(organization?.sector)
+  const alreadyGenerated = sectorTemplate
+    ? await db.risk.findFirst({ where: { organizationId: orgId, templateKey: sectorTemplate.key }, select: { id: true } })
+    : null
 
   const RISK_LEVELS: RiskLevel[] = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "NEGLIGIBLE"]
 
@@ -51,6 +59,9 @@ export default async function RisksPage({
           <p className="text-gray-500 text-sm mt-1">{totalCount} risque(s) identifié(s)</p>
         </div>
         <div className="flex items-center gap-3">
+          {sectorTemplate && !alreadyGenerated && (
+            <GenerateSectorRisksButton sectorLabel={sectorTemplate.sectorLabel} />
+          )}
           <Link
             href="/risks/measures"
             className="border border-[#145B8C] text-[#145B8C] px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors"
@@ -117,7 +128,14 @@ export default async function RisksPage({
                 <tr key={risk.id} className="hover:bg-gray-50 transition-colors">
                   <td className="px-6 py-4 text-sm font-medium text-[#0B1F33]">{risk.workUnit?.name ?? "—"}</td>
                   <td className="px-6 py-4 text-sm text-gray-600">{risk.hazard?.family ?? "—"}</td>
-                  <td className="px-6 py-4 text-sm text-gray-600 max-w-xs truncate">{risk.hazardDescription}</td>
+                  <td className="px-6 py-4 text-sm text-gray-600 max-w-xs truncate">
+                    {risk.hazardDescription}
+                    {risk.origin === "SECTOR_TEMPLATE" && (
+                      <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-indigo-100 text-indigo-700 border border-indigo-200 align-middle">
+                        Suggestion
+                      </span>
+                    )}
+                  </td>
                   <td className="px-6 py-4 text-sm font-semibold text-gray-700">{risk.grossRisk}</td>
                   <td className="px-6 py-4">
                     <RiskLevelBadge level={level} />

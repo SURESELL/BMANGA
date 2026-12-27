@@ -1,5 +1,46 @@
 # HANDOFF.md — reprise de session
 
+## ⚠️ ACTION REQUISE À TON RETOUR — Génération de brouillons DUERP par secteur (P1, en cours)
+
+Chantier demandé par toi (tranche P1 du plan "client → propositions → revue
+→ action → PDF") : un bouton "Générer les risques standards de mon secteur"
+sur `/risks`, qui crée des risques + mesures de prévention pré-remplis selon
+le secteur de l'organisation (16 secteurs privés couverts dont "Bureaux /
+Tertiaire" et "Atelier automobile / Garage", nouvellement ajoutés au menu
+déroulant). Contenu de niveau expert construit à partir de la classification
+INRS déjà seedée (`Hazard`) — voir `lib/duerp/sector-templates.ts`. Chaque
+risque généré est clairement signalé "Suggestion automatique — à adapter à
+votre situation réelle" (badge liste + fiche détail) et suit ensuite
+exactement le même cycle de vie qu'un risque saisi à la main (modifiable,
+validable) : aucune nouvelle porte de blocage.
+
+**Migration Neon requise avant déploiement en production** (purement
+additive — nouvelle colonne avec valeur par défaut, nouvel index, nouvelle
+ligne de référence ; aucune donnée existante modifiée) :
+
+```sql
+-- 1. Traçabilité d'origine sur les risques (Risk.origin / Risk.templateKey)
+CREATE TYPE "RiskOrigin" AS ENUM ('HUMAN', 'SECTOR_TEMPLATE');
+
+ALTER TABLE "risks" ADD COLUMN     "origin" "RiskOrigin" NOT NULL DEFAULT 'HUMAN',
+ADD COLUMN     "templateKey" TEXT;
+
+CREATE INDEX "risks_organizationId_templateKey_idx" ON "risks"("organizationId", "templateKey");
+
+-- 2. Nouvelle catégorie de danger de référence (ambiances thermiques),
+--    nécessaire pour plusieurs secteurs (agriculture, BTP, agroalimentaire,
+--    hôtellerie-restauration). Idempotent, sans effet si déjà présent.
+INSERT INTO "hazards" ("id", "code", "family", "name", "category")
+VALUES (gen_random_uuid()::text, 'AMBIANCE_THERMIQUE', 'PHYSIQUE',
+        'Ambiances thermiques (froid, chaleur, travail extérieur)', 'PHYSIQUE')
+ON CONFLICT ("code") DO NOTHING;
+```
+
+Une fois exécuté, dis-le-moi et je fusionnerai ce chantier vers `main`/
+production (actuellement uniquement sur la branche de développement). Le
+contenu précis (16 secteurs, ~5-8 risques chacun) est dans
+`lib/duerp/sector-templates.ts` si tu veux le relire avant déploiement.
+
 ## ✅ CLOS — Rate limiting anti-bruteforce sur Upstash Redis (déployé le 2026-12-26)
 
 Compte Upstash créé, variables `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN`

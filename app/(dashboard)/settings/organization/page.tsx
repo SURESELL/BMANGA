@@ -4,7 +4,8 @@ import { useState, useEffect } from "react";
 import { ArrowLeft, Building2, Save } from "lucide-react";
 
 const SECTORS = [
-  "Agriculture", "Agroalimentaire", "Bâtiment / BTP", "Chimie / Pétrochimie",
+  "Agriculture", "Agroalimentaire", "Atelier automobile / Garage",
+  "Bâtiment / BTP", "Bureaux / Tertiaire", "Chimie / Pétrochimie",
   "Commerce", "Énergie", "Formation professionnelle", "Hôtellerie / Restauration",
   "Industrie manufacturière", "Logistique / Transport", "Numérique / IT",
   "Santé / Médico-social", "Services aux entreprises", "Autre",

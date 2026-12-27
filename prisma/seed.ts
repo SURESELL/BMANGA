@@ -41,6 +41,7 @@ async function main() {
     { code: "ROUTIER", family: "TRANSPORT", name: "Risque routier", category: "PHYSIQUE" },
     { code: "ATEX", family: "CHIMIQUE", name: "Atmosphères explosives (ATEX)", category: "CHIMIQUE" },
     { code: "RAYONNEMENTS", family: "PHYSIQUE", name: "Rayonnements ionisants/non ionisants", category: "PHYSIQUE" },
+    { code: "AMBIANCE_THERMIQUE", family: "PHYSIQUE", name: "Ambiances thermiques (froid, chaleur, travail extérieur)", category: "PHYSIQUE" },
   ];
 
   for (const h of hazards) {

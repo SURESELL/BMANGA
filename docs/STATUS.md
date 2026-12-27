@@ -1,6 +1,25 @@
 # STATUS.md — PREUVIA DUERP
 
-Dernière mise à jour : 2026-12-25 (suite de l'audit de sécurité nocturne
+Dernière mise à jour : 2026-12-27 — P1 "génération de brouillons DUERP par
+secteur" : nouveau catalogue de risques/mesures standards de niveau expert
+pour 16 secteurs privés (classification INRS, voir
+`lib/duerp/sector-templates.ts`), nouvelle route
+`POST /api/risks/generate-from-sector` (idempotente, RBAC, cloisonnée par
+organisation), bouton "Générer les risques standards de mon secteur" sur
+`/risks` avec badge "Suggestion automatique" sur les risques générés
+(liste + fiche détail). Deux nouvelles entrées au menu déroulant du secteur
+("Bureaux / Tertiaire", "Atelier automobile / Garage") et un 16e danger de
+référence seedé ("Ambiances thermiques"). 12 nouveaux tests (unitaire +
+intégration + E2E) ; 861 tests unitaires/intégration et 35 tests E2E
+passent (1 échec en pleine suite — `mfa.spec.ts` — confirmé non lié à ce
+changement et reproductiblement vert en isolation, contention de la suite
+complète). **Construit sur la branche de développement uniquement, pas
+encore déployé en production** : nécessite la migration Neon décrite dans
+`docs/HANDOFF.md` (§ "ACTION REQUISE") — colonnes `Risk.origin`/
+`Risk.templateKey` et le danger de référence `AMBIANCE_THERMIQUE`. Fusion
+vers `main` dès que Bertrand confirme l'avoir exécutée.
+
+Avant ça (2026-12-25, suite de l'audit de sécurité nocturne
 du 2026-12-24, pendant une nouvelle absence de Bertrand : 4 correctifs
 supplémentaires trouvés, testés et déployés — voir les 4 dernières
 entrées de la section "Audit de sécurité nocturne" juste en dessous ;
