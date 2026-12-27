@@ -687,6 +687,37 @@ menés à bien :
   846 tests + 34 E2E passent, build propre. **DÉPLOYÉ EN PRODUCTION**
   le 2026-12-27 (aucune migration requise).
 
+- **Huitième trouvaille critique du tableau Vercel confirmée : des
+  lectures IA concurrentes sur la même source contournaient le
+  throttle anti-abus** (2026-12-27) — "Concurrent AI reads bypass the
+  paid-call throttle". `POST /api/data-sources/[id]/ai-read`
+  déclenche un vrai appel payant à l'API Anthropic ; le garde-fou
+  anti-double-clic (10 secondes entre deux lectures de la même source)
+  lisait le dernier `AuditLog` de lecture **avant** cet appel, mais ne
+  l'écrivait qu'**après** — un simple décalage check-puis-écriture (le
+  même défaut déjà corrigé deux fois cette nuit sur les dépôts de
+  fichiers, voir plus haut). **Deux requêtes concurrentes sur la même
+  source lisaient donc toutes les deux la même dernière lecture (déjà
+  périmée ou absente) et passaient toutes les deux ce contrôle,
+  déclenchant chacune un appel payant réel** — la limite globale par
+  organisation (60/heure, agrégée via Redis) restait intacte, mais le
+  frein par source, lui, ne protégeait plus rien sous concurrence.
+  Corrigé en remplaçant la lecture d'`AuditLog` par un compteur Redis
+  dédié par source (même store que la limite d'organisation), qui
+  s'incrémente atomiquement **au moment du contrôle**, avant tout
+  appel lent — la première requête concurrente réserve le jeton,
+  toutes les suivantes sont immédiatement refusées. `isAiReadThrottled`
+  (`lib/data-knowledge.ts`), devenue inutile, et ses 3 tests associés
+  ont été supprimés avec elle. Nouveau test E2E créant une source sans
+  fichier ni lien (échec déterministe après le throttle, sans dépendre
+  d'une clé Anthropic configurée) et envoyant deux requêtes de lecture
+  IA strictement simultanées : exactement une passe (400, pas de
+  contenu à lire), l'autre est refusée par le throttle (429) ;
+  confirmé par la discipline habituelle (ancien code réintroduit
+  temporairement : les deux requêtes obtiennent bien 400/400, aucune
+  n'est bloquée). 843 tests + 35 E2E passent, build propre.
+  **DÉPLOYÉ EN PRODUCTION** le 2026-12-27 (aucune migration requise).
+
 - **Suppression d'un brouillon RGPD sans confirmation** : audit de tous
   les boutons déclenchant un `fetch(..., { method: "DELETE" })` dans
   `app/`. Six des sept trouvés demandent déjà une confirmation (soit

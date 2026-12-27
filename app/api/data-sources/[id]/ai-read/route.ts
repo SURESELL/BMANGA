@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/rbac";
 import type { UserRole } from "@/types";
-import { dataAiReadingDisabledResponse, dataParcoursDisabledResponse, isAiReadThrottled, isDataAiReadingEnabled, isDataParcoursEnabled } from "@/lib/data-knowledge";
+import { dataAiReadingDisabledResponse, dataParcoursDisabledResponse, isDataAiReadingEnabled, isDataParcoursEnabled } from "@/lib/data-knowledge";
 import { downloadImageBytes } from "@/lib/blob-storage";
 import { safeFetchUrl } from "@/lib/ssrf-guard";
 import { readSourceContent } from "@/lib/ai-document-reader";
@@ -22,6 +22,21 @@ import { checkRateLimit } from "@/lib/rate-limit";
 // client pendant qu'un autre se fait éventuellement abuser.
 const AI_READ_ORG_RATE_LIMIT_MAX = 60;
 const AI_READ_ORG_RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
+
+// Un double-clic ou un rafraîchissement accidentel ne doit pas déclencher
+// deux lectures coup sur coup sur la même source (DEC-10, maîtrise des
+// coûts). L'ancienne implémentation lisait le dernier AuditLog de lecture
+// AVANT l'appel IA, mais n'écrivait le nouveau qu'APRÈS cet appel (lent) —
+// plusieurs requêtes concurrentes sur la même source lisaient donc toutes
+// la même dernière lecture (déjà périmée ou absente) et passaient toutes
+// ce contrôle, déclenchant chacune un appel payant réel — trouvaille Vercel
+// "Concurrent AI reads bypass the paid-call throttle" (2026-12-27). Un
+// compteur Redis (même store que la limite par organisation ci-dessus)
+// s'incrémente atomiquement AU MOMENT du contrôle, avant tout appel lent :
+// la première requête concurrente réserve le jeton, toutes les suivantes
+// sont immédiatement refusées, sans dépendre de l'écriture d'un AuditLog.
+const AI_READ_SOURCE_THROTTLE_MAX = 1;
+const AI_READ_SOURCE_THROTTLE_WINDOW_MS = 10_000;
 
 /**
  * Lecture IA d'une source (DEC-10) : produit un DataExtract + des
@@ -59,12 +74,8 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     return NextResponse.json({ error: "Cette source est encore en quarantaine : la quarantaine doit être levée avant toute lecture." }, { status: 409 });
   }
 
-  const recentRead = await db.auditLog.findFirst({
-    where: { organizationId: orgId, resource: "DataSource", resourceId: source.id, action: "AI_READ_DATA_SOURCE" },
-    orderBy: { createdAt: "desc" },
-    select: { createdAt: true },
-  });
-  if (isAiReadThrottled(recentRead?.createdAt ?? null)) {
+  const sourceRateLimit = await checkRateLimit(`ai-read:source:${source.id}`, AI_READ_SOURCE_THROTTLE_MAX, AI_READ_SOURCE_THROTTLE_WINDOW_MS);
+  if (!sourceRateLimit.allowed) {
     return NextResponse.json({ error: "Une lecture IA vient déjà d'être lancée sur cette source : patientez quelques secondes avant de réessayer." }, { status: 429 });
   }
 

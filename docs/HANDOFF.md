@@ -81,7 +81,7 @@ supplémentaire (autorisation de déploiement autonome déjà donnée).
 Ta capture d'écran du tableau de bord Vercel (filtré Branch=main,
 Environment=Production, **Status=Closed**, Severity=Critical) montre 11
 trouvailles au total. Celle ci-dessus (escalade SITE_MANAGER →
-SUPER_ADMIN), les n°1 à n°7 ci-dessous sont traitées. Les 3 autres
+SUPER_ADMIN), les n°1 à n°8 ci-dessous sont traitées. Les 2 autres
 n'ont pas encore été investiguées une par une :
 
 1. ✅ TRAITÉ (2026-12-27) — "Disabled Google-linked users can repeatedly
@@ -140,8 +140,12 @@ n'ont pas encore été investiguées une par une :
    tentatives n'était jamais appliquée. Corrigé en comptant les
    tentatives de l'utilisateur et en refusant (403) toute soumission
    une fois la limite configurée atteinte.
-8. "Concurrent AI reads bypass the paid-call throttle" (23/12) — lié au
-   rate limiting de `data-sources/[id]/ai-read` (DEC-10)
+8. ✅ TRAITÉ (2026-12-27) — "Concurrent AI reads bypass the paid-call
+   throttle" : confirmé, le frein anti-double-clic par source lisait
+   le dernier AuditLog avant l'appel IA payant mais ne l'écrivait
+   qu'après — deux requêtes concurrentes sur la même source
+   passaient toutes les deux. Corrigé par un compteur Redis par
+   source, incrémenté atomiquement au moment du contrôle.
 9. "Employees can replace verified measures without invalidating manager
    approval" (23/12)
 10. "Organization-less consultants can still modify shared
