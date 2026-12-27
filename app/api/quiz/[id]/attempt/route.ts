@@ -49,6 +49,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "Quiz introuvable" }, { status: 404 });
   }
 
+  // `maxAttempts` n'était jamais vérifié ici : sans ce contrôle, un
+  // utilisateur pouvait soumettre une tentative indéfiniment malgré une
+  // limite configurée sur le quiz — trouvaille Vercel "Restored quiz
+  // submissions bypass configured attempt limits" (2026-12-27).
+  if (quiz.maxAttempts !== null) {
+    const attemptCount = await db.quizAttempt.count({ where: { quizId, userId } });
+    if (attemptCount >= quiz.maxAttempts) {
+      return NextResponse.json({ error: "Nombre maximal de tentatives atteint pour ce quiz." }, { status: 403 });
+    }
+  }
+
   // Calculate score
   const totalPoints = quiz.questions.reduce((sum, q) => sum + q.points, 0);
   let earnedPoints = 0;

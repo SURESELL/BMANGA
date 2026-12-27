@@ -663,6 +663,30 @@ menés à bien :
   + 33 E2E passent, build propre. **DÉPLOYÉ EN PRODUCTION** le
   2026-12-27 (aucune migration requise).
 
+- **Septième trouvaille critique du tableau Vercel confirmée : aucune
+  limite de tentatives n'était appliquée sur les quiz** (2026-12-27) —
+  "Restored quiz submissions bypass configured attempt limits". Le
+  champ `Quiz.maxAttempts` existe dans le schéma depuis la migration
+  initiale, mais **n'était lu nulle part dans le code** (recherche
+  exhaustive : aucune occurrence hors schéma/migration) —
+  `POST /api/quiz/[id]/attempt` acceptait une tentative supplémentaire
+  indéfiniment, quelle que soit la limite configurée sur le quiz. Un
+  commentaire déjà présent dans cette même route, ajouté lors d'un
+  correctif antérieur (déduplication des certificats), le constatait
+  d'ailleurs explicitement sans le corriger ("Rien n'empêche de
+  repasser un quiz déjà validé"). Corrigé en comptant les tentatives
+  déjà enregistrées de l'utilisateur pour ce quiz et en refusant
+  (409→403) toute nouvelle soumission une fois `maxAttempts` atteint,
+  quand cette limite est configurée (`null` = illimité). Nouveau test
+  E2E créant un quiz avec `maxAttempts: 1`, passant une première
+  tentative via l'interface (acceptée), puis une seconde directement
+  contre l'API (aucun bouton "repasser" n'existe dans l'UI actuelle) —
+  confirmé par la discipline habituelle (correctif retiré
+  temporairement : le test échoue bien, 201 au lieu de 403 attendu) ;
+  suite E2E existante (`quiz-player.spec.ts`) rejouée sans régression.
+  846 tests + 34 E2E passent, build propre. **DÉPLOYÉ EN PRODUCTION**
+  le 2026-12-27 (aucune migration requise).
+
 - **Suppression d'un brouillon RGPD sans confirmation** : audit de tous
   les boutons déclenchant un `fetch(..., { method: "DELETE" })` dans
   `app/`. Six des sept trouvés demandent déjà une confirmation (soit

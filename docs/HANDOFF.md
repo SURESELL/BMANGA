@@ -81,7 +81,7 @@ supplémentaire (autorisation de déploiement autonome déjà donnée).
 Ta capture d'écran du tableau de bord Vercel (filtré Branch=main,
 Environment=Production, **Status=Closed**, Severity=Critical) montre 11
 trouvailles au total. Celle ci-dessus (escalade SITE_MANAGER →
-SUPER_ADMIN), les n°1 à n°6 ci-dessous sont traitées. Les 4 autres
+SUPER_ADMIN), les n°1 à n°7 ci-dessous sont traitées. Les 3 autres
 n'ont pas encore été investiguées une par une :
 
 1. ✅ TRAITÉ (2026-12-27) — "Disabled Google-linked users can repeatedly
@@ -134,8 +134,12 @@ n'ont pas encore été investiguées une par une :
    écrite en notation hexadécimale plutôt que pointillée passait pour
    publique. Corrigé par un vrai décodage numérique des 8 groupes de
    l'adresse, quelle que soit sa forme textuelle.
-7. "Restored quiz submissions bypass configured attempt limits" (il y a
-   3j)
+7. ✅ TRAITÉ (2026-12-27) — "Restored quiz submissions bypass
+   configured attempt limits" : confirmé, `Quiz.maxAttempts` existe
+   dans le schéma mais n'était lu nulle part — aucune limite de
+   tentatives n'était jamais appliquée. Corrigé en comptant les
+   tentatives de l'utilisateur et en refusant (403) toute soumission
+   une fois la limite configurée atteinte.
 8. "Concurrent AI reads bypass the paid-call throttle" (23/12) — lié au
    rate limiting de `data-sources/[id]/ai-read` (DEC-10)
 9. "Employees can replace verified measures without invalidating manager
