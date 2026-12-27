@@ -1,6 +1,20 @@
 # STATUS.md — PREUVIA DUERP
 
-Dernière mise à jour : 2026-12-27 — P1 "génération de brouillons DUERP par
+Dernière mise à jour : 2026-12-27 — **PREUVIA Academy 5.0** : infrastructure
+complète (chapitres, quiz à correction immédiate question par question,
+progression à 3 niveaux pondérée, compétences C1-C5 à 3 états, certificats
+automatiques avec administration de signature, gamification) et intégration
+du contenu réel des 5 formations (FOR-DUERP-001 46 chapitres, FOR-IA-QHSE-002
+26, FOR-AUD-QSE-003 30, FOR-CHIM-FDS-004 28, FOR-PREV-MET-005 44 — 174 au
+total, 378 questions, 25 compétences, 5 missions/badges) à partir des 30
+fichiers Markdown fournis par Bertrand. Import idempotent prouvé par double
+exécution locale (comptages stables). 885 tests unitaires/intégration + E2E
+Chromium réel passent. **Construit et testé en local uniquement, rien en
+production** : migration Neon (`prisma/migrations/20261227155106_academy_5_0_schema`)
+et import des 5 formations en attente de l'action de Bertrand — voir
+`docs/HANDOFF.md` (§ "ACTION REQUISE — PREUVIA Academy 5.0").
+
+Avant ça (2026-12-27), P1 "génération de brouillons DUERP par
 secteur" : nouveau catalogue de risques/mesures standards de niveau expert
 pour 16 secteurs privés (classification INRS, voir
 `lib/duerp/sector-templates.ts`), nouvelle route

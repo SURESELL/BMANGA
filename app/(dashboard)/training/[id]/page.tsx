@@ -5,6 +5,7 @@ import { ArrowLeft, Clock, Users, BookOpen, Play, FileText, HelpCircle, Award, P
 import Link from "next/link";
 import { TrainingTypeBadge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/utils";
+import { getProgressSnapshot } from "@/lib/academy/progression";
 
 export default async function TrainingDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
@@ -18,8 +19,9 @@ export default async function TrainingDetailPage({ params }: { params: Promise<{
     include: {
       modules: {
         orderBy: { order: "asc" },
-        include: { quizzes: { select: { id: true, title: true, passingScore: true } } },
+        include: { quizzes: { select: { id: true, title: true, passingScore: true } }, chapters: { select: { id: true } } },
       },
+      competencies: { orderBy: { order: "asc" } },
       sessions: {
         orderBy: { startDate: "desc" },
         take: 5,
@@ -38,10 +40,32 @@ export default async function TrainingDetailPage({ params }: { params: Promise<{
       })
     : null;
 
+  // Les cours PREUVIA Academy portent des chapitres (lib/academy/progression.ts) :
+  // la progression est alors la somme pondérée des chapitres, jamais la
+  // moyenne naïve des modules complétés utilisée par les formations
+  // génériques (sessions en présentiel, sans chapitres).
+  const hasChapters = course.modules.some((m) => m.chapters.length > 0);
+  const snapshot = enrollment && hasChapters ? await getProgressSnapshot(enrollment.id) : null;
+
   const completedModules = enrollment?.moduleProgress.filter((p) => p.completed).length ?? 0;
-  const progressPct = course.modules.length > 0
-    ? Math.round((completedModules / course.modules.length) * 100)
-    : 0;
+  const progressPct = snapshot
+    ? snapshot.pct
+    : course.modules.length > 0
+      ? Math.round((completedModules / course.modules.length) * 100)
+      : 0;
+
+  const competencyEvaluations = enrollment && course.competencies.length > 0
+    ? await db.academyCompetencyEvaluation.findMany({
+        where: { enrollmentId: enrollment.id, competencyId: { in: course.competencies.map((c) => c.id) } },
+        orderBy: { evaluatedAt: "desc" },
+      })
+    : [];
+  const latestEvaluationByCompetency = new Map<string, (typeof competencyEvaluations)[number]>();
+  for (const evaluation of competencyEvaluations) {
+    if (!latestEvaluationByCompetency.has(evaluation.competencyId)) {
+      latestEvaluationByCompetency.set(evaluation.competencyId, evaluation);
+    }
+  }
 
   return (
     <div className="max-w-4xl space-y-6">
@@ -110,7 +134,9 @@ export default async function TrainingDetailPage({ params }: { params: Promise<{
               <div className="w-full bg-blue-200 rounded-full h-2">
                 <div className="bg-blue-600 h-2 rounded-full" style={{ width: `${progressPct}%` }} />
               </div>
-              <p className="text-xs text-blue-700 mt-1">{completedModules}/{course.modules.length} modules complétés</p>
+              <p className="text-xs text-blue-700 mt-1">
+                {snapshot ? "Progression pondérée par la durée des chapitres" : `${completedModules}/${course.modules.length} modules complétés`}
+              </p>
             </div>
           )}
 
@@ -137,7 +163,9 @@ export default async function TrainingDetailPage({ params }: { params: Promise<{
             ) : (
               <ul className="divide-y divide-gray-100">
                 {course.modules.map((mod, i) => {
-                  const isCompleted = enrollment?.moduleProgress.find((p) => p.moduleId === mod.id)?.completed;
+                  const isCompleted = snapshot
+                    ? snapshot.modules.find((m) => m.moduleId === mod.id)?.pct === 100
+                    : enrollment?.moduleProgress.find((p) => p.moduleId === mod.id)?.completed;
                   return (
                     <li key={mod.id} className="flex items-center gap-4 px-5 py-4 hover:bg-gray-50 transition-colors">
                       <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${isCompleted ? "bg-green-100 text-green-600" : "bg-gray-100 text-gray-600"}`}>
@@ -194,6 +222,29 @@ export default async function TrainingDetailPage({ params }: { params: Promise<{
               </ul>
             )}
           </div>
+
+          {/* Compétences pédagogiques (PREUVIA Academy) — évaluation à 3 états,
+              distincte des habilitations réelles de /skills (WorkerSkill). */}
+          {enrollment && course.competencies.length > 0 && (
+            <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
+              <div className="px-4 py-3 border-b border-gray-100">
+                <h3 className="font-semibold text-gray-900 text-sm">Compétences</h3>
+              </div>
+              <ul className="divide-y divide-gray-100">
+                {course.competencies.map((c) => {
+                  const status = latestEvaluationByCompetency.get(c.id)?.status ?? "NOT_OBSERVED";
+                  const label = status === "ACQUIRED" ? "Acquis" : status === "TO_REDO" ? "À reprendre" : "Non observé";
+                  const color = status === "ACQUIRED" ? "text-green-600 bg-green-50" : status === "TO_REDO" ? "text-orange-600 bg-orange-50" : "text-gray-400 bg-gray-50";
+                  return (
+                    <li key={c.id} className="px-4 py-2.5 flex items-center justify-between gap-2">
+                      <span className="text-xs text-gray-700">{c.code} — {c.label}</span>
+                      <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full shrink-0 ${color}`}>{label}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
 
           {/* Certifying info */}
           {course.isCertifying && (

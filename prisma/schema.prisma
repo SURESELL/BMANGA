@@ -272,52 +272,53 @@ model Organization {
   deletedAt            DateTime?
 
   // Relations
-  users                User[]
-  sites                Site[]
-  workUnits            WorkUnit[]
-  risks                Risk[]
-  riskMeasures         RiskMeasure[]
-  duerps               DUERP[]
-  actionPlans          ActionPlan[]
-  incidents            Incident[]
-  investigations       Investigation[]
-  processingActivities ProcessingActivity[]
-  safetyObservations   SafetyObservation[]
-  chemicalProducts     ChemicalProduct[]
-  documents            Document[]
-  trainings            TrainingCourse[]
-  sessions             TrainingSession[]
-  audits               Audit[]
-  auditPrograms        AuditProgram[]
-  regulations          Regulation[]
-  haccp                HACCPPlan[]
-  envAspects           EnvironmentalAspect[]
-  icpeItems            ICPEItem[]
-  tmdItems             TMDItem[]
-  esgIndicators        ESGIndicator[]
-  subscription         Subscription?
-  invoices             Invoice[]
-  notifications        Notification[]
-  auditLogs            AuditLog[]
-  supportTickets       SupportTicket[]
-  epiItems             EPIItem[]
-  verifications        PeriodicVerification[]
-  consultantAccess     ConsultantClientAccess[]
-  externalCompanies    ExternalCompany[]
-  preventionPlans      PreventionPlan[]
-  workPermits          WorkPermit[]
-  jobRiskSheets        JobRiskSheet[]
-  safetyCommunications SafetyCommunication[]
-  skills               Skill[]
-  jobRequirements      JobRequirement[]
-  workerSkills         WorkerSkill[]
-  metricDefinitions    MetricDefinition[]
-  metricSnapshots      MetricSnapshot[]
-  reportSchedule       ReportSchedule?
-  consultationRequests ConsultationRequest[]
-  dataSources          DataSource[]
-  dataExtracts         DataExtract[]
-  dataPropositions     DataProposition[]
+  users                      User[]
+  sites                      Site[]
+  workUnits                  WorkUnit[]
+  risks                      Risk[]
+  riskMeasures               RiskMeasure[]
+  duerps                     DUERP[]
+  actionPlans                ActionPlan[]
+  incidents                  Incident[]
+  investigations             Investigation[]
+  processingActivities       ProcessingActivity[]
+  safetyObservations         SafetyObservation[]
+  chemicalProducts           ChemicalProduct[]
+  documents                  Document[]
+  trainings                  TrainingCourse[]
+  sessions                   TrainingSession[]
+  audits                     Audit[]
+  auditPrograms              AuditProgram[]
+  regulations                Regulation[]
+  haccp                      HACCPPlan[]
+  envAspects                 EnvironmentalAspect[]
+  icpeItems                  ICPEItem[]
+  tmdItems                   TMDItem[]
+  esgIndicators              ESGIndicator[]
+  subscription               Subscription?
+  invoices                   Invoice[]
+  notifications              Notification[]
+  auditLogs                  AuditLog[]
+  supportTickets             SupportTicket[]
+  epiItems                   EPIItem[]
+  verifications              PeriodicVerification[]
+  consultantAccess           ConsultantClientAccess[]
+  externalCompanies          ExternalCompany[]
+  preventionPlans            PreventionPlan[]
+  workPermits                WorkPermit[]
+  jobRiskSheets              JobRiskSheet[]
+  safetyCommunications       SafetyCommunication[]
+  skills                     Skill[]
+  jobRequirements            JobRequirement[]
+  workerSkills               WorkerSkill[]
+  metricDefinitions          MetricDefinition[]
+  metricSnapshots            MetricSnapshot[]
+  reportSchedule             ReportSchedule?
+  consultationRequests       ConsultationRequest[]
+  dataSources                DataSource[]
+  dataExtracts               DataExtract[]
+  dataPropositions           DataProposition[]
+  certificateSignatureAssets CertificateSignatureAsset[]
 
   @@map("organizations")
 }
@@ -476,38 +477,42 @@ model User {
   // ici pour rester simple — on stocke l'objet complet à chaque sauvegarde.
   notificationPreferences Json?
 
-  organization                Organization?         @relation(fields: [organizationId], references: [id])
-  consultancyWorkspace        ConsultancyWorkspace? @relation(fields: [consultancyWorkspaceId], references: [id])
-  sites                       Site[]                @relation("UserSites")
-  accounts                    Account[]
-  sessions                    Session[]
-  permissions                 UserPermission[]
-  auditLogs                   AuditLog[]            @relation("UserAuditLogs")
-  trainingSessions            TrainingEnrollment[]
-  trainingSessionsLed         TrainingSession[]     @relation("SessionTrainer")
-  certificates                Certificate[]
-  incidentsReported           Incident[]            @relation("IncidentReporter")
-  investigationsLed           Investigation[]       @relation("InvestigationLead")
-  safetyObservationsReported  SafetyObservation[]   @relation("SafetyObservationReporter")
-  safetyObservationsReviewed  SafetyObservation[]   @relation("SafetyObservationReviewer")
-  exposureAssessmentsAssessed ExposureAssessment[]  @relation("ExposureAssessmentAssessor")
-  substitutionReviewsLed      SubstitutionReview[]  @relation("SubstitutionReviewer")
-  actionPlansOwned            ActionPlan[]          @relation("ActionPlanOwner")
-  notifications               Notification[]
-  passwordResetTokens         PasswordResetToken[]
-  activationTokens            ActivationToken[]
-  workerSkills                WorkerSkill[]         @relation("WorkerSkillUser")
-  workerSkillsCreated         WorkerSkill[]         @relation("WorkerSkillCreator")
-  workerSkillsValidated       WorkerSkill[]         @relation("WorkerSkillValidator")
-  capaActionsOwned            CapaAction[]          @relation("CapaActionOwner")
-  ncEffectivenessReviews      NonConformity[]       @relation("NCEffectivenessReviewer")
-  metricSnapshotsComputed     MetricSnapshot[]      @relation("MetricSnapshotComputedBy")
-  consentRecords              ConsentRecord[]
-  consultationRequestsMade    ConsultationRequest[] @relation("ConsultationRequestedBy")
-  consultationRequestsHandled ConsultationRequest[] @relation("ConsultationRespondedBy")
-  riskMeasuresCompleted       RiskMeasure[]         @relation("RiskMeasureCompletedBy")
-  riskMeasuresVerified        RiskMeasure[]         @relation("RiskMeasureEfficacyVerifiedBy")
-  riskMeasuresNaDecided       RiskMeasure[]         @relation("RiskMeasureNaDecidedBy")
+  organization                 Organization?                 @relation(fields: [organizationId], references: [id])
+  consultancyWorkspace         ConsultancyWorkspace?         @relation(fields: [consultancyWorkspaceId], references: [id])
+  sites                        Site[]                        @relation("UserSites")
+  accounts                     Account[]
+  sessions                     Session[]
+  permissions                  UserPermission[]
+  auditLogs                    AuditLog[]                    @relation("UserAuditLogs")
+  trainingSessions             TrainingEnrollment[]
+  trainingSessionsLed          TrainingSession[]             @relation("SessionTrainer")
+  certificates                 Certificate[]
+  incidentsReported            Incident[]                    @relation("IncidentReporter")
+  investigationsLed            Investigation[]               @relation("InvestigationLead")
+  safetyObservationsReported   SafetyObservation[]           @relation("SafetyObservationReporter")
+  safetyObservationsReviewed   SafetyObservation[]           @relation("SafetyObservationReviewer")
+  exposureAssessmentsAssessed  ExposureAssessment[]          @relation("ExposureAssessmentAssessor")
+  substitutionReviewsLed       SubstitutionReview[]          @relation("SubstitutionReviewer")
+  actionPlansOwned             ActionPlan[]                  @relation("ActionPlanOwner")
+  notifications                Notification[]
+  passwordResetTokens          PasswordResetToken[]
+  activationTokens             ActivationToken[]
+  workerSkills                 WorkerSkill[]                 @relation("WorkerSkillUser")
+  workerSkillsCreated          WorkerSkill[]                 @relation("WorkerSkillCreator")
+  workerSkillsValidated        WorkerSkill[]                 @relation("WorkerSkillValidator")
+  capaActionsOwned             CapaAction[]                  @relation("CapaActionOwner")
+  ncEffectivenessReviews       NonConformity[]               @relation("NCEffectivenessReviewer")
+  metricSnapshotsComputed      MetricSnapshot[]              @relation("MetricSnapshotComputedBy")
+  consentRecords               ConsentRecord[]
+  consultationRequestsMade     ConsultationRequest[]         @relation("ConsultationRequestedBy")
+  consultationRequestsHandled  ConsultationRequest[]         @relation("ConsultationRespondedBy")
+  riskMeasuresCompleted        RiskMeasure[]                 @relation("RiskMeasureCompletedBy")
+  riskMeasuresVerified         RiskMeasure[]                 @relation("RiskMeasureEfficacyVerifiedBy")
+  riskMeasuresNaDecided        RiskMeasure[]                 @relation("RiskMeasureNaDecidedBy")
+  academyCompetencyEvaluations AcademyCompetencyEvaluation[] @relation("AcademyCompetencyEvaluator")
+  academyBadgeAwards           AcademyBadgeAward[]
+  signatureAssetsActivated     CertificateSignatureAsset[]   @relation("SignatureAssetActivatedBy")
+  signatureAssetsRevoked       CertificateSignatureAsset[]   @relation("SignatureAssetRevokedBy")
 
   @@index([organizationId])
   @@map("users")
@@ -1589,10 +1594,55 @@ model SafetyCommunication {
 // ─────────────────────────────────────────────
 // LMS - FORMATIONS
 // ─────────────────────────────────────────────
+//
+// PREUVIA Academy 5.0 (mission "PREUVIA_Claude_Code_5_0") étend ce socle LMS
+// générique sans le remplacer : `code`/`version` distinguent un parcours du
+// catalogue pilote (FOR-DUERP-001 v3.0...) d'un cours générique créé à la
+// main, `TrainingChapter` apporte le grain fin (une leçon intégrale, un code
+// stable Mxx-Cx) que `TrainingModule.content` ne permettait pas, et
+// `TrainingChapterProgress` porte la progression pondérée à 3 niveaux
+// (chapitre → module → formation, ce dernier recalculé à la lecture, jamais
+// stocké — voir lib/academy/progression.ts) sans toucher au modèle
+// `LearnerProgress` existant (conservé tel quel pour compatibilité).
+enum AcademyQuizKind {
+  FORMATIVE // contrôle rythmé par séquence de 5-15 min (6-8 questions)
+  MODULE_COMMON // quiz commun de fin de module (AUD-QSE-003 / CHIM-FDS-004)
+  FINAL // épreuve finale (12 questions, 2 séries de 6, jamais réutilisée en entraînement)
+}
+
+// Traçabilité des bancs de questions : distingue un item recopié tel quel
+// des tomes 04 (confidentiels, jamais exposés en l'état) d'un item généré
+// pour compléter une séquence à 6-8 questions — exigence explicite du prompt
+// maître ("ne jamais déclarer une opération effectuée sans preuve").
+enum AcademyContentOrigin {
+  SOURCE_VERBATIM
+  GENERATED_COMPLEMENTARY
+}
+
+enum AcademyReviewStatus {
+  PENDING_REVIEW
+  APPROVED
+}
+
+enum TrainingChapterKind {
+  LESSON
+  EVALUATION // chapitres "MF" (modalités finales / épreuve)
+}
+
+enum TrainingChapterStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  TO_REVIEW
+  AWAITING_TUTOR
+}
 
 model TrainingCourse {
   id                    String         @id @default(cuid())
   organizationId        String? // null = catalogue public
+  code                  String? // code pilote stable, ex. FOR-DUERP-001
+  version               String? // ex. "3.0" — une formation publiée reste figée pour les cohortes déjà inscrites
+  locale                String         @default("fr-FR")
   title                 String
   description           String?
   objectives            String?
@@ -1612,11 +1662,20 @@ model TrainingCourse {
   createdAt             DateTime       @default(now())
   updatedAt             DateTime       @updatedAt
 
-  organization Organization?        @relation(fields: [organizationId], references: [id])
-  modules      TrainingModule[]
-  sessions     TrainingSession[]
-  enrollments  TrainingEnrollment[]
+  organization     Organization?        @relation(fields: [organizationId], references: [id])
+  modules          TrainingModule[]
+  sessions         TrainingSession[]
+  enrollments      TrainingEnrollment[]
+  competencies     AcademyCompetency[]
+  missions         AcademyMission[]
+  badges           AcademyBadge[]
+  // Lien DUERP obligatoire pour FOR-PREV-MET-005 (mission §4) : un bloc
+  // imposé, jamais dupliqué, jamais un accès catalogue autonome.
+  requiredCourseId String?
+  requiredCourse   TrainingCourse?      @relation("RequiredCourseLink", fields: [requiredCourseId], references: [id])
+  requiredBy       TrainingCourse[]     @relation("RequiredCourseLink")
 
+  @@unique([code, version])
   @@index([organizationId])
   @@map("training_courses")
 }
@@ -1624,21 +1683,81 @@ model TrainingCourse {
 model TrainingModule {
   id          String   @id @default(cuid())
   courseId    String
+  code        String? // ex. M01, M12, MF — stable, indépendant de `order`
   title       String
   description String?
   order       Int      @default(0)
   duration    Int?
   videoUrl    String?
   pdfUrl      String?
-  content     String?  @db.Text
+  content     String?  @db.Text // conservé pour les cours génériques hors catalogue pilote
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   course   TrainingCourse    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  chapters TrainingChapter[]
   quizzes  Quiz[]
   progress LearnerProgress[]
 
   @@map("training_modules")
+}
+
+// Unité pédagogique atomique (tome 02 intégral). `code` = Mxx-Cx du
+// catalogue pilote (cadence.json). `minutesSource`/`minutesProposed`
+// distinguent la durée mesurée dans la source de la durée pédagogique
+// révisée retenue pour le calcul de progression (mission §4 : "ne pas
+// confondre durée du chapitre et temps de cours").
+model TrainingChapter {
+  id           String              @id @default(cuid())
+  moduleId     String
+  code         String // ex. "M01C1"
+  title        String
+  order        Int                 @default(0)
+  kind         TrainingChapterKind @default(LESSON)
+  isFacultatif Boolean             @default(false)
+
+  minutesSource   Int?
+  minutesProposed Int[] @default([]) // plusieurs valeurs = chapitre à apports multiples (ex. FOR-PREV-MET-005)
+
+  content              String  @db.Text // texte pédagogique intégral (tome 02)
+  activityInstructions String? @db.Text // consigne d'activité (tome 03)
+  expectedEvidence     String? @db.Text // preuve attendue (tome 03)
+  successCriteria      String? @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  module          TrainingModule            @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  quizzes         Quiz[]
+  progress        TrainingChapterProgress[]
+  competencyLinks AcademyCompetencyLink[]
+
+  @@unique([moduleId, code])
+  @@map("training_chapters")
+}
+
+// Progression serveur par (inscription, chapitre) — le niveau "module" et
+// le niveau "formation" sont dérivés à la lecture par sommation pondérée
+// (lib/academy/progression.ts), jamais stockés en doublon, conformément à
+// la consigne "additionner les poids enfants directement, sans moyenne
+// naïve des pourcentages" et "ne jamais arrondir à 100 % avant la dernière
+// obligation".
+model TrainingChapterProgress {
+  id           String                @id @default(cuid())
+  enrollmentId String
+  chapterId    String
+  status       TrainingChapterStatus @default(NOT_STARTED)
+  weight       Float // poids figé au moment du calcul (durée prévue), stable même si le chapitre est édité ensuite
+  lastPosition Int                   @default(0) // index de reprise ("Reprendre exactement ici")
+  startedAt    DateTime?
+  completedAt  DateTime?
+  updatedAt    DateTime              @updatedAt
+
+  enrollment TrainingEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  chapter    TrainingChapter    @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, chapterId])
+  @@map("training_chapter_progress")
 }
 
 model TrainingSession {
@@ -1680,10 +1799,15 @@ model TrainingEnrollment {
   passed      Boolean?
   progress    Float                    @default(0) // 0-100
 
-  user           User              @relation(fields: [userId], references: [id])
-  course         TrainingCourse    @relation(fields: [courseId], references: [id])
-  session        TrainingSession?  @relation(fields: [sessionId], references: [id])
-  moduleProgress LearnerProgress[]
+  user            User                          @relation(fields: [userId], references: [id])
+  course          TrainingCourse                @relation(fields: [courseId], references: [id])
+  session         TrainingSession?              @relation(fields: [sessionId], references: [id])
+  moduleProgress  LearnerProgress[]
+  chapterProgress TrainingChapterProgress[]
+  quizAttempts    QuizAttempt[]
+  competencyEvals AcademyCompetencyEvaluation[]
+  certificates    Certificate[]
+  badgeAwards     AcademyBadgeAward[]
 
   @@unique([userId, courseId])
   @@map("training_enrollments")
@@ -1704,31 +1828,55 @@ model LearnerProgress {
   @@map("learner_progress")
 }
 
+// Une "séquence" de 6-8 questions au sens du prompt maître §4 : un quiz
+// FORMATIVE est toujours rattaché à un chapitre (`chapterId`), jamais
+// seulement au module, pour que le rythme (contrôle après 5-15 min de cours
+// actif, jamais après plus de 15 min) reste vérifiable question par
+// question. `moduleId` reste NOT NULL (donnée hérité) pour qu'un quiz
+// MODULE_COMMON (sans chapitre unique) reste rattachable.
 model Quiz {
-  id           String   @id @default(cuid())
-  moduleId     String
-  title        String
-  description  String?
-  passingScore Float    @default(70)
-  timeLimit    Int? // minutes
-  maxAttempts  Int?
-  createdAt    DateTime @default(now())
+  id            String          @id @default(cuid())
+  moduleId      String
+  chapterId     String? // null pour les quiz de type MODULE_COMMON
+  code          String? // code stable, ex. "FOR-DUERP-001-M01-SEQ1"
+  kind          AcademyQuizKind @default(FORMATIVE)
+  sequenceOrder Int             @default(0)
+  title         String
+  description   String?
+  passingScore  Float           @default(70)
+  timeLimit     Int? // minutes
+  maxAttempts   Int?
+  createdAt     DateTime        @default(now())
 
-  module    TrainingModule @relation(fields: [moduleId], references: [id])
+  module    TrainingModule   @relation(fields: [moduleId], references: [id])
+  chapter   TrainingChapter? @relation(fields: [chapterId], references: [id])
   questions Question[]
   attempts  QuizAttempt[]
 
   @@map("quizzes")
 }
 
+// Un item de banque. `origin`/`reviewStatus` tracent si la question est
+// recopiée fidèlement d'un tome 04 (déjà validée métier) ou générée pour
+// compléter une séquence à 6-8 questions (part en attente de revue — mission
+// §4 : "toute nouvelle question passe en attente de revue métier").
+// `explanation` ici est la synthèse globale ("geste à retenir") ; la
+// justification par option vit sur `Answer.explanation`.
 model Question {
-  id          String  @id @default(cuid())
-  quizId      String
-  text        String
-  type        String  @default("MULTIPLE_CHOICE") // MCQ, TRUE_FALSE, OPEN
-  order       Int     @default(0)
-  points      Float   @default(1)
-  explanation String?
+  id             String               @id @default(cuid())
+  quizId         String
+  code           String? // code stable, ex. "FOR-DUERP-001-M01C1-Q3"
+  text           String
+  scenario       String?              @db.Text // cas/dossier fictif servant de support, si distinct de `text`
+  type           String               @default("MULTIPLE_CHOICE") // MCQ, TRUE_FALSE, OPEN
+  order          Int                  @default(0)
+  points         Float                @default(1)
+  explanation    String?              @db.Text
+  competencyCode String? // Cx du référentiel de la formation
+  difficulty     String?
+  sourceRef      String? // référence Fxx ou tome source
+  origin         AcademyContentOrigin @default(SOURCE_VERBATIM)
+  reviewStatus   AcademyReviewStatus  @default(APPROVED)
 
   quiz    Quiz     @relation(fields: [quizId], references: [id])
   answers Answer[]
@@ -1737,45 +1885,272 @@ model Question {
 }
 
 model Answer {
-  id         String  @id @default(cuid())
-  questionId String
-  text       String
-  isCorrect  Boolean @default(false)
-  order      Int     @default(0)
+  id          String  @id @default(cuid())
+  questionId  String
+  text        String
+  isCorrect   Boolean @default(false)
+  order       Int     @default(0)
+  explanation String? @db.Text // justification de cette option précise (correction immédiate)
+  consequence String? @db.Text // effet concret si cette option est choisie
 
   question Question @relation(fields: [questionId], references: [id])
 
   @@map("answers")
 }
 
-model QuizAttempt {
-  id          String    @id @default(cuid())
-  quizId      String
-  userId      String
-  score       Float
-  passed      Boolean
-  startedAt   DateTime  @default(now())
-  completedAt DateTime?
-  answers     Json?
+enum QuizAttemptStatus {
+  IN_PROGRESS
+  COMPLETED
+}
 
-  quiz Quiz @relation(fields: [quizId], references: [id])
+// `enrollmentId` optionnel (nullable) pour rester compatible avec un usage
+// générique du module LMS hors catalogue pilote (cours sans inscription
+// suivie). `resumeQuestionIndex` + `QuizAnswerEvent` portent la reprise
+// exacte après coupure sans double-score (mission §4 : "rejouer la requête
+// une seule fois sans double score").
+model QuizAttempt {
+  id                  String            @id @default(cuid())
+  quizId              String
+  userId              String
+  enrollmentId        String?
+  status              QuizAttemptStatus @default(IN_PROGRESS)
+  score               Float?
+  passed              Boolean?
+  startedAt           DateTime          @default(now())
+  completedAt         DateTime?
+  resumeQuestionIndex Int               @default(0)
+  answers             Json?
+
+  quiz       Quiz                @relation(fields: [quizId], references: [id])
+  enrollment TrainingEnrollment? @relation(fields: [enrollmentId], references: [id])
+  events     QuizAnswerEvent[]
 
   @@map("quiz_attempts")
 }
 
+// Un événement = une réponse validée côté serveur avec résultat explicite
+// immédiat (mission §4 : "enregistrer côté serveur puis rendre
+// immédiatement un résultat explicite"). L'unicité (attemptId, questionId)
+// empêche un double-score sur rejeu réseau sans bloquer la correction d'une
+// réponse déjà verrouillée (le premier choix reste verrouillé, voir route).
+model QuizAnswerEvent {
+  id         String   @id @default(cuid())
+  attemptId  String
+  questionId String
+  answerId   String
+  isCorrect  Boolean
+  answeredAt DateTime @default(now())
+
+  attempt QuizAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionId])
+  @@map("quiz_answer_events")
+}
+
+// ─────────────────────────────────────────────
+// ACADEMY — COMPÉTENCES PÉDAGOGIQUES (distinct de WorkerSkill, voir plus
+// haut : WorkerSkill porte une habilitation professionnelle réelle,
+// celles-ci une compétence évaluée dans un parcours de formation. Mission
+// §4 : "aucune acquisition individuelle à l'import", "aucune habilitation
+// délivrée par cette formation" — les deux mondes ne doivent jamais se
+// confondre.
+// ─────────────────────────────────────────────
+
+model AcademyCompetency {
+  id       String @id @default(cuid())
+  courseId String
+  code     String // C1..C5, repris mot pour mot du tome 06
+  label    String @db.Text
+  order    Int    @default(0)
+
+  course      TrainingCourse                @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  links       AcademyCompetencyLink[]
+  evaluations AcademyCompetencyEvaluation[]
+
+  @@unique([courseId, code])
+  @@map("academy_competencies")
+}
+
+// Association contextualisée objectif/activité/question ↔ compétence.
+// `isInferred` distingue une correspondance explicite de la source d'une
+// déduction pédagogique à vérifier (mission §4 : "signaler les
+// correspondances déduites comme propositions à vérifier").
+model AcademyCompetencyLink {
+  id            String   @id @default(cuid())
+  competencyId  String
+  chapterId     String?
+  questionId    String?
+  justification String?  @db.Text
+  isInferred    Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  competency AcademyCompetency @relation(fields: [competencyId], references: [id], onDelete: Cascade)
+  chapter    TrainingChapter?  @relation(fields: [chapterId], references: [id])
+
+  @@map("academy_competency_links")
+}
+
+enum AcademyCompetencyStatus {
+  NOT_OBSERVED
+  TO_REDO
+  ACQUIRED
+}
+
+// Historique immuable (même principe que MetricSnapshot/preuve documentaire
+// verrouillée ailleurs dans ce schéma) : chaque évaluation est une nouvelle
+// ligne datée avec évaluateur et preuve ; l'état "courant" = la ligne la
+// plus récente par (enrollmentId, competencyId). Jamais réécrit.
+model AcademyCompetencyEvaluation {
+  id           String                  @id @default(cuid())
+  enrollmentId String
+  competencyId String
+  status       AcademyCompetencyStatus @default(NOT_OBSERVED)
+  evidenceRef  String?
+  evaluatorId  String?
+  comment      String?                 @db.Text
+  evaluatedAt  DateTime                @default(now())
+
+  enrollment TrainingEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  competency AcademyCompetency  @relation(fields: [competencyId], references: [id], onDelete: Cascade)
+  evaluator  User?              @relation("AcademyCompetencyEvaluator", fields: [evaluatorId], references: [id])
+
+  @@index([enrollmentId, competencyId])
+  @@map("academy_competency_evaluations")
+}
+
+// ─────────────────────────────────────────────
+// ACADEMY — GAMIFICATION (distinctions privées, missions narratives)
+// ─────────────────────────────────────────────
+
+model AcademyMission {
+  id       String  @id @default(cuid())
+  courseId String
+  code     String
+  title    String
+  scenario Json // {situation, hypothese, indice, decision, effet, explication}
+  badgeId  String?
+
+  course TrainingCourse @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  badge  AcademyBadge?  @relation(fields: [badgeId], references: [id])
+
+  @@unique([courseId, code])
+  @@map("academy_missions")
+}
+
+model AcademyBadge {
+  id          String  @id @default(cuid())
+  courseId    String?
+  code        String  @unique
+  label       String
+  description String?
+  criteria    String? @db.Text
+
+  course   TrainingCourse?     @relation(fields: [courseId], references: [id])
+  missions AcademyMission[]
+  awards   AcademyBadgeAward[]
+
+  @@map("academy_badges")
+}
+
+// Unique par (user, badge, enrollment) — mission §4 : "une distinction
+// privée sur preuve uniquement, une fois par objectif".
+model AcademyBadgeAward {
+  id           String   @id @default(cuid())
+  userId       String
+  badgeId      String
+  enrollmentId String?
+  evidenceRef  String?
+  awardedAt    DateTime @default(now())
+
+  user       User                @relation(fields: [userId], references: [id])
+  badge      AcademyBadge        @relation(fields: [badgeId], references: [id])
+  enrollment TrainingEnrollment? @relation(fields: [enrollmentId], references: [id])
+
+  @@unique([userId, badgeId, enrollmentId])
+  @@map("academy_badge_awards")
+}
+
+// ─────────────────────────────────────────────
+// ACADEMY — SIGNATURE/TAMPON ET CERTIFICATS
+// ─────────────────────────────────────────────
+//
+// Écran privé "Identité et signature" (mission §4) : les fichiers originaux
+// (signature/tampon) ne sont JAMAIS stockés en clair dans un bucket public —
+// `signatureFileUrl`/`stampFileUrl` pointent vers un stockage privé à accès
+// contrôlé (voir lib/academy/certificates.ts), jamais une URL publique.
+// Une signature/tampon désactivé(e) ou absent(e) fait basculer tout
+// certificat en attente (`Certificate.status = QUEUED_MISSING_SIGNATURE`),
+// jamais une signature/tampon de substitution générée automatiquement
+// (interdiction explicite d'un "facsimilé présenté comme signature
+// électronique qualifiée").
+model CertificateSignatureAsset {
+  id               String    @id @default(cuid())
+  organizationId   String
+  version          Int
+  signatoryName    String
+  signatoryTitle   String?
+  signatureFileUrl String // stockage privé uniquement
+  stampFileUrl     String? // stockage privé uniquement
+  isActive         Boolean   @default(false)
+  activatedBy      String?
+  activatedAt      DateTime?
+  revokedBy        String?
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+
+  organization  Organization  @relation(fields: [organizationId], references: [id])
+  activatedUser User?         @relation("SignatureAssetActivatedBy", fields: [activatedBy], references: [id])
+  revokedUser   User?         @relation("SignatureAssetRevokedBy", fields: [revokedBy], references: [id])
+  certificates  Certificate[]
+
+  @@unique([organizationId, version])
+  @@map("certificate_signature_assets")
+}
+
+enum CertificateFamily {
+  MODULE_COMPLETION
+  COURSE_COMPLETION
+  ACQUIS_RECORD
+}
+
+enum CertificateStatus {
+  QUEUED_MISSING_SIGNATURE
+  ISSUED
+  SUPERSEDED
+  REVOKED
+}
+
+// `scopeKey` évite le piège des contraintes d'unicité Postgres avec NULL
+// (deux lignes à moduleId NULL ne sont jamais "égales" pour une contrainte
+// UNIQUE classique) : vaut l'id du module pour MODULE_COMPLETION, "" pour
+// COURSE_COMPLETION/ACQUIS_RECORD. Garantit l'émission unique par
+// (inscription, famille, périmètre) exigée par la mission §4.
 model Certificate {
-  id         String    @id @default(cuid())
-  userId     String
-  courseId   String?
-  title      String
-  issuedAt   DateTime  @default(now())
-  expiresAt  DateTime?
-  score      Float?
-  pdfUrl     String?
-  verifyCode String    @unique @default(cuid())
+  id               String            @id @default(cuid())
+  userId           String
+  courseId         String?
+  enrollmentId     String?
+  moduleId         String?
+  family           CertificateFamily @default(COURSE_COMPLETION)
+  scopeKey         String            @default("")
+  status           CertificateStatus @default(QUEUED_MISSING_SIGNATURE)
+  signatureAssetId String?
+  supersedesId     String?           @unique
+  title            String
+  issuedAt         DateTime          @default(now())
+  expiresAt        DateTime?
+  score            Float?
+  pdfUrl           String?
+  verifyCode       String            @unique @default(cuid())
+  createdAt        DateTime          @default(now())
 
-  user User @relation(fields: [userId], references: [id])
+  user           User                       @relation(fields: [userId], references: [id])
+  enrollment     TrainingEnrollment?        @relation(fields: [enrollmentId], references: [id])
+  signatureAsset CertificateSignatureAsset? @relation(fields: [signatureAssetId], references: [id])
+  supersedes     Certificate?               @relation("CertificateSupersedes", fields: [supersedesId], references: [id])
+  supersededBy   Certificate?               @relation("CertificateSupersedes")
 
+  @@unique([enrollmentId, family, scopeKey])
   @@map("certificates")
 }
 

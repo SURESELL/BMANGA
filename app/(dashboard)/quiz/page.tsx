@@ -99,7 +99,7 @@ export default async function QuizPage({
                     <div className="flex items-center justify-between">
                       <span className="flex items-center gap-1">
                         {lastAttempt.passed ? <CheckCircle className="w-3.5 h-3.5" /> : "✗"}
-                        {lastAttempt.passed ? "Réussi" : "Échoué"} — Score : {Math.round(lastAttempt.score)}%
+                        {lastAttempt.passed ? "Réussi" : "Échoué"} — Score : {Math.round(lastAttempt.score ?? 0)}%
                       </span>
                       <span className="text-xs opacity-70">{formatDate(lastAttempt.startedAt)}</span>
                     </div>

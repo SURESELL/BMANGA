@@ -1,5 +1,178 @@
 # HANDOFF.md — reprise de session
 
+## ⚠️ ACTION REQUISE À TON RETOUR — PREUVIA Academy 5.0 : infrastructure et 5 formations construites, rien n'est en production (2026-12-27)
+
+Chantier demandé par toi dans `PREUVIA_Claude_Code_5_0.md` : infrastructure
+complète (chapitres, quiz à correction immédiate, progression à 3 niveaux,
+compétences C1-C5, certificats automatiques, gamification) + intégration
+du contenu réel des 5 formations (FOR-DUERP-001, FOR-IA-QHSE-002,
+FOR-AUD-QSE-003, FOR-CHIM-FDS-004, FOR-PREV-MET-005) à partir des 30
+fichiers Markdown que tu as fournis. **Tout est construit, testé et validé
+en local. Rien n'a touché Neon/production** — deux actions de ta part
+restent nécessaires avant toute mise en ligne (migration + import), détaillées
+ci-dessous.
+
+### Ce qui est construit (branche de développement uniquement)
+
+**Schéma** : `prisma/schema.prisma` étendu de façon strictement additive
+(nouveaux enums, nouvelles tables, nouvelles colonnes avec valeurs par
+défaut — aucune colonne existante supprimée ni rendue obligatoire sans
+défaut). Nouveaux modèles : `TrainingChapter`, `TrainingChapterProgress`,
+`QuizAnswerEvent`, `AcademyCompetency`/`AcademyCompetencyLink`/
+`AcademyCompetencyEvaluation`, `AcademyMission`/`AcademyBadge`/
+`AcademyBadgeAward`, `CertificateSignatureAsset`. Modèles existants étendus
+(`TrainingCourse`, `TrainingModule`, `Quiz`, `Question`, `Answer`,
+`QuizAttempt`, `Certificate`) — l'ancien flux de quiz "tout à la fin"
+(`POST /api/quiz/[id]/attempt`) et ses tests de sécurité existants
+(cross-org, double certificat, maxAttempts) sont intacts, non modifiés.
+
+**Moteur de quiz à correction immédiate** (remplace le "tout à la fin"
+explicitement rejeté par le prompt maître, pour les formations Academy
+uniquement) : `lib/academy/quiz-engine.ts`,
+`POST /api/quiz/[id]/attempt/start`,
+`POST /api/quiz/[id]/attempt/[attemptId]/answer`. Une question à la fois,
+résultat verrouillé et explicite immédiatement, rejeu idempotent prouvé par
+test (`tests/integration/quiz-immediate-correction.test.ts`).
+
+**Progression à 3 niveaux** (`lib/academy/progression.ts`) : somme pondérée
+par durée des chapitres, jamais une moyenne naïve, jamais 100 % avant la
+dernière obligation — dérivée à la lecture, jamais stockée en double.
+Déclenchée par `POST /api/training/enrollments/[enrollmentId]/chapters/[chapterId]/view`
+et par la complétion d'un quiz lié. Lue par
+`GET /api/training/enrollments/[enrollmentId]/progress`.
+
+**Compétences C1-C5** : évaluation à 3 états (non observé / à reprendre /
+acquis) comme historique immuable, par un évaluateur distinct de
+l'apprenant (même principe que la validation d'habilitation
+`/api/worker-skills/[id]/validate`) —
+`POST /api/training/enrollments/[enrollmentId]/competencies/[competencyId]/evaluate`.
+**Volontairement jamais affiché sous la route `/skills`** : ce nom est déjà
+utilisé par le système d'habilitations réelles (`WorkerSkill`), que le
+prompt maître demande explicitement de ne jamais confondre avec une
+compétence pédagogique. Les compétences Academy sont affichées dans la
+barre latérale de la fiche formation (`/training/[id]`).
+
+**Certificats automatiques + administration de signature** :
+`lib/academy/certificates.ts` (génération PDF réelle avec `pdfkit`, QR code
+de vérification, jamais réémis sur rejeu — idempotent par construction),
+`lib/academy/certificate-triggers.ts` (déclenche module/formation/dossier
+des acquis), administration "Identité et signature"
+(`/api/settings/academy-signature` + `[id]/activate` + `[id]/revoke`,
+réservé ORG_ADMIN) : tant qu'aucune signature n'est activée, les
+certificats restent en file d'attente (`QUEUED_MISSING_SIGNATURE`), aucun
+PDF n'est généré. Téléchargement contrôlé (jamais d'URL publique directe) :
+`GET /api/certificates/[id]/file` (titulaire) et `GET /api/verify/[code]/file`
+(vérification publique par QR, divulgation minimale).
+
+**Gamification** : badge privé de la mission narrative de chaque formation,
+décerné une seule fois par (apprenant, inscription) à la complétion réelle
+de la formation — jamais à l'import.
+
+**UI branchée sur la persistance réelle** : `/training/[id]/modules/[moduleId]`
+(liste des chapitres avec statut + "Reprendre exactement ici"),
+`/training/[id]/modules/[moduleId]/chapters/[chapterId]` (lecteur de
+chapitre + quiz à correction immédiate), fiche formation `/training/[id]`
+mise à jour (barre de progression pondérée, section compétences). Testé
+avec un vrai navigateur Chromium contre un vrai build (`next build` +
+`next start`) sur le contenu réel de FOR-DUERP-001 :
+`tests/e2e/academy-chapter-reader.spec.ts` (passe).
+
+### Les 5 formations : contenu réel extrait et importé (en local)
+
+| Formation | Modules | Chapitres | Séquences quiz | Épreuve finale | Lacunes signalées |
+|---|---|---|---|---|---|
+| FOR-DUERP-001 v3.0 | 13 | 46 | 12 | 2×6 | 6 (tome 01 absent) |
+| FOR-IA-QHSE-002 v1.0 | 13 | 26 | 4 | 2×6 | 8 (tome 01 absent) |
+| FOR-AUD-QSE-003 v1.0 | 15 | 30 | 16 | 2×6 | 6 (tome 01 absent) |
+| FOR-CHIM-FDS-004 v1.0 | 14 | 28 | 15 | 2×6 | 4 (tomes 01 et 07 absents) |
+| FOR-PREV-MET-005 v1.0 | 22 | 44 | 86 | 2×6 | 7 (tome 01 absent) |
+
+Chaque "lacune" est un champ laissé à `null` faute de source (jamais une
+invention) — détail complet dans la sortie de
+`scripts/academy-import.ts` (loggé à chaque exécution) et dans le fichier
+JSON de chaque formation (`gaps[]`). Le plus fréquent : le tome 01
+(programme) n'a jamais été transmis pour aucune des 5 formations — seule
+son empreinte figure dans `manifest.sha256.json`. `description`/
+`objectives` ont donc été reconstruits à partir des autres tomes (jamais
+inventés), `prerequisites` reste `null` partout.
+
+Import vérifié **idempotent par la preuve, pas par supposition** : les 5
+formations ont été importées deux fois de suite en local — le second passage
+ne crée strictement aucune ligne nouvelle (tout en `update`/`unchanged`),
+et les comptages en base restent identiques (174 chapitres, 378 questions,
+25 compétences, 5 missions, 5 badges — stables entre les deux passages).
+
+Les 5 formations sont créées en **statut `DRAFT`, `isPublic: false`**
+(mission : "maintenir en brouillon jusqu'à validation pédagogique") —
+invisibles aux apprenants tant que tu ne les publies pas explicitement.
+
+### ⚠️ Ce qu'il reste à faire, dans l'ordre — need ton action
+
+**1. Exécuter la migration Neon** (purement additive — nouveaux enums,
+`ALTER TABLE ADD COLUMN` et `CREATE TABLE` uniquement, aucune donnée
+existante touchée) :
+
+```bash
+cat prisma/migrations/20261227155106_academy_5_0_schema/migration.sql
+```
+
+324 lignes — demande-moi le contenu exact si tu veux que je te le
+redonne en entier pour copier-coller dans l'éditeur SQL Neon.
+
+**2. Fusionner la branche de développement vers `main`** une fois la
+migration confirmée exécutée — je m'en charge dès que tu me le dis.
+
+**3. Importer les 5 formations en production**, une fois le code déployé.
+Commande exacte (depuis la racine du dépôt déployé, avec `DATABASE_URL`
+pointant Neon) — **je ne l'exécuterai pas moi-même** (règle absolue :
+jamais d'écriture directe en base de production) :
+
+```bash
+npx tsx scripts/academy-import.ts chemins/FOR-DUERP-001.json --apply
+npx tsx scripts/academy-import.ts chemins/FOR-IA-QHSE-002.json --apply
+npx tsx scripts/academy-import.ts chemins/FOR-AUD-QSE-003.json --apply
+npx tsx scripts/academy-import.ts chemins/FOR-CHIM-FDS-004.json --apply
+npx tsx scripts/academy-import.ts chemins/FOR-PREV-MET-005.json --apply
+```
+
+Sans `--org`, l'organisation est résolue automatiquement par ton e-mail
+(`a.bertrand.manga@gmail.com`) — jamais un identifiant deviné. Les 5
+fichiers JSON sources (contenu réel extrait) sont dans mon bac à sable de
+session, pas dans le dépôt (le prompt maître exige qu'ils restent hors
+dépôt/public) ; dis-moi si tu veux que je te les transmette pour que tu
+les gardes de ton côté avant de lancer cette commande.
+
+**4. Activer une signature** (`/settings/academy-signature` — à construire
+côté UI admin, actuellement seules les routes API existent) avant que les
+certificats puissent réellement s'émettre ; sans cela, les certificats
+d'apprenants déclarés restent en file d'attente indéfiniment.
+
+**5. Valider pédagogiquement puis publier** chaque formation
+(`isPublic: true`) quand tu es prêt — aucune automatisation ne le fait à
+ta place.
+
+### Rollback si besoin
+
+La migration est strictement additive : un retour arrière reviendrait à
+supprimer les nouvelles tables/colonnes (`DROP TABLE`/`DROP COLUMN`), sans
+toucher aux tables existantes. Aucune table existante n'est tronquée ni
+modifiée de façon destructive par cette migration ni par l'import (voir
+la garantie d'idempotence ci-dessus).
+
+### Tests réellement exécutés (preuve, pas déclaration)
+
+```
+npx tsc --noEmit                    → 0 erreur
+npx eslint <fichiers modifiés>      → 0 erreur
+npx vitest run                      → 73 fichiers, 885 tests, tous passés
+npx playwright test tests/e2e/quiz-player.spec.ts tests/e2e/academy-chapter-reader.spec.ts
+                                      → 3 tests, tous passés (vrai Chromium, vrai build next start)
+npx tsx scripts/academy-import.ts <5 fichiers> --apply   (×2, local)
+                                      → idempotent, comptages stables, preuve par psql
+```
+
+---
+
 ## ⚠️ ACTION REQUISE À TON RETOUR — Génération de brouillons DUERP par secteur (P1, en cours)
 
 Chantier demandé par toi (tranche P1 du plan "client → propositions → revue

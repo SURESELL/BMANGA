@@ -24,6 +24,7 @@ export default async function VerifyCertificatePage({
       issuedAt: true,
       expiresAt: true,
       pdfUrl: true,
+      status: true,
       user: { select: { name: true } },
     },
   });
@@ -72,9 +73,9 @@ export default async function VerifyCertificatePage({
               )}
             </div>
 
-            {certificate.pdfUrl && (
+            {certificate.pdfUrl && certificate.status === "ISSUED" && (
               <a
-                href={certificate.pdfUrl}
+                href={`/api/verify/${code}/file`}
                 download
                 className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-[#145B8C] border border-[#145B8C] px-4 py-2 rounded-lg hover:bg-blue-50 transition-colors"
               >

@@ -28,7 +28,7 @@ export default async function CertificatesPage({
     db.certificate.findMany({
       where,
       orderBy: { issuedAt: "desc" },
-      select: { id: true, title: true, issuedAt: true, expiresAt: true, score: true, pdfUrl: true, verifyCode: true },
+      select: { id: true, title: true, issuedAt: true, expiresAt: true, score: true, pdfUrl: true, verifyCode: true, status: true },
       ...paginationArgs(page),
     }),
     db.certificate.count({ where }),
@@ -96,10 +96,14 @@ export default async function CertificatesPage({
                 </div>
 
                 <div className="flex gap-2 mt-4 pt-3 border-t border-gray-100">
-                  {cert.pdfUrl && (
-                    <Link href={cert.pdfUrl} download className="flex-1 flex items-center justify-center gap-1.5 text-xs font-medium text-[#145B8C] border border-[#145B8C] py-1.5 rounded-lg hover:bg-blue-50 transition-colors">
+                  {cert.pdfUrl && cert.status === "ISSUED" ? (
+                    <Link href={`/api/certificates/${cert.id}/file`} download className="flex-1 flex items-center justify-center gap-1.5 text-xs font-medium text-[#145B8C] border border-[#145B8C] py-1.5 rounded-lg hover:bg-blue-50 transition-colors">
                       <Download className="w-3 h-3" /> PDF
                     </Link>
+                  ) : (
+                    <span className="flex-1 flex items-center justify-center text-xs text-gray-400 border border-dashed border-gray-200 py-1.5 rounded-lg" title="En attente de l'activation d'une signature par l'organisation">
+                      PDF en attente
+                    </span>
                   )}
                   <ShareCertificateButton verifyUrl={`${APP_URL}/verify/${cert.verifyCode}`} />
                 </div>
