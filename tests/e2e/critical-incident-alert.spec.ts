@@ -24,6 +24,12 @@ test("la déclaration d'un incident grave notifie l'ORG_ADMIN (in-app)", async (
   // Un incident mineur ne doit déclencher aucune alerte : vérifié
   // implicitement en ne créant ici qu'un incident CRITICAL.
   await page.getByRole("button", { name: /Notifications/ }).click();
-  await expect(page.getByText(title, { exact: true })).toBeVisible();
-  await expect(page.getByText("Incident critique déclaré")).toBeVisible();
+  // Scopé au panneau de notifications (role="menu") : la liste des
+  // incidents affiche aussi le titre en arrière-plan, non masquée au
+  // montage du panneau — un getByText(title) non scopé matche les deux et
+  // provoque une "strict mode violation" intermittente selon le timing de
+  // rendu (observé en CI le 2026-12-27, jamais reproduit en local).
+  const notificationsPanel = page.getByTestId("notifications-panel");
+  await expect(notificationsPanel.getByText(title, { exact: true })).toBeVisible();
+  await expect(notificationsPanel.getByText("Incident critique déclaré")).toBeVisible();
 });

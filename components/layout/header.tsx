@@ -120,7 +120,10 @@ export function DashboardHeader({ user }: { user: HeaderUser }) {
           {notificationsOpen && (
             <>
               <div className="fixed inset-0 z-10" onClick={() => setNotificationsOpen(false)} />
-              <div className="absolute right-0 mt-2 w-80 bg-white rounded-xl border border-gray-200 shadow-lg z-20 overflow-hidden">
+              <div
+                data-testid="notifications-panel"
+                className="absolute right-0 mt-2 w-80 bg-white rounded-xl border border-gray-200 shadow-lg z-20 overflow-hidden"
+              >
                 <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
                   <p className="text-sm font-medium text-gray-900">Notifications</p>
                   {unreadCount > 0 && (
