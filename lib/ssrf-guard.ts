@@ -31,17 +31,82 @@ function isPrivateOrReservedIPv4(ip: string): boolean {
   return false;
 }
 
-function isPrivateOrReservedIPv6(ip: string): boolean {
-  const normalized = ip.toLowerCase();
-  if (normalized === "::1") return true; // loopback
-  if (normalized === "::") return true;
-  if (normalized.startsWith("fe80:") || normalized.startsWith("fe8") || normalized.startsWith("fe9") || normalized.startsWith("fea") || normalized.startsWith("feb")) return true; // link-local
-  if (normalized.startsWith("fc") || normalized.startsWith("fd")) return true; // ULA (fc00::/7)
-  if (normalized.startsWith("::ffff:")) {
-    // IPv4-mapped : revalider la partie IPv4 encapsulée.
-    const mapped = normalized.replace("::ffff:", "");
-    if (isIP(mapped) === 4) return isPrivateOrReservedIPv4(mapped);
+/**
+ * Décompose une adresse IPv6 textuelle valide (`isIP(...) === 6`) en ses 8
+ * groupes de 16 bits, quelle que soit sa représentation textuelle. Une même
+ * adresse a plusieurs écritures équivalentes (compressée ou non via "::",
+ * zéros de tête omis dans un groupe, forme pointillée IPv4 en toute fin) :
+ * comparer des préfixes de chaîne contre UNE seule forme canonique (ancienne
+ * implémentation) en manque silencieusement toute autre écriture, par
+ * exemple "0:0:0:0:0:0:0:1" pour "::1", ou "::ffff:7f00:1" pour
+ * "::ffff:127.0.0.1" (la même IPv4 127.0.0.1 mappée, en hexadécimal plutôt
+ * qu'en notation pointillée) — trouvaille Vercel "IPv6 literal normalization
+ * enables private-network SSRF through mapped addresses" (2026-12-27) :
+ * "::ffff:a9fe:a9fe" (169.254.169.254, métadonnées cloud, en hexadécimal)
+ * n'était reconnue par aucun de ces préfixes et passait donc pour publique.
+ */
+function parseIPv6Groups(ip: string): number[] | null {
+  const withoutZone = ip.split("%")[0];
+  const sides = withoutZone.split("::");
+  if (sides.length > 2) return null; // "::" ne peut apparaître qu'une fois
+
+  const splitGroups = (side: string): string[] => (side === "" ? [] : side.split(":"));
+
+  // Forme IPv4 pointillée en toute fin ("...:192.168.1.1") : la convertir en
+  // ses deux groupes hexadécimaux équivalents avant de continuer.
+  const convertTrailingIPv4 = (groupStrings: string[]): string[] | null => {
+    if (groupStrings.length === 0) return groupStrings;
+    const last = groupStrings[groupStrings.length - 1];
+    if (!last.includes(".")) return groupStrings;
+    if (isIP(last) !== 4) return null;
+    const [a, b, c, d] = last.split(".").map(Number);
+    const hi = (((a << 8) | b) >>> 0).toString(16);
+    const lo = (((c << 8) | d) >>> 0).toString(16);
+    return [...groupStrings.slice(0, -1), hi, lo];
+  };
+
+  const head = convertTrailingIPv4(splitGroups(sides[0]));
+  const tail = sides.length === 2 ? convertTrailingIPv4(splitGroups(sides[1])) : [];
+  if (head === null || tail === null) return null;
+
+  if (sides.length === 1) {
+    if (head.length !== 8) return null;
+  } else if (head.length + tail.length > 8) {
+    return null;
   }
+  const middle = sides.length === 2 ? Array(8 - head.length - tail.length).fill("0") : [];
+  const allGroups = [...head, ...middle, ...tail];
+  if (allGroups.length !== 8) return null;
+
+  const groups: number[] = [];
+  for (const part of allGroups) {
+    if (!/^[0-9a-fA-F]{1,4}$/.test(part)) return null;
+    groups.push(parseInt(part, 16));
+  }
+  return groups;
+}
+
+function isPrivateOrReservedIPv6(ip: string): boolean {
+  const groups = parseIPv6Groups(ip);
+  if (!groups) return true; // adresse non reconnue : refuser par prudence
+
+  const [g0, g1, g2, g3, g4, g5, g6, g7] = groups;
+
+  if (groups.every((g) => g === 0)) return true; // "::" (non spécifiée)
+  if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0 && g6 === 0 && g7 === 1) return true; // "::1" (loopback)
+  if ((g0 & 0xffc0) === 0xfe80) return true; // fe80::/10, link-local
+  if ((g0 & 0xfe00) === 0xfc00) return true; // fc00::/7, ULA
+
+  if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0xffff) {
+    // IPv4-mapped (::ffff:0:0/96) : reconstruire l'IPv4 encapsulée, quelle
+    // que soit la notation (pointillée ou hexadécimale), et la revalider.
+    const a = (g6 >> 8) & 0xff;
+    const b = g6 & 0xff;
+    const c = (g7 >> 8) & 0xff;
+    const d = g7 & 0xff;
+    return isPrivateOrReservedIPv4(`${a}.${b}.${c}.${d}`);
+  }
+
   return false;
 }
 

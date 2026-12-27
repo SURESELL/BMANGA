@@ -629,6 +629,40 @@ menés à bien :
   passent, build propre. **DÉPLOYÉ EN PRODUCTION** le 2026-12-27
   (aucune migration requise).
 
+- **Sixième trouvaille critique du tableau Vercel confirmée : une IPv4
+  privée mappée en IPv6, écrite en hexadécimal, contournait le
+  garde-fou anti-SSRF** (2026-12-27) — "IPv6 literal normalization
+  enables private-network SSRF through mapped addresses". Le parcours
+  DATA (lecture IA de liens, DEC-10) valide chaque URL fournie par
+  l'utilisateur via `lib/ssrf-guard.ts` avant toute requête réelle, en
+  particulier pour écarter les adresses IPv4 privées/réservées
+  mappées en IPv6 (`::ffff:a.b.c.d`, RFC 4291 §2.5.5). **La détection
+  ne reconnaissait qu'une seule écriture littérale de cette forme**
+  (comparaison de préfixes de chaîne) — or une même adresse IPv6 a
+  plusieurs écritures équivalentes (compressée via "::" ou non,
+  notation hexadécimale ou pointillée pour la partie IPv4 encapsulée).
+  **`::ffff:a9fe:a9fe` (169.254.169.254, le point de métadonnées
+  cloud AWS/GCP/Azure, mappée en hexadécimal) n'était reconnue par
+  aucun des préfixes testés et passait pour une adresse publique** —
+  de même pour toute IP privée mappée en notation hexadécimale, et
+  même pour `::1` (loopback) écrit sans compression
+  (`0:0:0:0:0:0:0:1`). Corrigé en remplaçant la comparaison de chaînes
+  par un véritable décodage des 8 groupes de 16 bits de l'adresse
+  (`parseIPv6Groups`, gère toute forme valide — compressée, étendue,
+  avec IPv4 pointillée en fin), puis en comparant les plages réservées
+  (loopback, link-local `fe80::/10`, ULA `fc00::/7`, mappée
+  `::ffff:0:0/96`) sur ces valeurs numériques plutôt que sur le texte.
+  Nouveaux tests unitaires reproduisant explicitement les formes de
+  contournement (mappée pointillée, mappée hexadécimale, loopback non
+  compressé) via `checkUrlSafety` (API publique du garde-fou) ;
+  confirmé par la discipline habituelle (ancien code réappliqué
+  temporairement : les 4 nouveaux cas échouent bien, y compris la
+  forme pointillée — le parseur d'URL de Node normalise déjà l'IPv6
+  en hexadécimal avant que le garde-fou ne la voie) ; suite de tests
+  existante (32 tests `ssrf-guard`) rejouée sans régression. 846 tests
+  + 33 E2E passent, build propre. **DÉPLOYÉ EN PRODUCTION** le
+  2026-12-27 (aucune migration requise).
+
 - **Suppression d'un brouillon RGPD sans confirmation** : audit de tous
   les boutons déclenchant un `fetch(..., { method: "DELETE" })` dans
   `app/`. Six des sept trouvés demandent déjà une confirmation (soit

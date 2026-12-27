@@ -69,6 +69,32 @@ describe("checkUrlSafety", () => {
     expect(result.safe).toBe(true);
   });
 
+  // Trouvaille Vercel "IPv6 literal normalization enables private-network
+  // SSRF through mapped addresses" (2026-12-27) : une IPv4 privée/réservée
+  // mappée en IPv6 a plusieurs écritures équivalentes (pointillée ou
+  // hexadécimale, "::" compressé ou non) — l'ancienne implémentation ne
+  // reconnaissait que la forme "::ffff:a.b.c.d" et laissait passer les
+  // autres comme publiques.
+  it.each([
+    ["http://[::ffff:127.0.0.1]/", "127.0.0.1 mappée, notation pointillée"],
+    ["http://[::ffff:7f00:1]/", "127.0.0.1 mappée, notation hexadécimale"],
+    ["http://[::ffff:a9fe:a9fe]/", "169.254.169.254 (métadonnées cloud) mappée, notation hexadécimale"],
+    ["http://[0:0:0:0:0:ffff:a9fe:a9fe]/", "même adresse, forme non compressée"],
+    ["http://[::1]/", "loopback, forme compressée"],
+    ["http://[0:0:0:0:0:0:0:1]/", "loopback, forme non compressée"],
+    ["http://[0000:0000:0000:0000:0000:0000:0000:0001]/", "loopback, forme non compressée avec zéros de tête"],
+  ])("refuse %s (%s)", async (url) => {
+    const result = await checkUrlSafety(url);
+    expect(result.safe).toBe(false);
+  });
+
+  it("accepte une adresse IPv6 publique non mappée, quelle que soit sa forme", async () => {
+    const compressed = await checkUrlSafety("http://[2001:4860:4860::8888]/");
+    expect(compressed.safe).toBe(true);
+    const expanded = await checkUrlSafety("http://[2001:4860:4860:0:0:0:0:8888]/");
+    expect(expanded.safe).toBe(true);
+  });
+
   it("refuse un nom d'hôte qui résout vers une IP privée (DNS rebinding)", async () => {
     lookupMock.mockResolvedValue([{ address: "127.0.0.1", family: 4 }]);
     const result = await checkUrlSafety("https://exemple-interne.test/");
