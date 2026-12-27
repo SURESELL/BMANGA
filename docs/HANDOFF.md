@@ -865,7 +865,7 @@ d'activer largement cette fonctionnalité pour plusieurs clients.
 | ID | Problème | Options | Recommandation | Coût | Risques | Retour arrière |
 |---|---|---|---|---|---|---|
 | ~~DEC-11~~ | ~~`CRON_SECRET`/`RESEND_API_KEY` pas encore configurées sur Vercel~~ | **Clos** : configuré, domaine `preuvia360.com` vérifié dans Resend, envoi réel confirmé par Bertrand (e-mail reçu) | — | — | — | — |
-| DEC-03 | `zod` v3→v4 (vulnérabilité haute, migration cassante) | Différé, voir `audit-ci.jsonc` | Toujours différé | 0 € direct, plusieurs heures si migré | Dette de sécurité mineure | Oui |
+| ~~DEC-03~~ | ~~`zod` v3→v4 (vulnérabilité haute, migration cassante)~~ | **Clos** : migré en v4 (`package.json` : `"zod": "^4.6.7"`), déployé le 2026-12-24 | — | — | — | — |
 | DEC-05 | Produit IONOS (preuvia-qhse.com, React/Vite) vs version Next.js | Abandon implicite de l'IONOS déjà acté en pratique | Confirmer explicitement | Coût hébergement IONOS à vérifier | Confusion commerciale si coexistence publique | Oui |
 | DEC-06 | Décisions business du gap-matrix §5 (entité juridique, hébergement données, budget, SLA, archivage, support) | Voir `docs/AUDIT_PREUVIA_360_GAP_MATRIX.md` §5 | — | Variable | Bloque le travail international (INT-xx) | Variable |
 
@@ -878,7 +878,7 @@ l'audit complet et le plan de tranches (P0/P1/P1-suite). Le chantier gap-matrix
 classique (PRE-F03 Safety, registre RGPD CORE-16..21) reste disponible mais
 n'est plus la priorité tant que la mission PREUVIA 360 est en cours.
 
-**Action immédiate : voir les blocs "⚠️ ACTION REQUISE À TON RETOUR" en tête de
-ce fichier** — le plus récent (dépôt de fichiers + lecture IA du parcours
-DATA, DEC-10) nécessite une migration Neon, puis ton autorisation de fusion ;
+Section obsolète (chantier PRE-F17 classique, dépassé par PREUVIA 360) —
+aucune action immédiate en attente de Bertrand : tous les chantiers PREUVIA
+360 en tête de ce fichier sont marqués ✅ clos.
 celui de la relance de fin de mandat reste aussi en attente.
